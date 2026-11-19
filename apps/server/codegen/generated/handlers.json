@@ -575,6 +575,71 @@
     }
   },
   {
+    "name": "cachedCacheDiskStats",
+    "trimmedName": "cachedCacheDiskStats",
+    "comments": [
+      "cachedCacheDiskStats devuelve la medida de dir si tiene menos de cacheDiskStatsTTL. Si no, un",
+      "unico recorrido (measure) sirve a todas las consultas que llegan mientras dura.",
+      ""
+    ],
+    "filepath": "internal/handlers/cache_handlers.go",
+    "filename": "cache_handlers.go",
+    "api": {
+      "summary": "",
+      "descriptions": [],
+      "endpoint": "",
+      "methods": null,
+      "params": [],
+      "bodyFields": [],
+      "returns": "bool",
+      "returnGoType": "bool",
+      "returnTypescriptType": "boolean"
+    }
+  },
+  {
+    "name": "invalidateCacheDiskStats",
+    "trimmedName": "invalidateCacheDiskStats",
+    "comments": [
+      "invalidateCacheDiskStats descarta la medida compartida: tras una limpieza, la siguiente consulta",
+      "vuelve a recorrer el disco.",
+      ""
+    ],
+    "filepath": "internal/handlers/cache_handlers.go",
+    "filename": "cache_handlers.go",
+    "api": {
+      "summary": "",
+      "descriptions": [],
+      "endpoint": "",
+      "methods": null,
+      "params": [],
+      "bodyFields": [],
+      "returns": "bool",
+      "returnGoType": "bool",
+      "returnTypescriptType": "boolean"
+    }
+  },
+  {
+    "name": "measureCacheDiskStats",
+    "trimmedName": "measureCacheDiskStats",
+    "comments": [
+      "measureCacheDiskStats recorre las carpetas de cache. Usar cachedCacheDiskStats en las consultas.",
+      ""
+    ],
+    "filepath": "internal/handlers/cache_handlers.go",
+    "filename": "cache_handlers.go",
+    "api": {
+      "summary": "",
+      "descriptions": [],
+      "endpoint": "",
+      "methods": null,
+      "params": [],
+      "bodyFields": [],
+      "returns": "bool",
+      "returnGoType": "bool",
+      "returnTypescriptType": "boolean"
+    }
+  },
+  {
     "name": "HandleGetCacheStats",
     "trimmedName": "GetCacheStats",
     "comments": [
@@ -708,6 +773,114 @@
       "returns": "core.CacheLocation",
       "returnGoType": "core.CacheLocation",
       "returnTypescriptType": "INTERNAL_CacheLocation"
+    }
+  },
+  {
+    "name": "BenchmarkCalcDirStats5000Files",
+    "trimmedName": "BenchmarkCalcDirStats5000Files",
+    "comments": [
+      "Coste de una medida de disco sobre una carpeta de miniaturas grande. Cada sondeo de la",
+      "pantalla de Sistema pagaba este recorrido entero; ahora lo comparten las consultas cercanas.",
+      ""
+    ],
+    "filepath": "internal/handlers/cache_stats_bench_test.go",
+    "filename": "cache_stats_bench_test.go",
+    "api": {
+      "summary": "",
+      "descriptions": [],
+      "endpoint": "",
+      "methods": null,
+      "params": [],
+      "bodyFields": [],
+      "returns": "bool",
+      "returnGoType": "bool",
+      "returnTypescriptType": "boolean"
+    }
+  },
+  {
+    "name": "BenchmarkCachedCacheDiskStatsHit",
+    "trimmedName": "BenchmarkCachedCacheDiskStatsHit",
+    "comments": [
+      "Una consulta dentro del TTL no recorre el disco: solo lee la medida compartida.",
+      ""
+    ],
+    "filepath": "internal/handlers/cache_stats_bench_test.go",
+    "filename": "cache_stats_bench_test.go",
+    "api": {
+      "summary": "",
+      "descriptions": [],
+      "endpoint": "",
+      "methods": null,
+      "params": [],
+      "bodyFields": [],
+      "returns": "bool",
+      "returnGoType": "bool",
+      "returnTypescriptType": "boolean"
+    }
+  },
+  {
+    "name": "TestCachedCacheDiskStatsSharesOneWalkWithinTTL",
+    "trimmedName": "TestCachedCacheDiskStatsSharesOneWalkWithinTTL",
+    "comments": [
+      "Las consultas cercanas de estadisticas de cache comparten un unico recorrido del disco: la",
+      "pantalla de Sistema consulta cada 1,5 s durante el calentamiento.",
+      ""
+    ],
+    "filepath": "internal/handlers/cache_stats_shared_test.go",
+    "filename": "cache_stats_shared_test.go",
+    "api": {
+      "summary": "",
+      "descriptions": [],
+      "endpoint": "",
+      "methods": null,
+      "params": [],
+      "bodyFields": [],
+      "returns": "bool",
+      "returnGoType": "bool",
+      "returnTypescriptType": "boolean"
+    }
+  },
+  {
+    "name": "TestCachedCacheDiskStatsCollapsesConcurrentCallers",
+    "trimmedName": "TestCachedCacheDiskStatsCollapsesConcurrentCallers",
+    "comments": [
+      "Consultas simultaneas esperan al mismo recorrido en vez de lanzar uno cada una.",
+      ""
+    ],
+    "filepath": "internal/handlers/cache_stats_shared_test.go",
+    "filename": "cache_stats_shared_test.go",
+    "api": {
+      "summary": "",
+      "descriptions": [],
+      "endpoint": "",
+      "methods": null,
+      "params": [],
+      "bodyFields": [],
+      "returns": "bool",
+      "returnGoType": "bool",
+      "returnTypescriptType": "boolean"
+    }
+  },
+  {
+    "name": "TestInvalidatedMeasurementIsNotPublished",
+    "trimmedName": "TestInvalidatedMeasurementIsNotPublished",
+    "comments": [
+      "Una medida que empezo antes de invalidar no puede publicarse despues: volveria a mostrar tamanos",
+      "anteriores a la limpieza durante el TTL.",
+      ""
+    ],
+    "filepath": "internal/handlers/cache_stats_shared_test.go",
+    "filename": "cache_stats_shared_test.go",
+    "api": {
+      "summary": "",
+      "descriptions": [],
+      "endpoint": "",
+      "methods": null,
+      "params": [],
+      "bodyFields": [],
+      "returns": "bool",
+      "returnGoType": "bool",
+      "returnTypescriptType": "boolean"
     }
   },
   {

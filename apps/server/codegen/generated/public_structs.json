@@ -11983,6 +11983,54 @@
         "usedStructName": "sync.Mutex",
         "required": false,
         "public": false,
+        "comments": [
+          " serializa la escritura de datos con los pong de WritePong"
+        ]
+      },
+      {
+        "name": "outbound",
+        "jsonName": "outbound",
+        "goType": "",
+        "typescriptType": "any",
+        "required": true,
+        "public": false,
+        "comments": [
+          " mensajes pendientes, en orden de envio"
+        ]
+      },
+      {
+        "name": "queuedBytes",
+        "jsonName": "queuedBytes",
+        "goType": "atomic.Int64",
+        "typescriptType": "Int64",
+        "usedTypescriptType": "Int64",
+        "usedStructName": "atomic.Int64",
+        "required": false,
+        "public": false,
+        "comments": [
+          " bytes pendientes en outbound: acota la memoria por cliente"
+        ]
+      },
+      {
+        "name": "done",
+        "jsonName": "done",
+        "goType": "",
+        "typescriptType": "any",
+        "required": true,
+        "public": false,
+        "comments": [
+          " se cierra al retirar la conexion: detiene su escritor"
+        ]
+      },
+      {
+        "name": "retireOnce",
+        "jsonName": "retireOnce",
+        "goType": "sync.Once",
+        "typescriptType": "Once",
+        "usedTypescriptType": "Once",
+        "usedStructName": "sync.Once",
+        "required": false,
+        "public": false,
         "comments": []
       }
     ],

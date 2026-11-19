@@ -2,12 +2,15 @@ package handlers
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/labstack/echo/v4"
+	"golang.org/x/sync/singleflight"
 	"kamehouse/internal/mediastream/storyboard"
 )
 
@@ -109,6 +112,85 @@ func clearDirFiles(dirPath string) (int64, int) {
 	return freedBytes, freedCount
 }
 
+// cacheDiskStatsTTL acota la antigüedad de las medidas de disco compartidas. Las medidas en vivo
+// (memoria, calentamiento) no pasan por aqui.
+const cacheDiskStatsTTL = 5 * time.Second
+
+type (
+	cacheDirUsage struct {
+		size  int64
+		count int
+	}
+
+	// cacheDiskStats son las medidas de disco de HandleGetCacheStats.
+	cacheDiskStats struct {
+		thumbnails, keyframes, fingerprints, images, storyboards, driveBlocks cacheDirUsage
+		videofiles                                                            int64
+	}
+)
+
+var (
+	cacheDiskStatsMu    sync.Mutex
+	cacheDiskStatsGen   uint64 // sube al invalidar: una medida en curso no publica su resultado
+	cacheDiskStatsDir   string
+	cacheDiskStatsAt    time.Time
+	cacheDiskStatsValue cacheDiskStats
+	cacheDiskStatsOK    bool
+	cacheDiskStatsGroup singleflight.Group
+)
+
+// cachedCacheDiskStats devuelve la medida de dir si tiene menos de cacheDiskStatsTTL. Si no, un
+// unico recorrido (measure) sirve a todas las consultas que llegan mientras dura.
+func cachedCacheDiskStats(dir string, measure func() cacheDiskStats) cacheDiskStats {
+	cacheDiskStatsMu.Lock()
+	gen := cacheDiskStatsGen
+	if cacheDiskStatsOK && cacheDiskStatsDir == dir && time.Since(cacheDiskStatsAt) < cacheDiskStatsTTL {
+		v := cacheDiskStatsValue
+		cacheDiskStatsMu.Unlock()
+		return v
+	}
+	cacheDiskStatsMu.Unlock()
+
+	key := fmt.Sprintf("%s#%d", dir, gen)
+	v, _, _ := cacheDiskStatsGroup.Do(key, func() (any, error) {
+		s := measure()
+		cacheDiskStatsMu.Lock()
+		if cacheDiskStatsGen == gen {
+			cacheDiskStatsDir, cacheDiskStatsAt, cacheDiskStatsValue, cacheDiskStatsOK = dir, time.Now(), s, true
+		}
+		cacheDiskStatsMu.Unlock()
+		return s, nil
+	})
+	return v.(cacheDiskStats)
+}
+
+// invalidateCacheDiskStats descarta la medida compartida: tras una limpieza, la siguiente consulta
+// vuelve a recorrer el disco.
+func invalidateCacheDiskStats() {
+	cacheDiskStatsMu.Lock()
+	cacheDiskStatsGen++
+	cacheDiskStatsOK = false
+	cacheDiskStatsMu.Unlock()
+}
+
+// measureCacheDiskStats recorre las carpetas de cache. Usar cachedCacheDiskStats en las consultas.
+func (h *Handler) measureCacheDiskStats() cacheDiskStats {
+	dir := h.App.Config.Cache.Dir
+	var s cacheDiskStats
+	s.thumbnails.size, s.thumbnails.count = calcDirStats(filepath.Join(dir, "thumbnails"))
+	if h.App.FileCacher != nil {
+		s.videofiles, _ = h.App.FileCacher.GetMediastreamVideoFilesTotalSize()
+	}
+	s.keyframes.size, s.keyframes.count = calcDirStats(filepath.Join(dir, "keyframes"))
+	s.fingerprints.size, s.fingerprints.count = calcDirStats(filepath.Join(dir, "skipdetect", "fp"))
+	s.images.size, s.images.count = calcDirStats(filepath.Join(dir, "images"))
+	s.storyboards.size, s.storyboards.count = calcDirStats(filepath.Join(dir, "storyboards"))
+	if cache := h.driveBlockCache(); cache != nil {
+		s.driveBlocks.size, s.driveBlocks.count = cache.Stats()
+	}
+	return s
+}
+
 // HandleGetCacheStats returns memory and disk usage metrics for the system caches.
 //
 //	@summary returns cache statistics
@@ -128,34 +210,16 @@ func (h *Handler) HandleGetCacheStats(c echo.Context) error {
 	resp.Thumbnails.MemoryMaxItems = h.App.Config.Cache.Thumbnails.MemoryMaxItems
 	resp.Thumbnails.DiskMaxSizeMB = h.App.Config.Cache.Thumbnails.DiskMaxSizeMB
 
-	// 2. Thumbnail Disk Cache Stats
-	thumbnailDir := filepath.Join(h.App.Config.Cache.Dir, "thumbnails")
-	resp.Thumbnails.DiskSizeBytes, resp.Thumbnails.DiskItemCount = calcDirStats(thumbnailDir)
-
-	// 3. Mediastream Videofiles Disk Stats
-	if h.App.FileCacher != nil {
-		vfSize, _ := h.App.FileCacher.GetMediastreamVideoFilesTotalSize()
-		resp.Videofiles.DiskSizeBytes = vfSize
-	}
-
-	// 4. Keyframes Disk Stats
-	keyframeDir := filepath.Join(h.App.Config.Cache.Dir, "keyframes")
-	resp.Keyframes.DiskSizeBytes, resp.Keyframes.DiskItemCount = calcDirStats(keyframeDir)
-
-	// 5. Skipdetect Fingerprints Disk Stats
-	fpDir := filepath.Join(h.App.Config.Cache.Dir, "skipdetect", "fp")
-	resp.Fingerprints.DiskSizeBytes, resp.Fingerprints.DiskItemCount = calcDirStats(fpDir)
-
-	// 6. Image-proxy Disk Stats
-	imgDir := filepath.Join(h.App.Config.Cache.Dir, "images")
-	resp.Images.DiskSizeBytes, resp.Images.DiskItemCount = calcDirStats(imgDir)
-
-	resp.Storyboards.DiskSizeBytes, resp.Storyboards.DiskItemCount = calcDirStats(filepath.Join(h.App.Config.Cache.Dir, "storyboards"))
-
-	// 7. Drive block cache
-	if cache := h.driveBlockCache(); cache != nil {
-		resp.DriveBlocks.DiskSizeBytes, resp.DriveBlocks.DiskItemCount = cache.Stats()
-	}
+	// 2-7. Medidas de disco: recorren carpetas enteras (una llamada por archivo). La pantalla de
+	// Sistema las pide cada 1,5 s durante el calentamiento, asi que las consultas cercanas comparten una.
+	disk := cachedCacheDiskStats(h.App.Config.Cache.Dir, h.measureCacheDiskStats)
+	resp.Thumbnails.DiskSizeBytes, resp.Thumbnails.DiskItemCount = disk.thumbnails.size, disk.thumbnails.count
+	resp.Videofiles.DiskSizeBytes = disk.videofiles
+	resp.Keyframes.DiskSizeBytes, resp.Keyframes.DiskItemCount = disk.keyframes.size, disk.keyframes.count
+	resp.Fingerprints.DiskSizeBytes, resp.Fingerprints.DiskItemCount = disk.fingerprints.size, disk.fingerprints.count
+	resp.Images.DiskSizeBytes, resp.Images.DiskItemCount = disk.images.size, disk.images.count
+	resp.Storyboards.DiskSizeBytes, resp.Storyboards.DiskItemCount = disk.storyboards.size, disk.storyboards.count
+	resp.DriveBlocks.DiskSizeBytes, resp.DriveBlocks.DiskItemCount = disk.driveBlocks.size, disk.driveBlocks.count
 
 	resp.TotalDiskSizeBytes = resp.Thumbnails.DiskSizeBytes + resp.Videofiles.DiskSizeBytes + resp.Keyframes.DiskSizeBytes + resp.Fingerprints.DiskSizeBytes + resp.Images.DiskSizeBytes + resp.Storyboards.DiskSizeBytes + resp.DriveBlocks.DiskSizeBytes
 	resp.IsWarming = isThumbnailWarming.Load()
@@ -183,6 +247,8 @@ func (h *Handler) HandleClearSystemCache(c echo.Context) error {
 	}
 
 	h.App.Logger.Info().Str("target", target).Msg("cache: Manual cache purge requested")
+	// Al terminar, también en los errores: una consulta concurrente no debe reutilizar tamaños anteriores al borrado.
+	defer invalidateCacheDiskStats()
 
 	var freedBytes int64
 	var freedCount int

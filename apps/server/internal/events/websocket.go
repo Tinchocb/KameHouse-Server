@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/gorilla/websocket"
@@ -49,10 +50,17 @@ type (
 		dispatcher Dispatcher
 	}
 
+	// WSConn es una conexion registrada. Solo su escritor (writeLoop) escribe datos en Conn:
+	// los envios encolan en outbound y vuelven sin esperar a la red.
 	WSConn struct {
 		ID      string
 		Conn    *websocket.Conn
-		writeMu sync.Mutex
+		writeMu sync.Mutex // serializa la escritura de datos con los pong de WritePong
+
+		outbound    chan []byte   // mensajes pendientes, en orden de envio
+		queuedBytes atomic.Int64  // bytes pendientes en outbound: acota la memoria por cliente
+		done        chan struct{} // se cierra al retirar la conexion: detiene su escritor
+		retireOnce  sync.Once
 	}
 
 	WSEventEnvelope struct {
@@ -62,10 +70,97 @@ type (
 	}
 )
 
+const (
+	// wsWriteTimeout limita cada escritura de datos: un cliente que no la acepta a tiempo se da
+	// por muerto y se retira.
+	wsWriteTimeout = 2 * time.Second
+	// Lo pendiente por cliente se acota en mensajes y en bytes. Si se llena, el mensaje se
+	// descarta solo para ese cliente: el emisor nunca espera a la red.
+	wsOutboundQueueLen = 1024
+	wsOutboundMaxBytes = 32 << 20
+)
+
 var wsEventPool = sync.Pool{
 	New: func() any {
 		return &WSEventEnvelope{}
 	},
+}
+
+func newWSConn(id string, conn *websocket.Conn) *WSConn {
+	return &WSConn{
+		ID:       id,
+		Conn:     conn,
+		outbound: make(chan []byte, wsOutboundQueueLen),
+		done:     make(chan struct{}),
+	}
+}
+
+// enqueue deja data en la cola de salida sin esperar a la red. Devuelve false si la conexion ya
+// se retiro o si la cola esta llena, por mensajes o por bytes.
+func (c *WSConn) enqueue(data []byte) bool {
+	select {
+	case <-c.done:
+		return false
+	default:
+	}
+	n := int64(len(data))
+	// Un mensaje solo se rechaza si ya hay algo pendiente: uno enorme cabe si la cola esta vacia.
+	if q := c.queuedBytes.Add(n); q > wsOutboundMaxBytes && q > n {
+		c.queuedBytes.Add(-n)
+		return false
+	}
+	select {
+	case c.outbound <- data:
+		return true
+	default:
+		c.queuedBytes.Add(-n)
+		return false
+	}
+}
+
+// write escribe un mensaje de datos con plazo. Solo lo llama writeLoop.
+func (c *WSConn) write(data []byte) error {
+	c.writeMu.Lock()
+	defer c.writeMu.Unlock()
+	_ = c.Conn.SetWriteDeadline(time.Now().Add(wsWriteTimeout))
+	return c.Conn.WriteMessage(websocket.TextMessage, data)
+}
+
+// retire detiene el escritor y cierra el transporte, lo que desbloquea una escritura atascada.
+// Puede llamarse varias veces y no toma writeMu: no debe esperar a una escritura en curso.
+func (c *WSConn) retire() {
+	c.retireOnce.Do(func() { close(c.done) })
+	_ = c.Conn.Close()
+}
+
+// writeLoop es el unico escritor de datos de c. Saca los mensajes en orden; si una escritura
+// falla o vence su plazo, retira la conexion.
+func (m *WSEventManager) writeLoop(c *WSConn) {
+	defer util.HandlePanicInModuleThen("events/WSEventManager/writeLoop", func() { m.RemoveConnIfSame(c.ID, c.Conn) })
+	for {
+		select {
+		case <-c.done:
+			return
+		case data := <-c.outbound:
+			c.queuedBytes.Add(-int64(len(data)))
+			if err := c.write(data); err != nil {
+				m.RemoveConnIfSame(c.ID, c.Conn)
+				return
+			}
+		}
+	}
+}
+
+// marshalWSEvent serializa el sobre de un evento reutilizando los sobres de wsEventPool.
+func marshalWSEvent(t string, payload interface{}) ([]byte, error) {
+	env := wsEventPool.Get().(*WSEventEnvelope)
+	env.Type = t
+	env.Payload = payload
+	env.Timestamp = time.Now().UnixMilli()
+	data, err := json.Marshal(env)
+	env.Payload = nil // Reset for GC
+	wsEventPool.Put(env)
+	return data, err
 }
 
 // NewWSEventManager creates a new WSEventManager instance for App.
@@ -221,14 +316,13 @@ func (m *WSEventManager) AddConn(id string, conn *websocket.Conn) {
 		}
 	}
 	m.hasHadConnection = true
-	m.Conns = append(m.Conns, &WSConn{
-		ID:   id,
-		Conn: conn,
-	})
+	wc := newWSConn(id, conn)
+	m.Conns = append(m.Conns, wc)
 	m.connsMu.Unlock()
 
+	go m.writeLoop(wc)
 	if oldConn != nil {
-		_ = oldConn.Conn.Close()
+		oldConn.retire()
 	}
 }
 
@@ -243,7 +337,7 @@ func (m *WSEventManager) Close() {
 		m.Conns = nil
 		m.connsMu.Unlock()
 		for _, conn := range conns {
-			_ = conn.Conn.Close()
+			conn.retire()
 		}
 	})
 }
@@ -265,7 +359,7 @@ func (m *WSEventManager) RemoveConnIfSame(id string, conn *websocket.Conn) {
 	m.connsMu.Unlock()
 
 	if connToClose != nil {
-		_ = connToClose.Conn.Close()
+		connToClose.retire()
 	}
 }
 
@@ -290,11 +384,13 @@ func (m *WSEventManager) WritePong(id string, appData string, deadline time.Time
 	return targetConn.Conn.WriteControl(websocket.PongMessage, []byte(appData), deadline)
 }
 
-// SendEvent sends a websocket event to all connected clients.
+// SendEvent sends a websocket event to all connected clients. Solo encola en cada conexion:
+// un cliente lento no retrasa al emisor ni a los demas (ver enqueue).
 func (m *WSEventManager) SendEvent(t string, payload interface{}) {
 	m.connsMu.RLock()
-	if len(m.Conns) == 0 {
-		m.connsMu.RUnlock()
+	hasConns := len(m.Conns) > 0
+	m.connsMu.RUnlock()
+	if !hasConns {
 		return
 	}
 
@@ -302,68 +398,17 @@ func (m *WSEventManager) SendEvent(t string, payload interface{}) {
 		m.Logger.Trace().Str("type", t).Msg("ws: Sending message")
 	}
 
-	// Snapshot the connection list to avoid holding the lock during I/O
-	conns := make([]*WSConn, len(m.Conns))
-	copy(conns, m.Conns)
-	m.connsMu.RUnlock()
-
-	env := wsEventPool.Get().(*WSEventEnvelope)
-	env.Type = t
-	env.Payload = payload
-	env.Timestamp = time.Now().UnixMilli()
-
-	defer func() {
-		env.Payload = nil // Reset for GC
-		wsEventPool.Put(env)
-	}()
-
-	data, err := json.Marshal(env)
+	data, err := marshalWSEvent(t, payload)
 	if err != nil {
 		return
 	}
 
-	var deadConnsMu sync.Mutex
-	var deadConns []*WSConn
-
-	writeConn := func(c *WSConn) {
-		c.writeMu.Lock()
-		defer c.writeMu.Unlock()
-		defer func() {
-			if r := recover(); r != nil {
-				m.Logger.Error().Interface("panic", r).Msg("ws: Recovered from panic in SendEvent write (possibly closed websocket)")
-				deadConnsMu.Lock()
-				deadConns = append(deadConns, c)
-				deadConnsMu.Unlock()
-			}
-		}()
-		_ = c.Conn.SetWriteDeadline(time.Now().Add(2 * time.Second))
-		if err := c.Conn.WriteMessage(websocket.TextMessage, data); err != nil {
-			deadConnsMu.Lock()
-			deadConns = append(deadConns, c)
-			deadConnsMu.Unlock()
+	m.connsMu.RLock()
+	defer m.connsMu.RUnlock()
+	for _, conn := range m.Conns {
+		if !conn.enqueue(data) {
+			m.Logger.Debug().Str("type", t).Str("clientId", conn.ID).Msg("ws: dropping message: client queue full or connection closed")
 		}
-	}
-
-	if len(conns) <= 4 {
-		// Fast path for local / small setups: write sequentially without goroutine allocation overhead
-		for _, conn := range conns {
-			writeConn(conn)
-		}
-	} else {
-		var wg sync.WaitGroup
-		for _, conn := range conns {
-			c := conn
-			wg.Add(1)
-			go func() {
-				defer wg.Done()
-				writeConn(c)
-			}()
-		}
-		wg.Wait()
-	}
-
-	for _, dead := range deadConns {
-		m.RemoveConnIfSame(dead.ID, dead.Conn)
 	}
 }
 
@@ -387,25 +432,11 @@ func (m *WSEventManager) SendEventTo(clientID string, t string, payload interfac
 		m.Logger.Trace().Str("type", t).Str("clientId", clientID).Msg("ws: Sending message to client")
 	}
 
-	env := wsEventPool.Get().(*WSEventEnvelope)
-	env.Type = t
-	env.Payload = payload
-	env.Timestamp = time.Now().UnixMilli()
-
-	defer func() {
-		env.Payload = nil // Reset for GC
-		wsEventPool.Put(env)
-	}()
-
-	data, err := json.Marshal(env)
+	data, err := marshalWSEvent(t, payload)
 	if err != nil {
 		return
 	}
-
-	targetConn.writeMu.Lock()
-	defer targetConn.writeMu.Unlock()
-	_ = targetConn.Conn.SetWriteDeadline(time.Now().Add(2 * time.Second))
-	if err := targetConn.Conn.WriteMessage(websocket.TextMessage, data); err != nil {
-		go m.RemoveConnIfSame(clientID, targetConn.Conn)
+	if !targetConn.enqueue(data) {
+		m.Logger.Debug().Str("type", t).Str("clientId", clientID).Msg("ws: dropping message: client queue full or connection closed")
 	}
 }
