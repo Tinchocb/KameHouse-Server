@@ -147,7 +147,6 @@ var sensitiveMethodRoutes = map[string][]string{
 	"/api/v1/settings":             {http.MethodPatch},
 	"/api/v1/start":                {http.MethodPost},
 	"/api/v1/mediastream/settings": {http.MethodPatch},
-	"/api/v1/drive/callback":       {http.MethodPost},
 	"/api/v1/drive/disconnect":     {http.MethodPost},
 	"/api/v1/drive/auth-url":       {http.MethodGet},
 }

@@ -55,7 +55,6 @@ func TestIsSensitiveEndpointByMethod(t *testing.T) {
 		{http.MethodGet, "/api/v1/settings", false},
 		{http.MethodPost, "/api/v1/start", true},
 		{http.MethodPatch, "/api/v1/mediastream/settings", true},
-		{http.MethodPost, "/api/v1/drive/callback", true},
 		{http.MethodGet, "/api/v1/drive/callback", false}, // redirect de Google, validado por state
 		{http.MethodPost, "/api/v1/drive/disconnect", true},
 	}
@@ -92,6 +91,8 @@ func TestIsRestrictedWrite(t *testing.T) {
 		{http.MethodPost, "/api/v1/drive/scan", true},
 		{http.MethodPost, "/api/v1/mediastream/pretranscode", true},
 		{http.MethodPost, "/api/v1/library/anime-entry/source", true},
+		// DM-14: la ruta POST ya no existe; sin entrada sensible, sigue cerrada a este equipo.
+		{http.MethodPost, "/api/v1/drive/callback", true},
 		{http.MethodPut, "/api/v1/ruta-nueva-sin-registrar", true},
 	}
 	for _, tc := range cases {
