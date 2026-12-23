@@ -1619,7 +1619,7 @@ export type Models_LibrarySettings = {
     autoDisableSubtitlesWhenDubbed: boolean
     marathonMode: boolean
     tvMode: boolean
-    aspectRatioBySeries?: Record<string, string> | null
+    aspectRatioBySeries?: Models_StringMap
 }
 
 /**
@@ -1712,6 +1712,13 @@ export type Models_Settings = {
     createdAt: string
     updatedAt: string
 }
+
+/**
+ * - Filepath: internal/database/models/models.go
+ * - Filename: models.go
+ * - Package: models
+ */
+export type Models_StringMap = Record<string, string>
 
 /**
  * - Filepath: internal/database/models/models.go

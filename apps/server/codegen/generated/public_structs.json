@@ -676,6 +676,25 @@
         "nilable": true,
         "public": false,
         "comments": []
+      },
+      {
+        "name": "baseURL",
+        "jsonName": "baseURL",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": true,
+        "public": false,
+        "comments": []
+      },
+      {
+        "name": "retryBaseDelay",
+        "jsonName": "retryBaseDelay",
+        "goType": "time.Duration",
+        "typescriptType": "number",
+        "usedStructName": "time.Duration",
+        "required": false,
+        "public": false,
+        "comments": []
       }
     ],
     "comments": [
@@ -3585,6 +3604,17 @@
         "comments": []
       },
       {
+        "name": "completedCooldown",
+        "jsonName": "completedCooldown",
+        "goType": "map[string]time.Time",
+        "typescriptType": "Record\u003cstring, string\u003e",
+        "usedStructName": "time.Time",
+        "required": false,
+        "nilable": true,
+        "public": false,
+        "comments": []
+      },
+      {
         "name": "loadOnce",
         "jsonName": "loadOnce",
         "goType": "sync.Once",
@@ -3724,6 +3754,17 @@
         "typescriptType": "Record\u003cContinuity_telemetryKey, Continuity_telemetryEntry\u003e",
         "usedTypescriptType": "Continuity_telemetryEntry",
         "usedStructName": "continuity.telemetryEntry",
+        "required": false,
+        "nilable": true,
+        "public": false,
+        "comments": []
+      },
+      {
+        "name": "completedCooldown",
+        "jsonName": "completedCooldown",
+        "goType": "map[telemetryKey]time.Time",
+        "typescriptType": "Record\u003ctelemetryKey, string\u003e",
+        "usedStructName": "time.Time",
         "required": false,
         "nilable": true,
         "public": false,
@@ -5497,6 +5538,28 @@
         "typescriptType": "Array\u003cstring\u003e",
         "required": false,
         "nilable": true,
+        "public": false,
+        "comments": []
+      },
+      {
+        "name": "secretMu",
+        "jsonName": "secretMu",
+        "goType": "sync.Mutex",
+        "typescriptType": "Mutex",
+        "usedTypescriptType": "Mutex",
+        "usedStructName": "sync.Mutex",
+        "required": false,
+        "public": false,
+        "comments": []
+      },
+      {
+        "name": "unreadableSecrets",
+        "jsonName": "unreadableSecrets",
+        "goType": "unreadableDriveSecrets",
+        "typescriptType": "DB_unreadableDriveSecrets",
+        "usedTypescriptType": "DB_unreadableDriveSecrets",
+        "usedStructName": "db.unreadableDriveSecrets",
+        "required": true,
         "public": false,
         "comments": []
       },
@@ -8978,6 +9041,18 @@
         "required": true,
         "public": true,
         "comments": []
+      },
+      {
+        "name": "AspectRatioBySeries",
+        "jsonName": "aspectRatioBySeries",
+        "goType": "StringMap",
+        "typescriptType": "Models_StringMap",
+        "usedTypescriptType": "Models_StringMap",
+        "usedStructName": "models.StringMap",
+        "required": false,
+        "omitEmpty": true,
+        "public": true,
+        "comments": []
       }
     ],
     "comments": []
@@ -9006,6 +9081,20 @@
     "aliasOf": {
       "goType": "[]string",
       "typescriptType": "Array\u003cstring\u003e",
+      "declaredValues": null
+    },
+    "comments": null
+  },
+  {
+    "filepath": "../internal/database/models/models.go",
+    "filename": "models.go",
+    "name": "StringMap",
+    "formattedName": "Models_StringMap",
+    "package": "models",
+    "fields": [],
+    "aliasOf": {
+      "goType": "map[string]string",
+      "typescriptType": "Record\u003cstring, string\u003e",
       "declaredValues": null
     },
     "comments": null
@@ -10330,6 +10419,17 @@
         "comments": []
       },
       {
+        "name": "usedSynced",
+        "jsonName": "usedSynced",
+        "goType": "bool",
+        "typescriptType": "boolean",
+        "required": true,
+        "public": false,
+        "comments": [
+          " guarded by mu; true once initial disk scan or Clear/evict has reconciled used"
+        ]
+      },
+      {
         "name": "generation",
         "jsonName": "generation",
         "goType": "uint64",
@@ -10352,6 +10452,30 @@
         "comments": []
       },
       {
+        "name": "syncing",
+        "jsonName": "syncing",
+        "goType": "atomic.Bool",
+        "typescriptType": "Bool",
+        "usedTypescriptType": "Bool",
+        "usedStructName": "atomic.Bool",
+        "required": false,
+        "public": false,
+        "comments": []
+      },
+      {
+        "name": "clearMu",
+        "jsonName": "clearMu",
+        "goType": "sync.RWMutex",
+        "typescriptType": "RWMutex",
+        "usedTypescriptType": "RWMutex",
+        "usedStructName": "sync.RWMutex",
+        "required": false,
+        "public": false,
+        "comments": [
+          " Clear takes Lock; writes, metadata updates and SyncUsage commit take RLock"
+        ]
+      },
+      {
         "name": "writeMu",
         "jsonName": "writeMu",
         "goType": "sync.Mutex",
@@ -10365,8 +10489,30 @@
         ]
       },
       {
+        "name": "metaWriteMu",
+        "jsonName": "metaWriteMu",
+        "goType": "sync.Mutex",
+        "typescriptType": "Mutex",
+        "usedTypescriptType": "Mutex",
+        "usedStructName": "sync.Mutex",
+        "required": false,
+        "public": false,
+        "comments": [
+          " serialize meta.json updates without blocking on eviction/initial scan"
+        ]
+      },
+      {
         "name": "freeBytes",
         "jsonName": "freeBytes",
+        "goType": "",
+        "typescriptType": "any",
+        "required": true,
+        "public": false,
+        "comments": []
+      },
+      {
+        "name": "dirSizeFn",
+        "jsonName": "dirSizeFn",
         "goType": "",
         "typescriptType": "any",
         "required": true,
@@ -14719,6 +14865,29 @@
         "usedTypescriptType": "Once",
         "usedStructName": "sync.Once",
         "required": false,
+        "public": false,
+        "comments": []
+      },
+      {
+        "name": "driveBlockCacheOnce",
+        "jsonName": "driveBlockCacheOnce",
+        "goType": "sync.Once",
+        "typescriptType": "Once",
+        "usedTypescriptType": "Once",
+        "usedStructName": "sync.Once",
+        "required": false,
+        "public": false,
+        "comments": []
+      },
+      {
+        "name": "driveBlockCacheInst",
+        "jsonName": "driveBlockCacheInst",
+        "goType": "drive.BlockCache",
+        "typescriptType": "BlockCache",
+        "usedTypescriptType": "BlockCache",
+        "usedStructName": "drive.BlockCache",
+        "required": false,
+        "nilable": true,
         "public": false,
         "comments": []
       },
@@ -29926,6 +30095,24 @@
         "typescriptType": "SubtitleLLMRefiner",
         "usedTypescriptType": "SubtitleLLMRefiner",
         "usedStructName": "skipdetect.SubtitleLLMRefiner",
+        "required": true,
+        "public": false,
+        "comments": []
+      },
+      {
+        "name": "onSeriesUpdated",
+        "jsonName": "onSeriesUpdated",
+        "goType": "",
+        "typescriptType": "any",
+        "required": true,
+        "public": false,
+        "comments": []
+      },
+      {
+        "name": "probeFunc",
+        "jsonName": "probeFunc",
+        "goType": "",
+        "typescriptType": "any",
         "required": true,
         "public": false,
         "comments": []
