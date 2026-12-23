@@ -80,7 +80,7 @@ func TestAPIRateLimit_LoopbackExemptRemoteCapped(t *testing.T) {
 	isolateRateLimitIPs(t, "198.51.100.20")
 	e := echo.New()
 	e.IPExtractor = echo.ExtractIPDirect()
-	mw := rateLimitMiddleware(func(c echo.Context) error { return c.NoContent(http.StatusOK) })
+	mw := rateLimitFor(true)(func(c echo.Context) error { return c.NoContent(http.StatusOK) })
 
 	for i := 0; i < apiRateBurst+50; i++ {
 		if code := doLimited(e, mw, "/api/v1/library/collection", "127.0.0.1:6000"); code != http.StatusOK {

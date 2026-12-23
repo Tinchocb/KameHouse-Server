@@ -1,5 +1,6 @@
 import * as React from "react"
 import { getPixelSampleImage } from "@/lib/helpers/images"
+import { queueIdlePreload } from "@/lib/idle-preload-queue"
 
 export interface ImagePalette {
     /** Color promedio de la mitad izquierda (zona del texto). */
@@ -280,7 +281,11 @@ function loadPalette(src: string): Promise<ImagePalette | null> {
  * solo el color real de cada zona. Con caché por URL y fallback a null
  * (canvas tainted por CORS o error de carga).
  */
-export function useImagePalette(src: string | null | undefined): ImagePalette | null {
+export function useImagePalette(
+    src: string | null | undefined,
+    options?: { idle?: boolean },
+): ImagePalette | null {
+    const idle = options?.idle ?? false
     const cached = src ? (paletteCache.get(src) ?? null) : null
     const [palette, setPalette] = React.useState<ImagePalette | null>(() => cached)
     const [prevSrc, setPrevSrc] = React.useState(src)
@@ -295,16 +300,27 @@ export function useImagePalette(src: string | null | undefined): ImagePalette | 
     React.useEffect(() => {
         if (!src || paletteCache.has(src)) return
         let cancelled = false
-        void loadPalette(src).then(result => {
-            if (!cancelled && result) setPalette(result)
-        })
+        const run = () =>
+            loadPalette(src).then(result => {
+                if (!cancelled && result) {
+                    React.startTransition(() => setPalette(result))
+                }
+            })
+        if (idle) {
+            const cancel = queueIdlePreload(`palette:${src}`, run, 3)
+            return () => {
+                cancelled = true
+                cancel()
+            }
+        }
+        void run()
         return () => { cancelled = true }
-    }, [src])
+    }, [src, idle])
 
     return cached ?? palette
 }
 
-export interface PosterPalette {
+interface PosterPalette {
     accent: string
     hoverBorder: string
     hoverShadow: string
@@ -325,7 +341,7 @@ export function usePosterPalette(
     src: string | null | undefined,
     fallbackColors?: { accent?: string; ambientGlow1?: string },
 ): PosterPalette {
-    const palette = useImagePalette(src)
+    const palette = useImagePalette(src, { idle: true })
 
     return React.useMemo(() => {
         const fallbackAccent = fallbackColors?.accent || "#f59e0b"

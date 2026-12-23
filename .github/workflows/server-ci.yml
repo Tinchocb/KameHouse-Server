@@ -1,0 +1,41 @@
+name: Servidor (Go)
+
+# Corre en cada push que toque el servidor. También se puede lanzar a mano desde Actions.
+on:
+  push:
+    paths:
+      - 'apps/server/**'
+      - '.github/workflows/server-ci.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: server-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: go vet y go test -race
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apps/server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: apps/server/go.mod
+          cache-dependency-path: apps/server/go.sum
+      # main.go embebe la web compilada (//go:embed all:web), que sale de `pnpm build:web` y no
+      # está en git. Para compilar y probar el servidor alcanza con una página de relleno.
+      - name: Web de relleno para el embed
+        run: mkdir -p web && test -f web/index.html || echo '<!doctype html><title>KameHouse</title>' > web/index.html
+      - name: go vet
+        run: go vet . ./internal/... ./codegen/...
+      # -race necesita cgo y gcc: esta máquina de GitHub los tiene, la PC de desarrollo no.
+      # Sin ffmpeg instalado, los tests de integración que lo usan se saltan solos.
+      - name: go test -race -short
+        run: go test -race -short -count=1 . ./internal/... ./codegen/...

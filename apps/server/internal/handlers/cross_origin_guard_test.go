@@ -42,12 +42,16 @@ func TestCrossOriginWriteGuard(t *testing.T) {
 		// Clientes de la LAN: mismo origen que el Host, que es una IP o un nombre local.
 		{"cliente LAN por IP", http.MethodPost, "http://192.168.1.5:43211", "192.168.1.5:43211", "192.168.1.9:5000", http.StatusOK},
 		{"cliente LAN por nombre .local", http.MethodPost, "http://minipc.local:43211", "minipc.local:43211", "192.168.1.9:5000", http.StatusOK},
+		{"Smart TV .wgt (file://) desde la LAN", http.MethodPost, "file://", "192.168.1.5:43211", "192.168.1.9:5000", http.StatusOK},
 
 		// Ataques.
 		{"sitio ajeno dispara un POST", http.MethodPost, "https://evil.example", "127.0.0.1:43211", "127.0.0.1:5000", http.StatusForbidden},
 		{"sitio ajeno borra", http.MethodDelete, "https://evil.example", "127.0.0.1:43211", "127.0.0.1:5000", http.StatusForbidden},
 		{"sitio ajeno con PATCH", http.MethodPatch, "https://evil.example", "127.0.0.1:43211", "127.0.0.1:5000", http.StatusForbidden},
 		{"Origin null (sandbox o file://)", http.MethodPost, "null", "127.0.0.1:43211", "127.0.0.1:5000", http.StatusForbidden},
+		{"Origin null desde la LAN", http.MethodPost, "null", "192.168.1.5:43211", "192.168.1.9:5000", http.StatusForbidden},
+		{"Origin file:// desde loopback sin contraseña", http.MethodPost, "file://", "127.0.0.1:43211", "127.0.0.1:5000", http.StatusForbidden},
+		{"Origin file:// desde la LAN con Host público", http.MethodPost, "file://", "evil.example:43211", "192.168.1.9:5000", http.StatusForbidden},
 		{"DNS rebinding: nombre público que resuelve a localhost", http.MethodPost, "http://evil.example:43211", "evil.example:43211", "127.0.0.1:5000", http.StatusForbidden},
 		{"rebinding con otro puerto", http.MethodPost, "http://evil.example:43211", "127.0.0.1:43211", "127.0.0.1:5000", http.StatusForbidden},
 		{"origen que solo se parece a uno permitido", http.MethodPost, "http://localhost.evil.example:43210", "127.0.0.1:43211", "127.0.0.1:5000", http.StatusForbidden},
@@ -63,7 +67,7 @@ func TestCrossOriginWriteGuard(t *testing.T) {
 
 	e := echo.New()
 	e.HTTPErrorHandler = CustomHTTPErrorHandler
-	guard := crossOriginWriteGuard(allowed)
+	guard := crossOriginWriteGuardFor(allowed, true)
 	handler := guard(func(c echo.Context) error { return c.String(http.StatusOK, "OK") })
 
 	for _, tc := range cases {

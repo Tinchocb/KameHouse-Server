@@ -1,7 +1,6 @@
 import type { Config } from "tailwindcss"
 
 import forms from "@tailwindcss/forms"
-import scrollbarHide from "tailwind-scrollbar-hide"
 import animate from "tailwindcss-animate"
 
 /** Color de un token CSS que acepta el modificador de opacidad de Tailwind (bg-x/60). */
@@ -21,6 +20,8 @@ const config: Config = {
     content: [
         "./index.html",
         "./src/**/*.{ts,tsx}",
+        "!./src/**/*.test.{ts,tsx}",
+        "!./src/**/*.spec.{ts,tsx}",
     ],
     theme: {
         container: {
@@ -287,7 +288,6 @@ const config: Config = {
     },
     plugins: [
         forms,
-        scrollbarHide,
         animate,
     ],
 }

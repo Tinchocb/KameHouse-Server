@@ -23,6 +23,13 @@ func (h *Handler) HandleClearMetadataCache(c echo.Context) error {
 	return h.RespondWithData(c, true)
 }
 
+var providerMetadataNamespaces = []string{
+	"tmdb-api", "tmdb-anime-episodes", "tmdb-media-details", "tmdb-season-details",
+	"tmdb-tv-details", "tmdb-movie-details", "jikan-anime-episodes", "jikan-media-details",
+	"anilist-anime-episodes", "anilist-media-details", "anidb-anime-episodes", "anidb-media-details",
+	"mal-anime-episodes", "mal-media-details", "animethemes", "scanner",
+}
+
 // Both manual entry points share the same namespace allowlist and barriers.
 func (h *Handler) clearProviderMetadata(ctx context.Context) (int64, error) {
 	provider := h.App.Metadata.Provider
@@ -30,18 +37,12 @@ func (h *Handler) clearProviderMetadata(ctx context.Context) (int64, error) {
 		provider.ClearCache()
 		defer provider.ClearCache()
 	}
-	providers := []string{
-		"tmdb-api", "tmdb-anime-episodes", "tmdb-media-details", "tmdb-season-details",
-		"tmdb-tv-details", "tmdb-movie-details", "jikan-anime-episodes", "jikan-media-details",
-		"anilist-anime-episodes", "anilist-media-details", "anidb-anime-episodes", "anidb-media-details",
-		"mal-anime-episodes", "mal-media-details", "animethemes", "scanner",
-	}
 	var count int64
 	clear := func() error {
 		if h.App.Database == nil {
 			return nil
 		}
-		result := h.App.Database.Gorm().WithContext(ctx).Where("provider IN ?", providers).Delete(&models.MetadataCache{})
+		result := h.App.Database.Gorm().WithContext(ctx).Where("provider IN ?", providerMetadataNamespaces).Delete(&models.MetadataCache{})
 		count = result.RowsAffected
 		return result.Error
 	}

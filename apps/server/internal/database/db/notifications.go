@@ -28,18 +28,3 @@ func (db *Database) CountUnreadNotifications() (int64, error) {
 	err := db.gormdb.Model(&models.Notification{}).Where("read = ?", false).Count(&count).Error
 	return count, err
 }
-
-// MarkNotificationsRead marks a single notification (id > 0) or all of them
-// (id == 0) as read.
-func (db *Database) MarkNotificationsRead(id uint) error {
-	q := db.gormdb.Model(&models.Notification{})
-	if id > 0 {
-		q = q.Where("id = ?", id)
-	}
-	return q.Where("read = ?", false).Update("read", true).Error
-}
-
-// DeleteAllNotifications removes every stored notification.
-func (db *Database) DeleteAllNotifications() error {
-	return db.gormdb.Where("1 = 1").Delete(&models.Notification{}).Error
-}

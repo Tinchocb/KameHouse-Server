@@ -15,12 +15,23 @@ func (db *Database) UpsertSettings(settings *models.Settings) (*models.Settings,
 	// UpsertTheme: Create+OnConflict reemplaza los valores cero por el `default`
 	// del tag GORM, así que autoDisableSubtitlesWhenDubbed=false (default:true)
 	// nunca se guardaba y el interruptor volvía a encenderse al recargar.
-	err := db.gormdb.Save(settings).Error
+	// Los secretos de Drive se cifran sobre una copia: el puntero del caller y la caché
+	// conservan el texto claro, y solo la fila guardada lleva el valor cifrado. Si había
+	// secretos cifrados que no pudieron abrirse con la clave actual, se preservan salvo
+	// reemplazo o desconexión explícita.
+	stored := *settings
+	commitSecrets, err := db.prepareSettingsSecretsForSave(&stored)
+	if err != nil {
+		return nil, err
+	}
+	err = db.gormdb.Save(&stored).Error
+	settings.ID, settings.CreatedAt, settings.UpdatedAt = stored.ID, stored.CreatedAt, stored.UpdatedAt
 
 	if err != nil {
 		db.Logger.Error().Err(err).Msg("db: Failed to save settings in the database")
 		return nil, err
 	}
+	commitSecrets()
 
 	db.currSettings.Store(settings)
 	db.currLibraryPaths.Store(nil)
@@ -85,6 +96,9 @@ func (db *Database) GetStoredSettings() (*models.Settings, error) {
 
 	var settings models.Settings
 	err := db.gormdb.First(&settings, 1).Error
+	if err == nil {
+		db.openSettingsSecrets(&settings)
+	}
 
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {

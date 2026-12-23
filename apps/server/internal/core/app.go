@@ -31,8 +31,6 @@ import (
 	"kamehouse/internal/maintenance"
 	"kamehouse/internal/mediastream"
 	"kamehouse/internal/notifier"
-	"kamehouse/internal/platforms/platform"
-	"kamehouse/internal/platforms/simulated_platform"
 	"kamehouse/internal/skipdetect"
 	"kamehouse/internal/util"
 	"kamehouse/internal/util/cache"
@@ -47,7 +45,6 @@ type (
 		mu         sync.RWMutex
 		tmdbClient *tmdb.Client
 		Provider   *metadata_provider.DynamicProvider
-		Platform   *platform.DynamicPlatform
 	}
 
 	CoreServices struct {
@@ -91,10 +88,8 @@ type (
 		ContinuityManager *continuity.Manager
 		TelemetryManager  *continuity.TelemetryManager
 
-		Cleanups    []func()
-		OnFlushLogs func()
+		Cleanups []func()
 
-		FeatureFlags                FeatureFlags
 		FeatureManager              *FeatureManager
 		settingsSnapshot            atomic.Pointer[models.Settings]
 		mediastreamSettingsSnapshot atomic.Pointer[models.MediastreamSettings]
@@ -102,6 +97,7 @@ type (
 		Version          string
 		TotalLibrarySize uint64
 		IsDesktopSidecar bool
+		Cloud            CloudSettings
 		Flags            KameHouseFlags
 
 		moduleMu             sync.Mutex
@@ -138,6 +134,10 @@ func NewKameHouse(configOpts *ConfigOptions) *App {
 	})
 
 	cfg, v := initConfig(configOpts, logger)
+	cloudSettings, err := loadCloudSettings(cfg)
+	if err != nil {
+		logger.Fatal().Err(err).Msg("app: configuración del modo nube no válida")
+	}
 	serverPasswordHash, serverPasswordSHA256, err := initServerPassword(cfg)
 	if err != nil {
 		logger.Fatal().Err(err).Msg("app: Failed to generate server password hash")
@@ -165,10 +165,6 @@ func NewKameHouse(configOpts *ConfigOptions) *App {
 	// DynamicProvider envuelve el provider activo con conmutación atómica
 	dynamicProvider := metadata_provider.NewDynamicProvider(metadataProvider)
 
-	simulatedPlatform := initSimulatedPlatform(logger)
-	// DynamicPlatform envuelve la plataforma activa con conmutación atómica
-	dynamicPlatform := platform.NewDynamicPlatform(simulatedPlatform)
-
 	continuityManager := initContinuityManager(fileCacher, logger, database)
 
 	thumbnailCache := initThumbnailCache(cfg, logger)
@@ -193,15 +189,14 @@ func NewKameHouse(configOpts *ConfigOptions) *App {
 			BackgroundQueue: nil,
 		},
 		Flags:          configOpts.Flags,
+		Cloud:          cloudSettings,
 		FeatureManager: NewFeatureManager(logger, configOpts.Flags),
 		Metadata: MetadataProviders{
 			Provider: dynamicProvider,
-			Platform: dynamicPlatform,
 		},
 		Version:                           constants.Version,
 		ContinuityManager:                 continuityManager,
 		TelemetryManager:                  continuityManager.TelemetryManager,
-		FeatureFlags:                      NewFeatureFlags(cfg, logger),
 		IsDesktopSidecar:                  configOpts.Flags.IsDesktopSidecar,
 		moduleMu:                          sync.Mutex{},
 		ServerPasswordHash:                serverPasswordHash,
@@ -277,13 +272,6 @@ func (a *KameHouse) handleConfigChange(newCfg *Config) {
 		}
 	}
 
-	// Actualizar FeatureFlags basado en Library settings (desde Settings en DB)
-	// Nota: Library settings se guardan en DB, no en config file
-	if settings := a.SettingsSnapshot(); a.FeatureManager != nil && settings != nil {
-		a.FeatureManager.UpdateFromSettings(&settings.Library)
-		a.Logger.Info().Msg("config: FeatureFlags actualizados via hot-reload")
-	}
-
 	a.Logger.Info().Msg("config: Hot-reload aplicado correctamente")
 }
 
@@ -304,7 +292,6 @@ func initConfig(configOpts *ConfigOptions, logger *zerolog.Logger) (*Config, *vi
 		logger.Fatal().Err(err).Msg("app: Failed to initialize config")
 	}
 	logger.Info().Msgf("app: Data directory: %s", cfg.Data.AppDataDir)
-	logger.Info().Msgf("app: Working directory: %s", cfg.Data.WorkingDir)
 	if configOpts.Flags.IsDesktopSidecar {
 		logger.Info().Msg("app: Desktop sidecar mode enabled")
 	}
@@ -403,14 +390,6 @@ func initMetadataProvider(cfg *Config, logger *zerolog.Logger, database *db.Data
 		TMDBClient:      tmdbClient,
 		DefaultProvider: cfg.Metadata.Provider,
 	})
-}
-
-func initSimulatedPlatform(logger *zerolog.Logger) platform.Platform {
-	simulatedPlatform := simulated_platform.NewSimulatedPlatform(logger)
-	if simulatedPlatform == nil {
-		logger.Fatal().Err(nil).Msgf("app: Failed to initialize simulated platform")
-	}
-	return simulatedPlatform
 }
 
 func initContinuityManager(fileCacher *filecache.Cacher, logger *zerolog.Logger, database *db.Database) *continuity.Manager {
@@ -538,31 +517,18 @@ func (a *KameHouse) cleanup() {
 	}
 }
 
-func (a *KameHouse) GetAnimeCollection(bypassCache bool) (*platform.UnifiedCollection, error) {
-	res, err := a.Metadata.Platform.GetAnimeCollection(a.ShutdownCtx(), bypassCache)
-	if err != nil {
-		return nil, err
+// NotifyAnimeCollectionRefresh ejecuta los callbacks registrados cuando cambia la biblioteca.
+func (a *KameHouse) NotifyAnimeCollectionRefresh() {
+	a.onRefreshAnimeCollectionCallbacksMu.Lock()
+	callbacks := make([]func(), 0, len(a.onRefreshAnimeCollectionCallbacks))
+	for _, f := range a.onRefreshAnimeCollectionCallbacks {
+		callbacks = append(callbacks, f)
 	}
-	if bypassCache {
-		a.onRefreshAnimeCollectionCallbacksMu.Lock()
-		callbacks := make([]func(), 0, len(a.onRefreshAnimeCollectionCallbacks))
-		for _, f := range a.onRefreshAnimeCollectionCallbacks {
-			callbacks = append(callbacks, f)
-		}
-		a.onRefreshAnimeCollectionCallbacksMu.Unlock()
+	a.onRefreshAnimeCollectionCallbacksMu.Unlock()
 
-		for _, f := range callbacks {
-			f()
-		}
+	for _, f := range callbacks {
+		f()
 	}
-	if res == nil {
-		return &platform.UnifiedCollection{}, nil
-	}
-	uc, ok := res.(*platform.UnifiedCollection)
-	if !ok {
-		return nil, fmt.Errorf("metadata platform returned unexpected collection type %T", res)
-	}
-	return uc, nil
 }
 
 func (a *KameHouse) AddOnRefreshAnimeCollectionFunc(id string, f func()) {

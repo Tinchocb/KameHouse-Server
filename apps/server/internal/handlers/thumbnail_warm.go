@@ -285,5 +285,5 @@ func (h *Handler) warmThumbnailsAfterScan(delay time.Duration) {
 
 // thumbnailWarmWorkers es la concurrencia del precalentado manual (el botón de Ajustes).
 func thumbnailWarmWorkers() int {
-	return min(4, max(1, runtime.NumCPU()))
+	return min(4, max(1, runtime.GOMAXPROCS(0)))
 }

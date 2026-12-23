@@ -105,4 +105,27 @@ describe("useNavCompact", () => {
         act(() => useUIStore.getState().setNavDensity("compact"))
         expect(result.current.compact).toBe(true)
     })
+
+    it("comparte el estado de compactación y puntero entre múltiples consumidores", () => {
+        vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
+        const first = renderHook(() => useNavCompact())
+        const second = renderHook(() => useNavCompact())
+
+        scrollTo(60)
+        scrollTo(140)
+        expect(first.result.current.compact).toBe(true)
+        expect(second.result.current.compact).toBe(true)
+
+        act(() => first.result.current.handlers.onPointerEnter({ pointerType: "mouse" } as never))
+        expect(first.result.current.compact).toBe(false)
+        expect(second.result.current.compact).toBe(false)
+
+        act(() => first.result.current.handlers.onPointerLeave())
+        act(() => {
+            vi.advanceTimersByTime(300)
+        })
+        expect(first.result.current.compact).toBe(true)
+        expect(second.result.current.compact).toBe(true)
+        vi.useRealTimers()
+    })
 })

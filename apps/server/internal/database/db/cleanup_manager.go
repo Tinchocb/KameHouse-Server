@@ -25,7 +25,7 @@ func NewCleanupManager(gormdb *gorm.DB, logger *zerolog.Logger) *CleanupManager 
 func (cm *CleanupManager) RunAllCleanupOperations(ctx context.Context) {
 	// Bind the context to a local manager; never mutate the shared GORM handle.
 	worker := &CleanupManager{gormdb: cm.gormdb.WithContext(ctx), logger: cm.logger}
-	for _, run := range []func(){worker.trimScanSummaryEntries, worker.trimLocalFileEntries,
+	for _, run := range []func(){worker.trimNotificationEntries, worker.trimLocalFileEntries,
 		worker.removeOrphanedAndCollidedMedia, worker.purgeExpiredMetadataCache} {
 		if ctx.Err() != nil {
 			return
@@ -37,29 +37,32 @@ func (cm *CleanupManager) RunAllCleanupOperations(ctx context.Context) {
 	}
 }
 
-// trimScanSummaryEntries trims scan summary entries
-func (cm *CleanupManager) trimScanSummaryEntries() {
+const maxNotificationRetention = 200
+
+// trimNotificationEntries conserva las 200 notificaciones más recientes para evitar
+// crecimiento indefinido de la tabla `notifications`.
+func (cm *CleanupManager) trimNotificationEntries() {
 	var count int64
-	err := cm.gormdb.Model(&models.ScanSummary{}).Count(&count).Error
+	err := cm.gormdb.Model(&models.Notification{}).Count(&count).Error
 	if err != nil {
 		if cm.gormdb.Statement.Context.Err() != nil {
 			return
 		}
-		cm.logger.Error().Err(err).Msg("database: Failed to count scan summary entries")
+		cm.logger.Error().Err(err).Msg("database: Failed to count notification entries")
 		return
 	}
-	if count > 10 {
+	if count > maxNotificationRetention {
 		var idsToDelete []uint
-		err = cm.gormdb.Model(&models.ScanSummary{}).
+		err = cm.gormdb.Model(&models.Notification{}).
 			Select("id").
 			Order("id ASC").
-			Limit(int(count-5)).
+			Limit(int(count-maxNotificationRetention)).
 			Pluck("id", &idsToDelete).Error
 		if err != nil {
 			if cm.gormdb.Statement.Context.Err() != nil {
 				return
 			}
-			cm.logger.Error().Err(err).Msg("database: Failed to get scan summary IDs to delete")
+			cm.logger.Error().Err(err).Msg("database: Failed to get notification IDs to delete")
 			return
 		}
 
@@ -74,16 +77,16 @@ func (cm *CleanupManager) trimScanSummaryEntries() {
 					end = len(idsToDelete)
 				}
 				batch := idsToDelete[i:end]
-				err = cm.gormdb.Delete(&models.ScanSummary{}, batch).Error
+				err = cm.gormdb.Delete(&models.Notification{}, batch).Error
 				if err != nil {
 					if cm.gormdb.Statement.Context.Err() != nil {
 						return
 					}
-					cm.logger.Error().Err(err).Msg("database: Failed to delete old scan summary entries")
-					return // Exit on first error
+					cm.logger.Error().Err(err).Msg("database: Failed to delete old notification entries")
+					return
 				}
 			}
-			cm.logger.Debug().Int("deleted", len(idsToDelete)).Msg("database: Deleted old scan summary entries")
+			cm.logger.Debug().Int("deleted", len(idsToDelete)).Msg("database: Deleted old notification entries")
 		}
 	}
 }

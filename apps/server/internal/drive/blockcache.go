@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net"
 	"net/http"
 	"os"
@@ -39,15 +40,24 @@ type BlockCache struct {
 	maxBytes     int64
 	fetchTimeout time.Duration
 
-	mu         sync.Mutex
-	inflight   map[string]*blockDownload
-	meta       map[string]blockFileMeta
-	revisions  map[string]string // file ID -> immutable cache namespace for its revision
-	used       int64
-	generation uint64 // guarded by mu; Clear retires earlier downloads
-	evicting   atomic.Bool
-	writeMu    sync.Mutex // serialize admission, eviction and block writes
-	freeBytes  func(string) (uint64, error)
+	mu          sync.Mutex
+	inflight    map[string]*blockDownload
+	meta        map[string]blockFileMeta
+	revisions   map[string]string // file ID -> immutable cache namespace for its revision
+	used        int64
+	usedSynced  bool   // guarded by mu; true once initial disk scan or Clear/evict has reconciled used
+	generation  uint64 // guarded by mu; Clear retires earlier downloads
+	evicting    atomic.Bool
+	syncing     atomic.Bool
+	clearMu     sync.RWMutex // Clear takes Lock; writes, metadata updates and SyncUsage commit take RLock
+	writeMu     sync.Mutex   // serialize admission, eviction and block writes
+	metaWriteMu sync.Mutex   // serialize meta.json updates without blocking on eviction/initial scan
+	freeBytes   func(string) (uint64, error)
+	dirSizeFn   func(context.Context, string, func() bool) (int64, error)
+
+	// diskReserve es el espacio libre que la caché deja a Windows y a otras aplicaciones.
+	// Por defecto blockCacheDiskReserve; se cambia con KAMEHOUSE_DRIVE_CACHE_RESERVE_MB.
+	diskReserve uint64
 }
 
 type blockFileMeta struct {
@@ -65,8 +75,25 @@ const DefaultBlockCacheMaxBytes int64 = 2 << 30
 // Keep room for Windows, updates and the other KameHouse installation.
 const blockCacheDiskReserve uint64 = 10 << 30
 
-// NewBlockCache opens (or creates) a cache in dir.
-func NewBlockCache(dir string, blockSize, maxBytes int64) (*BlockCache, error) {
+// blockCacheDiskReserveFromEnv lee KAMEHOUSE_DRIVE_CACHE_RESERVE_MB (entero en MB; 0 = sin reserva).
+// Sin variable, o con un valor inválido, usa la reserva por defecto. En un disco chico de la VM, la
+// reserva fija de 10 GiB dejaba la caché sin espacio; ahora se puede bajar.
+func blockCacheDiskReserveFromEnv() uint64 {
+	raw := strings.TrimSpace(os.Getenv("KAMEHOUSE_DRIVE_CACHE_RESERVE_MB"))
+	if raw == "" {
+		return blockCacheDiskReserve
+	}
+	mb, err := strconv.ParseUint(raw, 10, 32)
+	if err != nil {
+		return blockCacheDiskReserve
+	}
+	return mb << 20
+}
+
+// OpenBlockCache opens (or creates) a cache in dir without scanning existing
+// files synchronously. Call SyncUsage (typically in a background goroutine) to
+// account for pre-existing disk usage and trim to budget.
+func OpenBlockCache(dir string, blockSize, maxBytes int64) (*BlockCache, error) {
 	if blockSize <= 0 {
 		blockSize = DefaultBlockSize
 	}
@@ -76,7 +103,7 @@ func NewBlockCache(dir string, blockSize, maxBytes int64) (*BlockCache, error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return nil, err
 	}
-	c := &BlockCache{
+	return &BlockCache{
 		dir:          dir,
 		blockSize:    blockSize,
 		maxBytes:     maxBytes,
@@ -85,10 +112,79 @@ func NewBlockCache(dir string, blockSize, maxBytes int64) (*BlockCache, error) {
 		meta:         make(map[string]blockFileMeta),
 		revisions:    make(map[string]string),
 		freeBytes:    availableDiskBytes,
+		diskReserve:  blockCacheDiskReserveFromEnv(),
+		dirSizeFn:    dirSizeContext,
+	}, nil
+}
+
+// NewBlockCache opens (or creates) a cache in dir, scanning and trimming any
+// pre-existing blocks before returning.
+func NewBlockCache(dir string, blockSize, maxBytes int64) (*BlockCache, error) {
+	c, err := OpenBlockCache(dir, blockSize, maxBytes)
+	if err != nil {
+		return nil, err
 	}
-	c.used, _ = dirSize(dir)
-	c.trimForAdmission(0)
+	c.SyncUsage(context.Background())
 	return c, nil
+}
+
+var errScanAborted = errors.New("drive: block cache scan aborted")
+
+// SyncUsage scans pre-existing files on disk and trims the cache to its budget
+// if needed. The directory walk runs without holding write locks so readers,
+// metadata updates, Clear and playback never block waiting for a cold disk.
+func (c *BlockCache) SyncUsage(ctx context.Context) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if ctx.Err() != nil {
+		return
+	}
+	c.mu.Lock()
+	if c.usedSynced {
+		c.mu.Unlock()
+		return
+	}
+	startGen := c.generation
+	startUsed := c.used
+	c.mu.Unlock()
+
+	if !c.syncing.CompareAndSwap(false, true) {
+		return
+	}
+	defer c.syncing.Store(false)
+
+	scanned, err := c.dirSizeFn(ctx, c.dir, func() bool {
+		return c.currentGeneration() != startGen
+	})
+	if err != nil || ctx.Err() != nil {
+		return
+	}
+
+	c.clearMu.RLock()
+	defer c.clearMu.RUnlock()
+	c.writeMu.Lock()
+	defer c.writeMu.Unlock()
+
+	if ctx.Err() != nil {
+		return
+	}
+	c.mu.Lock()
+	if c.generation != startGen || c.usedSynced {
+		c.mu.Unlock()
+		return
+	}
+	// Blocks persisted while the walk ran incremented c.used beyond startUsed.
+	// Fold positive delta in so concurrent writes are never undercounted; if
+	// eviction runs below, evictTo reconciles c.used to the exact on-disk total.
+	if delta := c.used - startUsed; delta > 0 {
+		scanned += delta
+	}
+	c.used = scanned
+	c.usedSynced = true
+	c.mu.Unlock()
+
+	c.trimForAdmission(0)
 }
 
 func availableDiskBytes(path string) (uint64, error) {
@@ -112,7 +208,7 @@ func (c *BlockCache) trimForAdmission(length int64) bool {
 	if err != nil {
 		return false
 	}
-	required := blockCacheDiskReserve + uint64(length)
+	required := c.diskReserve + uint64(length)
 	if free < required {
 		c.mu.Lock()
 		used = c.used
@@ -133,6 +229,8 @@ func (c *BlockCache) trimForAdmission(length int64) bool {
 }
 
 func (c *BlockCache) persistBlockGeneration(path string, data []byte, generation uint64) {
+	c.clearMu.RLock()
+	defer c.clearMu.RUnlock()
 	c.writeMu.Lock()
 	defer c.writeMu.Unlock()
 	if generation != c.currentGeneration() {
@@ -158,8 +256,11 @@ func (c *BlockCache) Dir() string { return c.dir }
 
 // Stats reports the bytes and blocks stored on disk.
 func (c *BlockCache) Stats() (bytes int64, blocks int) {
-	_ = filepath.Walk(c.dir, func(_ string, info os.FileInfo, err error) error {
-		if err == nil && !info.IsDir() && strings.HasSuffix(info.Name(), ".blk") {
+	_ = filepath.WalkDir(c.dir, func(_ string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || !strings.HasSuffix(d.Name(), ".blk") {
+			return nil
+		}
+		if info, ierr := d.Info(); ierr == nil {
 			bytes += info.Size()
 			blocks++
 		}
@@ -171,8 +272,8 @@ func (c *BlockCache) Stats() (bytes int64, blocks int) {
 // Clear removes every cached block. Earlier readers can finish in memory, but
 // their downloads cannot repopulate the cache or be joined by new readers.
 func (c *BlockCache) Clear() (freed int64, count int) {
-	c.writeMu.Lock()
-	defer c.writeMu.Unlock()
+	c.clearMu.Lock()
+	defer c.clearMu.Unlock()
 	c.mu.Lock()
 	c.generation++
 	c.mu.Unlock()
@@ -185,6 +286,7 @@ func (c *BlockCache) Clear() (freed int64, count int) {
 	c.mu.Lock()
 	c.meta = make(map[string]blockFileMeta)
 	c.used = used
+	c.usedSynced = true
 	c.mu.Unlock()
 	return freed, count
 }
@@ -229,7 +331,7 @@ func (c *BlockCache) revisionKey(fileID string) string {
 // carpeta temporal sin competir con una escritura de bloque.
 func (c *BlockCache) WaitIdle(timeout time.Duration) bool {
 	deadline := time.Now().Add(timeout)
-	for c.inflightCount() > 0 {
+	for c.inflightCount() > 0 || c.syncing.Load() {
 		if time.Now().After(deadline) {
 			return false
 		}
@@ -248,6 +350,46 @@ func (c *BlockCache) currentGeneration() uint64 {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.generation
+}
+
+// OpenCachedRange abre [start, end] (end < 0 = hasta EOF) leyendo directo de la caché de
+// bloques. Cada pedido a Drive queda acotado a un bloque de blockSize (nunca bytes=0-), y
+// el read-ahead secuencial lo maneja blockReader sin disparar descargas especulativas a
+// 64 MiB de distancia como hacía OpenChunkedRange (que competían con el arranque y con
+// las lecturas dispersas de Cues/preview).
+func OpenCachedRange(ctx context.Context, cache *BlockCache, fileID string, upstream RangeFetcher, start, end int64, noReadAhead bool) (*ChunkedRange, error) {
+	fetch := cache.Fetcher(fileID, upstream)
+	if noReadAhead {
+		fetch = cache.FetcherWithoutReadAhead(fileID, upstream)
+	}
+	rangeHeader := fmt.Sprintf("bytes=%d-", start)
+	if end >= 0 {
+		rangeHeader = fmt.Sprintf("bytes=%d-%d", start, end)
+	}
+	resp, err := fetch(ctx, rangeHeader)
+	if err != nil {
+		return nil, err
+	}
+	if resp.StatusCode == http.StatusRequestedRangeNotSatisfiable {
+		_ = resp.Body.Close()
+		return nil, ErrRangeNotSatisfiable
+	}
+	wantStop := end
+	if wantStop < 0 {
+		wantStop = 1<<62 - 1
+	}
+	last, total, err := validatePartialRange(resp, start, wantStop, -1)
+	if err != nil {
+		_ = resp.Body.Close()
+		return nil, err
+	}
+	return &ChunkedRange{
+		Body:        resp.Body,
+		Start:       start,
+		End:         last,
+		Total:       total,
+		ContentType: resp.Header.Get("Content-Type"),
+	}, nil
 }
 
 // Fetcher wraps upstream (one Drive request per call) so ranges of fileID are
@@ -436,17 +578,23 @@ func (c *BlockCache) setFileMeta(fileID string, m blockFileMeta) {
 }
 
 func (c *BlockCache) setFileMetaGeneration(fileID string, m blockFileMeta, generation uint64) {
-	c.writeMu.Lock()
-	defer c.writeMu.Unlock()
+	c.clearMu.RLock()
+	defer c.clearMu.RUnlock()
+	c.metaWriteMu.Lock()
+	defer c.metaWriteMu.Unlock()
 	if generation != c.currentGeneration() {
 		return
 	}
 	if old, ok := c.fileMeta(fileID); ok && old.Size != m.Size {
-		_ = os.RemoveAll(c.fileDir(fileID))
-		used, _ := dirSize(c.dir)
-		c.mu.Lock()
-		c.used = used
-		c.mu.Unlock()
+		fileDir := c.fileDir(fileID)
+		before, _ := dirSize(fileDir)
+		_ = os.RemoveAll(fileDir)
+		after, _ := dirSize(fileDir)
+		if freed := before - after; freed > 0 {
+			c.mu.Lock()
+			c.used = max(int64(0), c.used-freed)
+			c.mu.Unlock()
+		}
 	} else if ok && old == m {
 		return
 	}
@@ -460,9 +608,22 @@ func (c *BlockCache) setFileMetaGeneration(fileID string, m blockFileMeta, gener
 }
 
 func dirSize(dir string) (int64, error) {
+	return dirSizeContext(context.Background(), dir, nil)
+}
+
+func dirSizeContext(ctx context.Context, dir string, aborted func() bool) (int64, error) {
 	var total int64
-	err := filepath.Walk(dir, func(_ string, info os.FileInfo, err error) error {
-		if err == nil && !info.IsDir() {
+	err := filepath.WalkDir(dir, func(_ string, d fs.DirEntry, err error) error {
+		if ctx != nil && ctx.Err() != nil {
+			return ctx.Err()
+		}
+		if aborted != nil && aborted() {
+			return errScanAborted
+		}
+		if err != nil || d.IsDir() {
+			return nil
+		}
+		if info, ierr := d.Info(); ierr == nil {
 			total += info.Size()
 		}
 		return nil
@@ -486,16 +647,23 @@ func (c *BlockCache) evictTo(target int64) {
 		mod  time.Time
 	}
 	var blocks []blk
-	_ = filepath.Walk(c.dir, func(p string, info os.FileInfo, err error) error {
-		if err == nil && !info.IsDir() && strings.HasSuffix(info.Name(), ".blk") {
+	var totalBytes int64
+	_ = filepath.WalkDir(c.dir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return nil
+		}
+		info, ierr := d.Info()
+		if ierr != nil {
+			return nil
+		}
+		totalBytes += info.Size()
+		if strings.HasSuffix(d.Name(), ".blk") {
 			blocks = append(blocks, blk{p, info.Size(), info.ModTime()})
 		}
 		return nil
 	})
 	sort.Slice(blocks, func(i, j int) bool { return blocks[i].mod.Before(blocks[j].mod) })
-	c.mu.Lock()
-	excess := c.used - target
-	c.mu.Unlock()
+	excess := totalBytes - target
 
 	// Borrar bloques es E/S de disco: se hace sin c.mu, que toman fileMeta y download en cada
 	// pedido de rango de un reproductor.
@@ -509,7 +677,8 @@ func (c *BlockCache) evictTo(target int64) {
 		}
 	}
 	c.mu.Lock()
-	c.used -= freed
+	c.used = max(int64(0), totalBytes-freed)
+	c.usedSynced = true
 	c.mu.Unlock()
 }
 

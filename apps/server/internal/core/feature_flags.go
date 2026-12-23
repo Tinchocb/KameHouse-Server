@@ -3,17 +3,12 @@ package core
 import (
 	"sync"
 
-	"kamehouse/internal/database/models"
-
 	"github.com/rs/zerolog"
 )
 
 type (
 	FeatureKey     string
 	FeatureManager struct {
-		// mu protege disabledFeatures y DisabledFeatures: UpdateFromSettings corre
-		// al refrescar los módulos mientras los handlers llaman a IsDisabled, y un
-		// map leído y escrito a la vez tumba el proceso.
 		mu               sync.RWMutex
 		disabledFeatures map[FeatureKey]bool
 		DisabledFeatures []FeatureKey
@@ -80,38 +75,11 @@ func (m *FeatureManager) HasDisabledFeatures() bool {
 	return len(m.DisabledFeatures) > 0
 }
 
-// GetDisabledFeatures devuelve una copia de la lista, segura de leer mientras
-// UpdateFromSettings la reconstruye.
+// GetDisabledFeatures devuelve una copia de la lista.
 func (m *FeatureManager) GetDisabledFeatures() []FeatureKey {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	out := make([]FeatureKey, len(m.DisabledFeatures))
 	copy(out, m.DisabledFeatures)
 	return out
-}
-
-// UpdateFromSettings updates the disabled features based on the user's library settings.
-// This allows users to disable services from the Settings UI.
-func (m *FeatureManager) UpdateFromSettings(library *models.LibrarySettings) {
-	if library == nil {
-		return
-	}
-
-	// DisableLocalScanning ya no apaga features: bloqueaba /api/v1/mediastream, que
-	// también reproduce Google Drive. El escaneo lo cortan el AutoScanner, el watcher
-	// y HandleScanLocalFiles; la vista oculta los archivos locales (visibleLocalFiles).
-	// Settings currently add no feature restrictions. In particular they must
-	// never remove restrictions explicitly supplied by CLI or lock-down.
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-
-type (
-	FeatureFlags struct {
-	}
-)
-
-// NewFeatureFlags initializes the feature flags
-func NewFeatureFlags(cfg *Config, logger *zerolog.Logger) FeatureFlags {
-	return FeatureFlags{}
 }

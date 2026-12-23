@@ -316,3 +316,29 @@ func healDragonBallShortsArt(d *Database, logger *zerolog.Logger) {
 		logger.Error().Err(err).Msg("db: no se pudo marcar heal_dragonball_shorts_art_v1 como completado")
 	}
 }
+
+// healDragonBallMissingPosters rellena, UNA SOLA VEZ, los pósters vacíos de películas
+// cuyo registro se creó sin arte (la entrada offline no traía posterPath).
+// Solo toca filas con poster_image vacío.
+func healDragonBallMissingPosters(d *Database, logger *zerolog.Logger) {
+	const migrationKey = "heal_dragonball_missing_posters_v1"
+	if migrationDone(d, logger, migrationKey) {
+		return
+	}
+	posters := map[int]string{
+		116776: "https://image.tmdb.org/t/p/w500/7f2vIwxEXryqavvgVAcqUe2CG0Q.jpg", // Una Aventura Mística
+		120475: "https://image.tmdb.org/t/p/w500/pLctvg69kQGVfqSLqeL55sbWNRr.jpg", // El Episodio de Bardock
+		126963: "https://image.tmdb.org/t/p/w500/nxZEdYcHMuD8SSuwusDnK9CD2H1.jpg", // La Batalla de los Dioses
+	}
+	for tmdbID, poster := range posters {
+		res := d.gormdb.Exec(`UPDATE library_media SET poster_image = ? WHERE tmdb_id = ? AND type = 'MOVIE' AND (poster_image IS NULL OR poster_image = '')`, poster, tmdbID)
+		if res.Error != nil {
+			logger.Warn().Err(res.Error).Int("tmdbId", tmdbID).Msg("db: error rellenando póster faltante")
+			return
+		}
+	}
+	d.invalidateLibraryMediaCache()
+	if err := UpsertMetadataCache(d, "migrations", migrationKey, true, 0); err != nil {
+		logger.Error().Err(err).Msg("db: no se pudo marcar heal_dragonball_missing_posters_v1 como completado")
+	}
+}

@@ -87,7 +87,7 @@
 
   /* ─── 2f. Botones: las dos recetas del hero de Inicio ─────────────────────
      Primario: perla plano. Secundario: relleno translúcido, filete de 1 px y canto
-     superior. Todas las familias (Button, CTAs, .btn-ui, .ep-action-btn) las usan. */
+     superior. Todas las familias (Button, CTAs y acciones del reproductor) las usan. */
   --minimal-primary-bg: var(--minimal-accent);
   --minimal-primary-bg-hover: var(--minimal-accent-hover);
   --minimal-primary-bg-pressed: #DEDEE3;
@@ -129,16 +129,9 @@
   --radius-xl: var(--minimal-radius-md);
   --radius-2xl: var(--minimal-radius-lg);
   --radius-3xl: var(--minimal-radius-lg);
-  --radius-4xl: var(--minimal-radius-lg);
-  --radius-card: var(--minimal-radius-md);
-  --radius-modal: var(--minimal-radius-lg);
-  --radius-popover: var(--minimal-radius-md);
   --radius-hero: var(--minimal-radius-lg);
   --radius-container: var(--minimal-radius-lg);
   --radius-corner-lg: var(--minimal-radius-lg);
-  --radius-player: var(--minimal-radius-lg);
-  --radius-sidebar: var(--minimal-radius-lg);
-  --radius-navbar: var(--minimal-radius-lg);
   --minimal-control-lg: 46px;                             /* acciones del hero y de la ficha */
   --minimal-control-md: 40px;
   --minimal-control-sm: 36px;                             /* acciones de fila, pestañas */
@@ -159,13 +152,11 @@
   --weight-normal: var(--minimal-weight-medium);
   --weight-bold: var(--minimal-weight-semibold);
   --weight-extrabold: var(--minimal-weight-semibold);
-  --weight-black: var(--minimal-weight-semibold);
   --page-title-weight: var(--minimal-weight-semibold);
   --caption: var(--minimal-weight-medium) var(--minimal-font-sm) / var(--minimal-leading-meta) var(--font-sans);
   --label-sm: var(--minimal-weight-medium) var(--minimal-font-xs) / var(--minimal-leading-meta) var(--font-sans);
 
   /* Roles tipográficos compartidos; los títulos mantienen su escala de composición. */
-  --type-display-weight: var(--minimal-weight-semibold);
   --type-title-weight: var(--minimal-weight-semibold);
   --type-headline-weight: var(--minimal-weight-semibold);
   --type-body-size: var(--minimal-font-md);
@@ -197,7 +188,6 @@
      Minimalista siempre corre en plano: la escala --flat-* (blur.css) pasa a ser la
      rampa del tema y todo lo que el plano asigna (vidrio, sectionbar, MD3,
      --neutral-elev-*) resuelve a los mismos grises que las hojas del tema. */
-  --flat-0: var(--minimal-canvas);
   --flat-1: var(--minimal-surface);
   --flat-2: var(--minimal-surface-raised);
   --flat-3: var(--minimal-surface-hover);
@@ -210,7 +200,6 @@
   --bg-primary: var(--minimal-canvas);
   --bg-secondary: var(--minimal-surface);
   --bg-tertiary: var(--minimal-surface-raised);
-  --bg-quaternary: var(--minimal-surface-hover);
   --neutral-elev-0: var(--minimal-canvas);
   --neutral-elev-1: var(--minimal-surface);
   --neutral-elev-2: var(--minimal-surface-raised);
@@ -219,12 +208,6 @@
   --glass-border-top: var(--neutral-separator);
   --glass-border-side: var(--neutral-separator);
   --glass-border-strong: var(--minimal-line-3);
-  --glass-frosted-border-top: var(--neutral-separator);
-  --glass-frosted-border: var(--neutral-separator);
-  --glass-frosted-bg: var(--minimal-surface);
-  --glass-highlight-sm: none;
-  --glass-highlight-md: none;
-  --glass-highlight-lg: none;
   --glass-highlight-sm-color: transparent;
   --glass-highlight-md-color: transparent;
   --glass-highlight-lg-color: transparent;
@@ -234,15 +217,16 @@
   --double-bezel-shadow-strong: none;
   --double-bezel-control-shadow: none;
   --double-bezel-inset-shadow: none;
-  --soft-pill-shadow: none;
-  --soft-inset-shadow: none;
   --soft-thumb-shadow: none;
-  --glass-frosted-shadow: none;
   --sectionbar-shadow: none;
   --sectionbar-shadow-strong: none;
   --surface-content: var(--minimal-surface);
-  --surface-content-raised: var(--minimal-surface-raised);
   --surface-content-border: var(--minimal-line-2);
+
+  --md-sys-color-on-primary: var(--minimal-on-accent);
+  --on-primary-rgb: 8, 8, 10;
+  --primary-foreground: 240 11% 3.5%;
+  --sidebar-active-border: var(--minimal-line-4);
 
   --label-1: var(--minimal-text-1);
   --label-2: var(--minimal-text-2);
@@ -254,28 +238,31 @@
   --classic-text-primary: var(--minimal-text-1);
   --classic-text-secondary: var(--minimal-text-2);
   --classic-text-muted: var(--minimal-text-3);
-  --classic-border-subtle: var(--minimal-line-2);
-  --classic-border-strong: var(--minimal-line-3);
   --classic-hover: var(--minimal-surface-hover);
-  --classic-active: var(--minimal-surface-hover);
 
   --selected-bg: var(--minimal-fill-3);
   --selected-fg: var(--minimal-text-1);
   --selected-border: var(--minimal-line-4);
-  --control-primary-bg: var(--minimal-primary-bg);
-  --control-primary-fg: var(--minimal-primary-fg);
   --control-secondary-bg: var(--minimal-surface);
   --control-secondary-hover: var(--minimal-surface-raised);
   --switch-track-off: var(--minimal-surface-hover);
   --switch-thumb-off: var(--minimal-text-2);
 
   /* Monocromo: neutralización de la rampa de acento y colores globales */
+  --background: 240 11% 3.5%;
+  --card: 240 9% 8.6%;
+  --popover: 240 10% 11.4%;
+  --secondary: 240 10% 11.4%;
+  --muted: 240 9% 8.6%;
+  --accent: 240 8% 15.3%;
+  --muted-foreground: 240 4% 61.2%;
+  /* Tripletes HSL sin alfa: tailwind.config.ts aplica hsl(var(--border) / <alpha-value>) */
+  --border: 240 6% 16%;
+  --input: 240 6% 16%;
   --brand-accent: 240 11% 96%;
   --brand-accent-hex: #F5F5F7;
   --brand-accent-readable: var(--minimal-text-1);
-  --brand-primary: 240 11% 96%;
   --brand-secondary: 240 4% 76%;
-  --brand-magic: 240 11% 96%;
   --primary: 240 11% 96%;
   --ring: 240 11% 96%;
   --focus-ring: var(--minimal-focus-ring);
@@ -295,7 +282,6 @@
   --status-success-rgb: 245, 245, 247;
   --brand-success: 240 11% 96%;
   /* Avisos y metadatos usan texto e iconos; el rojo queda reservado al error. */
-  --status-warning: var(--minimal-text-2);
   --status-warning-rgb: 192, 192, 199;
   --brand-warning: 240 4% 76%;
 
@@ -309,7 +295,6 @@
   --glow-chip-warning: none;
   --glow-chip-accent: none;
   --drop-shadow-favorite: none;
-  --switch-glow-on: none;
   --shadow-glow-status-success: none;
   --shadow-brand-primary: none;
   --shadow-brand-secondary: none;
@@ -331,11 +316,9 @@
   --era-db-text: var(--minimal-text-1);
   --era-db-text-rgb: 245 245 247;
   --era-dbz-text: var(--minimal-text-1);
-  --era-dbz-text-rgb: 245 245 247;
   --era-dbgt-text: var(--minimal-text-1);
   --era-dbgt-text-rgb: 245 245 247;
   --era-dbkai-text: var(--minimal-text-1);
-  --era-dbkai-text-rgb: 245 245 247;
   --era-dbs-text: var(--minimal-text-1);
   --era-dbs-text-rgb: 245 245 247;
   --era-daima-text: var(--minimal-text-1);
@@ -353,49 +336,25 @@
   --spotlight-daima-vivid-2: var(--minimal-text-2);
 }
 
-/* El plano de Neutro reasigna --neutral-elev-* y shadcn con más especificidad
-   (0,3,0); acá se vuelve a la rampa del tema. */
+/* El modo plano reasigna --neutral-elev-* y tokens de vidrio; acá se conserva
+   la rampa y las sombras del tema (verificado por classic-minimalist.guard.test.ts). */
 [data-ui-style="classic-minimalist"]:not([data-tv="true"])[data-flat="true"] {
   --neutral-elev-0: var(--minimal-canvas);
   --neutral-elev-1: var(--minimal-surface);
   --neutral-elev-2: var(--minimal-surface-raised);
   --neutral-elev-3: var(--minimal-surface-hover);
   --neutral-separator: var(--minimal-line-2);
-  --glass-border-top: var(--neutral-separator);
-  --glass-border-side: var(--neutral-separator);
-  --glass-border-strong: var(--minimal-line-3);
-  --glass-frosted-border-top: var(--neutral-separator);
-  --glass-frosted-border: var(--neutral-separator);
-  --glass-frosted-bg: var(--minimal-surface);
-  --glass-highlight-sm: none;
-  --glass-highlight-md: none;
-  --glass-highlight-lg: none;
-  --glass-highlight-sm-color: transparent;
-  --glass-highlight-md-color: transparent;
-  --glass-highlight-lg-color: transparent;
-  --double-bezel-ring: 0 0 0 0 transparent;
-  --double-bezel-specular: 0 0 0 0 transparent;
-  --double-bezel-shadow: none;
-  --double-bezel-shadow-strong: none;
-  --double-bezel-control-shadow: none;
-  --double-bezel-inset-shadow: none;
-  --soft-pill-shadow: none;
-  --soft-inset-shadow: none;
-  --soft-thumb-shadow: none;
-  --glass-frosted-shadow: none;
-  --sectionbar-shadow: none;
-  --sectionbar-shadow-strong: none;
-  --background: 240 11% 3.5%;
-  --card: 240 9% 8.6%;
-  --popover: 240 10% 11.4%;
-  --secondary: 240 10% 11.4%;
-  --muted: 240 9% 8.6%;
-  --accent: 240 8% 15.3%;
-  --muted-foreground: 240 4% 61.2%;
-  --border: 0 0% 100% / 0.08;
-  --input: 0 0% 100% / 0.08;
-  --primary: 240 11% 96%;
-  --ring: 240 11% 96%;
+  --glass-frosted-shadow: var(--minimal-shadow-menu);
+  --glass-highlight-sm: inset 0 0 0 0 transparent;
+  --glass-highlight-md: inset 0 0 0 0 transparent;
+  --glass-highlight-lg: inset 0 0 0 0 transparent;
+}
+
+@media (min-width: 768px) {
+  [data-ui-style="classic-minimalist"]:not([data-tv="true"]) {
+    --chrome-top: 3.5rem;
+    --chrome-stick: var(--chrome-top);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -406,22 +365,34 @@
   }
 }
 
-/* Excepción: SeriesCard y la estantería de /series conservan
+@media (prefers-contrast: more) {
+  [data-ui-style="classic-minimalist"]:not([data-tv="true"]) {
+    --minimal-line-1: rgba(255, 255, 255, 0.24);
+    --minimal-line-2: rgba(255, 255, 255, 0.40);
+    --minimal-line-3: rgba(255, 255, 255, 0.48);
+    --minimal-line-4: rgba(255, 255, 255, 0.64);
+    --minimal-line-5: rgba(255, 255, 255, 0.80);
+    --minimal-text-2: var(--minimal-text-1);
+    --minimal-text-3: #D4D4DA;
+    --border: 240 3% 45%;
+    --input: 240 3% 45%;
+  }
+}
+
+/* Excepción: SeriesCard, la estantería de /series y el selector de eras conservan
    los textos y degradados originales de cada era (valores de colors.css). */
 [data-ui-style="classic-minimalist"]:not([data-tv="true"]) :is(
   .series-shelf-card,
   .vhs-shelf,
   [id^="series-card-"],
-  [aria-label="Seleccionar era de Dragon Ball"]
+  [data-era-selector]
 ) {
   --era-db-text: #FB923C;
   --era-db-text-rgb: 251 146 60;
   --era-dbz-text: #FCD34D;
-  --era-dbz-text-rgb: 252 211 77;
   --era-dbgt-text: #FB7185;
   --era-dbgt-text-rgb: 251 113 133;
   --era-dbkai-text: #34D399;
-  --era-dbkai-text-rgb: 52 211 153;
   --era-dbs-text: #60A5FA;
   --era-dbs-text-rgb: 96 165 250;
   --era-daima-text: #C084FC;

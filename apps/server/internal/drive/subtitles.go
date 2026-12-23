@@ -118,6 +118,12 @@ func (c *Client) listFolderSubtitles(ctx context.Context, parent string) ([]Driv
 // SiblingSubtitleFiles lista los subtítulos de la carpeta del archivo, con una caché
 // corta en memoria (los errores no se cachean).
 func (s *Service) SiblingSubtitleFiles(ctx context.Context, fileID string) ([]DriveFile, error) {
+	return s.SiblingSubtitleFilesInParent(ctx, fileID, "")
+}
+
+// SiblingSubtitleFilesInParent es igual a SiblingSubtitleFiles pero reutiliza parentID si
+// ya se conoce (p. ej. venido en GetFile), evitando una llamada HTTP extra a /files/{id}.
+func (s *Service) SiblingSubtitleFilesInParent(ctx context.Context, fileID, parentID string) ([]DriveFile, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -129,9 +135,15 @@ func (s *Service) SiblingSubtitleFiles(ctx context.Context, fileID string) ([]Dr
 	if e, ok := cache.files.Get(fileID); ok && time.Now().Before(e.expiresAt) {
 		return slices.Clone(e.files), nil
 	}
-	parent, err := client.subtitleParent(ctx, fileID)
-	if err != nil {
-		return nil, err
+	parent := strings.TrimSpace(parentID)
+	if parent != "" && !safeFileID(parent) {
+		return nil, fmt.Errorf("invalid drive parent id %q", parent)
+	}
+	if parent == "" {
+		parent, err = client.subtitleParent(ctx, fileID)
+		if err != nil {
+			return nil, err
+		}
 	}
 	if parent == "" {
 		cache.files.SetT(fileID, subtitleListEntry{expiresAt: time.Now().Add(subtitleListTTL)}, subtitleListTTL)

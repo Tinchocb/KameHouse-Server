@@ -6,6 +6,7 @@ import { cn } from "@/components/ui/core/styling"
 import { IconButton } from "@/components/ui/button"
 import { PLAYER_GLASS } from "@/components/video/player-theme"
 import { IconSwap } from "@/components/ui/kinetics/icon-swap"
+import { MOTION_DURATION, MOTION_EASE } from "@/components/ui/kinetics/tokens"
 
 interface SettingsLayoutProps {
     title: string
@@ -22,7 +23,7 @@ interface SettingsLayoutProps {
 const toDirection = (d: unknown): 1 | -1 => (d === -1 ? -1 : 1)
 
 // --ease-out y --duration-quick: la vista que se va sale más corta que lo que entra.
-const VIEW_EXIT_TRANSITION = { duration: 0.15, ease: [0.23, 1, 0.32, 1] } as const
+const VIEW_EXIT_TRANSITION = { duration: MOTION_DURATION.quick, ease: MOTION_EASE.out } as const
 
 const VIEW_VARIANTS: Variants = {
     initial: (d: unknown = 1) => ({ opacity: 0, x: 8 * toDirection(d) }),

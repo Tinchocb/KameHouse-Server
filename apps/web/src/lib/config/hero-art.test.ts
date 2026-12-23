@@ -5,6 +5,7 @@ import {
     DEFAULT_MOVIE_FOCAL,
     MOVIE_HERO_ART,
     SERIES_HERO_ART,
+    getLocalBackdropSrcSet,
     getMovieHeroArt,
     getSeriesHeroArt,
     heroObjectPosition,
@@ -15,11 +16,26 @@ const publicPath = (src: string) => resolve(__dirname, "../../../public", src.re
 describe("hero-art registry", () => {
     // Sumar una imagen nueva al registro sin subir el archivo (o su LQIP)
     // tiene que romper acá, no en producción con un hero vacío.
-    it.each(Object.entries(SERIES_HERO_ART))("%s: local image and LQIP exist", (_era, art) => {
+    it.each(Object.entries(SERIES_HERO_ART))("%s: local image, responsive widths and LQIP exist", (era, art) => {
         expect(existsSync(publicPath(art.src))).toBe(true)
         expect(art.lowRes).toBeDefined()
-        if (art.lowRes === undefined) throw new Error(`Missing lowRes for ${_era}`)
+        if (art.lowRes === undefined) throw new Error(`Missing lowRes for ${era}`)
         expect(existsSync(publicPath(art.lowRes))).toBe(true)
+        expect(art.widths?.length).toBeGreaterThanOrEqual(3)
+        for (const w of art.widths ?? []) {
+            const path = w === 1920 ? `/backdrops/${era}.webp` : `/backdrops/${w}/${era}.webp`
+            expect(existsSync(publicPath(path))).toBe(true)
+        }
+    })
+
+    it("genera srcSet responsive para backdrops locales y undefined para TMDB", () => {
+        expect(getLocalBackdropSrcSet(SERIES_HERO_ART.db)).toBe(
+            "/backdrops/640/db.webp 640w, /backdrops/1280/db.webp 1280w, /backdrops/db.webp 1920w",
+        )
+        expect(getLocalBackdropSrcSet(SERIES_HERO_ART.dbz)).toBe(
+            "/backdrops/640/dbz.webp 640w, /backdrops/1280/dbz.webp 1280w, /backdrops/dbz.webp 1920w, /backdrops/3840/dbz.webp 3840w",
+        )
+        expect(getLocalBackdropSrcSet(MOVIE_HERO_ART[503314])).toBeUndefined()
     })
 
     it("keeps every focal point inside the image", () => {

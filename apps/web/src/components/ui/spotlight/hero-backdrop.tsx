@@ -2,7 +2,7 @@ import * as React from "react"
 import { DeferredImage, getTmdbHeroSrcSet } from "@/components/shared/deferred-image"
 import { cn } from "@/components/ui/core/styling"
 import { type ImagePalette, useImagePalette, ZONE_COLS, ZONE_ROWS } from "@/hooks/use-image-palette"
-import { HERO_ART_ASPECT, heroObjectPosition, type HeroArt } from "@/lib/config/hero-art"
+import { HERO_ART_ASPECT, getLocalBackdropSrcSet, heroObjectPosition, type HeroArt } from "@/lib/config/hero-art"
 import { getLargeResImage, getLowResImage } from "@/lib/helpers/images"
 
 const isLocal = (src: string) => src.startsWith("/")
@@ -414,7 +414,7 @@ export function HeroBackdrop({
                 <DeferredImage
                     src={src}
                     lowResSrc={heroLowResSrc(art)}
-                    srcSet={getTmdbHeroSrcSet(src)}
+                    srcSet={getLocalBackdropSrcSet(art) ?? getTmdbHeroSrcSet(src)}
                     // Con caja propia, el ancho real: el srcSet no sube a `original` de más.
                     sizes={frame ? `${frame.width}px` : "100vw"}
                     alt={alt}

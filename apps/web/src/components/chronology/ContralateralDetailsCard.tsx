@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { AnimatePresence, type Variants } from 'framer-motion';
 import type { VolumeData } from './types';
 import { IconButton } from '@/components/ui/button';
 import { IconUiClose } from '@/components/ui/icons';
@@ -6,9 +7,47 @@ import { formatEpisodeRange } from './data/cardModel';
 import { ALL_ERAS_HEX, eraTextChannels, hexToRgbChannels } from './utils/eraColor';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { SmartLoreText } from '@/components/ui/smart-lore-text';
+import { PresenceSurface } from '@/components/ui/kinetics/presence-surface';
+import { useMotionTier, useReducedMotion } from '@/components/ui/kinetics/hooks';
+import { MOTION_DURATION, MOTION_EASE } from '@/components/ui/kinetics/tokens';
+import { useIsMinimalistMode } from '@/lib/theme/use-classic-mode';
 import { Swords, Sparkles, Users, AlertTriangle, Globe } from 'lucide-react';
 
 export type DetailTab = 'conflicto' | 'climax' | 'lore' | 'entrecaps';
+
+const TAB_EASE = MOTION_EASE.smoothOut;
+
+const detailTabDirectionalVariants: Variants = {
+  initial: (dir: number = 1) => ({ opacity: 0, x: dir * 8 }),
+  animate: {
+    opacity: 1,
+    x: 0,
+    transition: { duration: MOTION_DURATION.base, ease: TAB_EASE },
+  },
+  exit: (dir: number = 1) => ({
+    opacity: 0,
+    x: -dir * 6,
+    transition: { duration: MOTION_DURATION.quick, ease: TAB_EASE },
+  }),
+};
+
+const detailTabFadeVariants: Variants = {
+  initial: { opacity: 0 },
+  animate: {
+    opacity: 1,
+    transition: { duration: MOTION_DURATION.base, ease: TAB_EASE },
+  },
+  exit: {
+    opacity: 0,
+    transition: { duration: MOTION_DURATION.quick, ease: TAB_EASE },
+  },
+};
+
+const detailTabReducedVariants: Variants = {
+  initial: { opacity: 1 },
+  animate: { opacity: 1 },
+  exit: { opacity: 1, transition: { duration: 0 } },
+};
 
 const TAB_LABELS: Record<DetailTab, string> = {
   conflicto: 'Conflicto',
@@ -40,6 +79,9 @@ export const ContralateralDetailsCard: React.FC<ContralateralDetailsCardProps> =
   layoutIdPrefix = 'contralateral-',
   embedded = false,
 }) => {
+  const isMinimalist = useIsMinimalistMode();
+  const motionTier = useMotionTier();
+  const reduceMotion = Boolean(useReducedMotion());
   const [localTab, setLocalTab] = useState<DetailTab>('conflicto');
   const activeTab = controlledTab ?? localTab;
 
@@ -60,6 +102,21 @@ export const ContralateralDetailsCard: React.FC<ContralateralDetailsCardProps> =
   const tabs: DetailTab[] = interChapter.length > 0
     ? ['conflicto', 'climax', 'lore', 'entrecaps']
     : ['conflicto', 'climax', 'lore'];
+  const [prevTab, setPrevTab] = useState<DetailTab>(activeTab);
+  const [tabDir, setTabDir] = useState<1 | -1>(1);
+  if (activeTab !== prevTab) {
+    const prevIdx = tabs.indexOf(prevTab);
+    const nextIdx = tabs.indexOf(activeTab);
+    setPrevTab(activeTab);
+    if (prevIdx !== -1 && nextIdx !== -1) {
+      setTabDir(nextIdx >= prevIdx ? 1 : -1);
+    }
+  }
+  const tabVariants = reduceMotion
+    ? detailTabReducedVariants
+    : !isMinimalist && motionTier === 'full'
+      ? detailTabDirectionalVariants
+      : detailTabFadeVariants;
   // Dentro de otra tarjeta glass: superficie opaca sin blur (la de fuera ya desenfoca).
   const surfaceClass = embedded
     ? 'rounded-2xl border border-[var(--neutral-separator)] bg-[var(--neutral-elev-1)]'
@@ -69,7 +126,7 @@ export const ContralateralDetailsCard: React.FC<ContralateralDetailsCardProps> =
     <article
       style={{ '--era': eraRgb, '--era-text': eraTextRgb } as React.CSSProperties}
       data-liquid-surface="content"
-      className={`contralateral-details-card ${surfaceClass} relative w-full p-3.5 sm:p-4.5 flex flex-col gap-3 overflow-hidden`}
+      className={`contralateral-details-card ${surfaceClass} relative w-full ${embedded ? 'p-3 sm:p-4' : 'p-3.5 sm:p-4.5'} flex flex-col gap-3 overflow-hidden`}
     >
       {/* Filete superior con brillo de la era */}
       <span
@@ -110,24 +167,24 @@ export const ContralateralDetailsCard: React.FC<ContralateralDetailsCardProps> =
       {(volume.dragonBallsStatus || volume.threatLevel || volume.narrative.lore.cosmicImpact) && (
         <div className="flex flex-wrap items-center gap-1.5 py-0.5">
           {volume.dragonBallsStatus && (
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--neutral-elev-2)] border border-[var(--neutral-separator)] text-xs">
+            <div className="inline-flex max-w-full min-w-0 items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--neutral-elev-2)] border border-[var(--neutral-separator)] text-xs">
               <Sparkles className="w-3 h-3 text-status-warning shrink-0" />
-              <span className="text-label-2 font-medium">Esferas:</span>
-              <span className="text-on-surface font-semibold">{volume.dragonBallsStatus}</span>
+              <span className="text-label-2 font-medium shrink-0">Esferas:</span>
+              <span className="text-on-surface font-semibold min-w-0 truncate">{volume.dragonBallsStatus}</span>
             </div>
           )}
           {volume.threatLevel && (
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--neutral-elev-2)] border border-[var(--neutral-separator)] text-xs">
+            <div className="inline-flex max-w-full min-w-0 items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--neutral-elev-2)] border border-[var(--neutral-separator)] text-xs">
               <AlertTriangle className="w-3 h-3 text-status-warning shrink-0" />
-              <span className="text-label-2 font-medium">Amenaza:</span>
-              <span className="text-on-surface font-semibold">{volume.threatLevel}</span>
+              <span className="text-label-2 font-medium shrink-0">Amenaza:</span>
+              <span className="text-on-surface font-semibold min-w-0 truncate">{volume.threatLevel}</span>
             </div>
           )}
           {volume.narrative.lore.cosmicImpact && (
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--neutral-elev-2)] border border-[var(--neutral-separator)] text-xs">
+            <div className="inline-flex max-w-full min-w-0 items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--neutral-elev-2)] border border-[var(--neutral-separator)] text-xs">
               <Globe className="w-3 h-3 text-brand-accent-readable shrink-0" />
-              <span className="text-label-2 font-medium">Impacto:</span>
-              <span className="text-on-surface font-semibold truncate max-w-[280px]">
+              <span className="text-label-2 font-medium shrink-0">Impacto:</span>
+              <span className="text-on-surface font-semibold min-w-0 truncate">
                 {volume.narrative.lore.cosmicImpact}
               </span>
             </div>
@@ -150,12 +207,21 @@ export const ContralateralDetailsCard: React.FC<ContralateralDetailsCardProps> =
       />
 
       {/* Contenido según pestaña */}
-      <div key={activeTab} className="animate-fade-in text-xs leading-relaxed space-y-3 pt-1">
+      <AnimatePresence mode="wait" initial={false} custom={tabDir}>
+        <PresenceSurface
+          key={activeTab}
+          custom={tabDir}
+          variants={tabVariants}
+          initial="initial"
+          animate="animate"
+          exit="exit"
+          className="text-xs leading-relaxed space-y-3 pt-1"
+        >
         {/* 1. CONFLICTO */}
         {activeTab === 'conflicto' && (
           <div className="space-y-3">
             <div className="surface-content surface-content-row border border-[var(--neutral-separator)] rounded-xl p-3.5 space-y-2.5">
-              <div className="flex items-start gap-2">
+              <div className="flex flex-col sm:flex-row sm:items-start gap-1 sm:gap-2">
                 <span className="text-xs font-mono font-bold uppercase tracking-wider text-brand-accent-readable shrink-0 mt-0.5">
                   Inicio:
                 </span>
@@ -165,8 +231,8 @@ export const ContralateralDetailsCard: React.FC<ContralateralDetailsCardProps> =
                   />
                 </p>
               </div>
-              <div className="flex items-start gap-2 border-t border-[var(--neutral-separator)] pt-2.5">
-                <span className="text-xs font-mono font-bold uppercase tracking-wider text-status-error shrink-0 mt-0.5">
+              <div className="flex flex-col sm:flex-row sm:items-start gap-1 sm:gap-2 border-t border-[var(--neutral-separator)] pt-2.5">
+                <span className={`text-xs font-mono font-bold uppercase tracking-wider shrink-0 mt-0.5 ${isMinimalist ? 'text-label-1' : 'text-status-error'}`}>
                   Quiebre:
                 </span>
                 <p className="text-on-surface text-xs leading-relaxed text-pretty">
@@ -203,10 +269,10 @@ export const ContralateralDetailsCard: React.FC<ContralateralDetailsCardProps> =
 
             {/* Personajes */}
             {volume.characters.length > 0 && (
-              <div className="flex items-center gap-1.5 pt-1 text-xs text-label-2">
-                <Users className="w-3.5 h-3.5 text-brand-accent-readable shrink-0" />
-                <span className="font-semibold text-label-2">Personajes:</span>
-                <span className="text-on-surface truncate">{volume.characters.join(', ')}</span>
+              <div className="flex items-start gap-1.5 pt-1 text-xs text-label-2">
+                <Users className="w-3.5 h-3.5 text-brand-accent-readable shrink-0 mt-0.5" />
+                <span className="font-semibold text-label-2 shrink-0">Personajes:</span>
+                <span className="text-on-surface min-w-0 line-clamp-2">{volume.characters.join(', ')}</span>
               </div>
             )}
           </div>
@@ -215,17 +281,17 @@ export const ContralateralDetailsCard: React.FC<ContralateralDetailsCardProps> =
         {/* 2. CLÍMAX */}
         {activeTab === 'climax' && (
           <div className="chrono-climax-box bg-status-error/10 border border-status-error/25 rounded-xl p-3.5 space-y-2.5">
-            <span className="text-status-error font-display font-bold text-xs uppercase tracking-wider block">
+            <span className={`${isMinimalist ? 'text-label-1' : 'text-status-error'} font-display font-bold text-xs uppercase tracking-wider block`}>
               {volume.narrative.climax.title}
             </span>
             <p className="text-on-surface text-xs leading-relaxed text-pretty">
               <SmartLoreText text={story?.turningPoint || volume.narrative.climax.description} />
             </p>
 
-            <div className="pt-2.5 border-t border-status-error/20 flex flex-col gap-1.5">
+            <div className={`pt-2.5 border-t ${isMinimalist ? 'border-[var(--neutral-separator)]' : 'border-status-error/20'} flex flex-col gap-1.5`}>
               <div className="flex items-center gap-1.5 flex-wrap text-xs">
-                <Swords className="w-3.5 h-3.5 text-status-error shrink-0" />
-                <span className="text-status-error font-semibold">Duelo:</span>
+                <Swords className={`w-3.5 h-3.5 shrink-0 ${isMinimalist ? 'text-label-2' : 'text-status-error'}`} />
+                <span className={`${isMinimalist ? 'text-label-2' : 'text-status-error'} font-semibold`}>Duelo:</span>
                 <span className="text-on-surface font-medium">
                   <SmartLoreText text={volume.narrative.climax.decisiveBattle} />
                 </span>
@@ -233,7 +299,7 @@ export const ContralateralDetailsCard: React.FC<ContralateralDetailsCardProps> =
               {volume.narrative.climax.iconicMoment && (
                 <div className="flex items-center gap-1.5 flex-wrap text-xs">
                   <Sparkles className="w-3.5 h-3.5 text-status-warning shrink-0" />
-                  <span className="text-status-error font-semibold">Momento:</span>
+                  <span className={`${isMinimalist ? 'text-label-2' : 'text-status-error'} font-semibold`}>Momento:</span>
                   <span className="text-on-surface">
                     <SmartLoreText text={volume.narrative.climax.iconicMoment} />
                   </span>
@@ -291,7 +357,8 @@ export const ContralateralDetailsCard: React.FC<ContralateralDetailsCardProps> =
             ))}
           </ol>
         )}
-      </div>
+        </PresenceSurface>
+      </AnimatePresence>
     </article>
   );
 };

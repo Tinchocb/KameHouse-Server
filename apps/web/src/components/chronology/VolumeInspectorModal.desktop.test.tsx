@@ -88,4 +88,32 @@ describe('inspector: cierre y cambios de hito en escritorio', () => {
     view.rerender(tree(1, true));
     expect(screen.getByRole('button', { pressed: true })).toHaveAttribute('aria-label', firstLabel);
   });
+
+  it('pasa la clave, título y segundo del hito al reproducir desde el inspector', () => {
+    const onPlayVolume = vi.fn();
+    const volume = VOLUMES_DATA[0];
+    const milestone = volume.detailedStory?.episodeMilestones[1];
+    if (!milestone) throw new Error('La fixture requiere al menos dos hitos en el primer lapso');
+    const epNum =
+      milestone.absoluteEpisode ||
+      Number(milestone.episode.match(/\d+/)?.[0]) ||
+      volume.recommendedStartEpisode ||
+      volume.startEpisode;
+
+    render(
+      <LazyMotion features={domAnimation}>
+        <VolumeInspectorModal volume={volume} isOpen onClose={vi.fn()} onPlayVolume={onPlayVolume} />
+      </LazyMotion>
+    );
+
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'ArrowRight' });
+    fireEvent.click(screen.getByRole('button', { name: `Reproducir ${milestone.episode}` }));
+
+    expect(onPlayVolume).toHaveBeenCalledOnce();
+    expect(onPlayVolume).toHaveBeenCalledWith(volume, epNum, {
+      key: `${volume.id}:${epNum}:1`,
+      title: milestone.title,
+      seconds: milestone.startSec ?? 0,
+    });
+  });
 });

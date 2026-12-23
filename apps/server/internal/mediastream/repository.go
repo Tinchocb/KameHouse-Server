@@ -411,6 +411,36 @@ func (r *Repository) ActiveVideoFileHashes() map[string]struct{} {
 	return hashes
 }
 
+// HasActiveTranscode reports whether any client currently holds a live transcode
+// stream or the transcoder engine has active ffmpeg processes running.
+// Unlike ActiveVideoFileHashes, it ignores the persistent mediaContainers cache so
+// finished transcodes do not permanently block background work such as opportunistic
+// skip-time detection or thumbnail warming.
+func (r *Repository) HasActiveTranscode() bool {
+	if r == nil || !r.IsInitialized() {
+		return false
+	}
+	tc, ok := r.getTranscoder()
+	if !ok || tc == nil {
+		return false
+	}
+	if tc.GovernorStats().ActiveProcesses > 0 {
+		return true
+	}
+	if r.playbackManager == nil {
+		return false
+	}
+	active := false
+	r.playbackManager.clientMediaContainers.Range(func(_ string, mc *MediaContainer) bool {
+		if mc != nil && mc.StreamType == StreamTypeTranscode {
+			active = true
+			return false
+		}
+		return true
+	})
+	return active
+}
+
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // Transcode
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -481,20 +511,28 @@ func (r *Repository) RequestTranscodeStream(filepath string, clientID string, fo
 // only the audio instead of a full re-encode a heavy 4K file can't sustain in
 // real time. The container is cloned: cached containers are shared by clients.
 func (r *Repository) applyVideoPassthrough(ret *MediaContainer, caps *ClientCapabilities, clientID string) *MediaContainer {
-	if ret == nil || ret.StreamType != StreamTypeTranscode || !canPassthroughVideo(ret.MediaInfo, caps) {
+	if ret == nil || ret.StreamType != StreamTypeTranscode {
+		return ret
+	}
+	hevcPassthrough := canPassthroughVideo(ret.MediaInfo, caps)
+	h264Transmux := ret.MediaInfo != nil && cassette.IsTransmuxableVideo(ret.MediaInfo.Video)
+	if !hevcPassthrough && !h264Transmux {
 		return ret
 	}
 	c := *ret
-	c.VideoPassthrough = true
-	// The HLS master and segment URLs carry no client id (the player only gets the bare
-	// /transcode/master.m3u8), so they resolve through the current-media fallback in
-	// ServeEchoTranscodeStream. Bind the copy there too: otherwise the player gets the
-	// full re-encode ladder (240p-1080p on NVENC) while this client was promised a copy.
-	r.playbackManager.setCurrentMediaContainer(&c)
-	if clientID != "" {
-		r.playbackManager.clientMediaContainers.Set(clientID, &c)
+	c.VideoCopy = true
+	if hevcPassthrough {
+		c.VideoPassthrough = true
+		// The HLS master and segment URLs carry no client id (the player only gets the bare
+		// /transcode/master.m3u8), so they resolve through the current-media fallback in
+		// ServeEchoTranscodeStream. Bind the copy there too: otherwise the player gets the
+		// full re-encode ladder (240p-1080p on NVENC) while this client was promised a copy.
+		r.playbackManager.setCurrentMediaContainer(&c)
+		if clientID != "" {
+			r.playbackManager.clientMediaContainers.Set(clientID, &c)
+		}
+		r.logger.Info().Str("filepath", c.Filepath).Msg("mediastream: Client decodes source video, copying it (audio-only transcode)")
 	}
-	r.logger.Info().Str("filepath", c.Filepath).Msg("mediastream: Client decodes source video, copying it (audio-only transcode)")
 	return &c
 }
 

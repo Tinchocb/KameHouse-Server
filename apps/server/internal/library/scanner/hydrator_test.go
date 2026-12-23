@@ -5,7 +5,6 @@ import (
 	"kamehouse/internal/api/metadata"
 	"kamehouse/internal/api/metadata_provider"
 	"kamehouse/internal/database/models/dto"
-	"kamehouse/internal/library/summary"
 	"kamehouse/internal/platforms/platform"
 	"kamehouse/internal/util"
 	"os"
@@ -273,7 +272,6 @@ func TestFileHydrator_HydrateMetadata(t *testing.T) {
 
 func TestFileHydrator_applyHydrationRule(t *testing.T) {
 	logger := util.NewLogger()
-	scanSummaryLogger := summary.NewScanSummaryLogger()
 
 	tests := []struct {
 		name           string
@@ -795,10 +793,9 @@ func TestFileHydrator_applyHydrationRule(t *testing.T) {
 			}
 
 			fh := &FileHydrator{
-				Logger:            logger,
-				ScanSummaryLogger: scanSummaryLogger,
-				Config:            config,
-				hydrationRules:    make(map[string]*compiledHydrationRule),
+				Logger:         logger,
+				Config:         config,
+				hydrationRules: make(map[string]*compiledHydrationRule),
 			}
 
 			// Precompile the rules
@@ -818,13 +815,11 @@ func TestFileHydrator_applyHydrationRule(t *testing.T) {
 
 func TestFileHydrator_evaluateCalcExpressions(t *testing.T) {
 	logger := util.NewLogger()
-	scanSummaryLogger := summary.NewScanSummaryLogger()
 
 	fh := &FileHydrator{
-		Logger:            logger,
-		ScanSummaryLogger: scanSummaryLogger,
-		Config:            &Config{},
-		hydrationRules:    make(map[string]*compiledHydrationRule),
+		Logger:         logger,
+		Config:         &Config{},
+		hydrationRules: make(map[string]*compiledHydrationRule),
 	}
 
 	tests := []struct {
@@ -894,7 +889,6 @@ func TestFileHydrator_evaluateCalcExpressions(t *testing.T) {
 
 func TestFileHydrator_applyHydrationRule_WithCalcExpressions(t *testing.T) {
 	logger := util.NewLogger()
-	scanSummaryLogger := summary.NewScanSummaryLogger()
 
 	tests := []struct {
 		name           string
@@ -1079,10 +1073,9 @@ func TestFileHydrator_applyHydrationRule_WithCalcExpressions(t *testing.T) {
 			}
 
 			fh := &FileHydrator{
-				Logger:            logger,
-				ScanSummaryLogger: scanSummaryLogger,
-				Config:            config,
-				hydrationRules:    make(map[string]*compiledHydrationRule),
+				Logger:         logger,
+				Config:         config,
+				hydrationRules: make(map[string]*compiledHydrationRule),
 			}
 
 			fh.precompileRules()

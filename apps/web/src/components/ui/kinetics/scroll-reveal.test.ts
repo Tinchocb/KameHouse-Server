@@ -112,13 +112,14 @@ describe("scroll reveal", () => {
         const c = el(1500, 0)
         for (const e of [a, b, c]) observeRevealBatched(e, FULL)
         await Promise.resolve()
+        // Presupuesto canónico (DESIGN-GUIDE §8): recorrido de 12 px, stagger de 40 ms y tope de 240 ms.
         expect(a.style.opacity).toBe("0")
-        expect(a.style.transform).toContain("18px")
+        expect(a.style.transform).toContain("12px")
 
         intersect(a, c, b) // llegan desordenados
         expect(b.style.transition).toContain(" 0ms")   // primero: izquierda de la fila de arriba
-        expect(a.style.transition).toContain(" 45ms")
-        expect(c.style.transition).toContain(" 90ms")
+        expect(a.style.transition).toContain(" 40ms")
+        expect(c.style.transition).toContain(" 80ms")
         expect(a.style.opacity).toBe("")
         expect(observed.size).toBe(0)
 

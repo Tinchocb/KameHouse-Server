@@ -34,7 +34,7 @@ func TestMaintenanceCanceledPreservesExpiredMetadata(t *testing.T) {
 
 func TestCleanupStopsAfterCancellationDuringQuery(t *testing.T) {
 	g := openBackendSafetyDB(t)
-	if err := g.AutoMigrate(&models.ScanSummary{}); err != nil {
+	if err := g.AutoMigrate(&models.Notification{}); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())

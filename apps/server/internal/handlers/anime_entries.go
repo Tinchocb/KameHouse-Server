@@ -103,7 +103,6 @@ func (h *Handler) getAnimeEntry(ctx context.Context, lfs []*dto.LocalFile, mID i
 		MediaID:             mID,
 		LocalFiles:          lfs,
 		Database:            h.App.Database,
-		PlatformRef:         h.App.Metadata.Platform,
 		MetadataProviderRef: h.App.Metadata.Provider,
 		IntelligenceSvc:     h.App.IntelligenceService,
 	})

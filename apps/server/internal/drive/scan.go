@@ -130,8 +130,14 @@ func (s *Service) RunScan(ctx context.Context, db *gorm.DB, emit func(*ScanProgr
 		})
 	})
 	if err != nil {
+		if IsDriveAccessDenied(err) {
+			msg := "Tu cuenta de Google no tiene permiso para acceder a esta carpeta. Pide al dueño que la comparta contigo y vuelve a intentarlo."
+			s.SetFolderAccessError(true, msg)
+			return res, fmt.Errorf("%s: %w", msg, err)
+		}
 		return res, fmt.Errorf("listing Drive folder: %w", err)
 	}
+	s.SetFolderAccessError(false, "")
 
 	// 2. Resolve + persist.
 	update(func(p *ScanProgress) {

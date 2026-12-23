@@ -1,12 +1,20 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 
+export interface PendingDesktopBundle {
+  fileName: string;
+  content: string;
+}
+
 export interface DesktopAPI {
   localServer: {
     getPort: () => Promise<number>;
   };
   startup: {
     ready: () => void;
+  };
+  bundles: {
+    takePending: () => Promise<PendingDesktopBundle[]>;
   };
   on: (channel: string, callback: (...args: unknown[]) => void) => () => void;
   shell: {
@@ -24,12 +32,14 @@ export interface DesktopAPI {
 }
 
 interface MpvPlayRequest {
-  /** Absolute file path (or URL) that mpv will open. */
+  /** Absolute file path (or local HTTP proxy URL) that mpv will open. */
   path: string;
   title?: string;
   startTime?: number;
   mediaId?: number;
   episodeNumber?: number;
+  /** Optional 1-based mpv audio track id (--aid=N). */
+  audioTrack?: number;
 }
 
 const isTauri = () => {
@@ -51,6 +61,19 @@ function createTauriBridge(): DesktopAPI {
         if (isTauri()) {
           invoke('startup_renderer_ready').catch(console.error);
         }
+      },
+    },
+    bundles: {
+      takePending: async () => {
+        if (isTauri()) {
+          try {
+            return await invoke<PendingDesktopBundle[]>('take_pending_bundles');
+          } catch (e) {
+            console.error('[Bridge] Failed to take pending bundles:', e);
+            return [];
+          }
+        }
+        return [];
       },
     },
     on: (channel: string, callback: (...args: unknown[]) => void) => {

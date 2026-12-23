@@ -6,8 +6,9 @@ import { MoviePosterCard } from "@/components/ui/movie-poster-card"
 import { getMediumResImage, localImage } from "@/lib/helpers/images"
 import { fetchAnimeEntry } from "@/api/hooks/anime_entries.hooks"
 import { useHideAudienceScore } from "@/lib/theme/theme-hooks"
-import { useIsClassicMode } from "@/lib/theme/use-classic-mode"
+import { useIsClassicMode, useIsMinimalistMode } from "@/lib/theme/use-classic-mode"
 import { useQueueStore } from "@/lib/store"
+import { buildMoviePlaylistItem, pickPlayableLocalFile } from "@/lib/stores/queue-store"
 import { usePrefetchAnimeEntry } from "@/hooks/use-prefetch-anime-entry"
 import { getMovieLore, getEntryTitle, getMovieSynopsis, getMovieProgress } from "./-components/movies-utils"
 import { ERA_COLOR_MAP, type EraId } from "@/lib/config/eras"
@@ -82,6 +83,7 @@ export const MovieCard = memo(function MovieCard({
     const movie = entry?.media
     const mediaId = entry?.mediaId
     const posterImage = movie?.posterImage
+    const bannerImage = movie?.bannerImage
     const idMal = movie?.idMal
     const format = movie?.format
 
@@ -112,19 +114,18 @@ export const MovieCard = memo(function MovieCard({
         if (!mediaId) return
         // Promesa en vez de try/catch: el compilador de React no optimiza componentes con try.
         void fetchAnimeEntry(String(mediaId)).then((fullEntry) => {
-            const localFile = fullEntry?.localFiles?.[0]
+            const localFile = pickPlayableLocalFile(fullEntry?.localFiles)
             if (localFile && localFile.path) {
-                const epNum = localFile.parsedInfo?.episode || localFile.metadata?.episode || 1
-                useQueueStore.getState().addToQueue({
-                    id: mediaId,
-                    title: title,
+                useQueueStore.getState().addToQueue(buildMoviePlaylistItem({
+                    mediaId,
+                    title,
                     playableUrl: localFile.path,
-                    thumbnail: getMediumResImage(posterImage || ""),
-                    mediaId: mediaId,
-                    episodeNumber: Number(epNum),
+                    mediaFormat: format ?? "MOVIE",
                     malId: idMal ?? null,
-                    mediaFormat: format ?? "MOVIE"
-                }, { openSidebar: false })
+                    posterThumbnail: getMediumResImage(posterImage || ""),
+                    bannerThumbnail: bannerImage ? getMediumResImage(bannerImage) : undefined,
+                    localFile,
+                }), { openSidebar: false })
                 toast.success("Añadida a Mi Lista", {
                     description: title,
                 })
@@ -137,7 +138,7 @@ export const MovieCard = memo(function MovieCard({
             console.error(err)
             toast.error("No se pudo añadir a Mi Lista")
         })
-    }, [mediaId, posterImage, idMal, format, title, playSound, triggerJustQueued])
+    }, [mediaId, posterImage, bannerImage, idMal, format, title, playSound, triggerJustQueued])
 
     // Teclado: una sola parada de Tab por tarjeta (su botón principal). Las acciones
     // secundarias del hover (Ver película, Añadir a Mi Lista) llevan tabIndex=-1;
@@ -156,6 +157,7 @@ export const MovieCard = memo(function MovieCard({
     }, [onClick, mediaId])
 
     const isClassic = useIsClassicMode()
+    const isMinimalist = useIsMinimalistMode()
 
     if (!movie || !mediaId) return null
     const eraConfig = ERA_TABS.find(t => t.value === era) || ERA_TABS[0]
@@ -208,7 +210,7 @@ export const MovieCard = memo(function MovieCard({
                 isSpecial={isSpecialFormat}
                 synopsis={synopsis}
                 progressPercent={hasProgress ? progressPercent : undefined}
-                progressColor={isClassic ? "var(--selected-bg)" : eraAccent}
+                progressColor={isClassic ? (isMinimalist ? "var(--minimal-accent)" : "var(--selected-bg)") : eraAccent}
                 isWideDrawer={isWideDrawer}
                 priority={priority}
                 indexLabel={index !== undefined ? `#${String(index + 1).padStart(2, "0")}` : undefined}

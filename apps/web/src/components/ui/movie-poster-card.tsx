@@ -210,7 +210,7 @@ export const MoviePosterCard = React.memo(function MoviePosterCard({
                     data-shared-poster={sharedKey}
                     data-liquid-surface="content"
                     className={cn(
-                        "movie-box relative w-full h-[225px] sm:h-[240px] rounded-2xl overflow-hidden border bg-surface-container-lowest flex transition-[transform,border-color,box-shadow] duration-300",
+                        "movie-box relative w-full h-[225px] sm:h-[240px] rounded-2xl overflow-hidden border bg-surface-container-lowest flex transition-[transform,border-color] duration-base ease-smooth-out",
                         "[@media(hover:hover)_and_(pointer:fine)]:hover:border-[var(--movie-hover-border,transparent)] [@media(hover:hover)_and_(pointer:fine)]:hover:shadow-[shadow:var(--movie-hover-shadow,none)] group-has-[:focus-visible]:border-[var(--movie-hover-border,transparent)] group-has-[:focus-visible]:shadow-[shadow:var(--movie-hover-shadow,none)]"
                     )}
                     style={{
@@ -228,7 +228,7 @@ export const MoviePosterCard = React.memo(function MoviePosterCard({
                             fetchPriority={fetchPriority}
                             sizes={sizes}
                             className={cn(
-                                "w-full h-full object-cover [filter:saturate(1.1)_contrast(1.04)] transition-transform duration-500 motion-safe:group-hover:scale-105",
+                                "movie-poster-img w-full h-full object-cover [filter:saturate(1.1)_contrast(1.04)] transition-transform duration-medium ease-smooth-out motion-safe:group-hover:scale-105",
                                 dimmed && "opacity-50"
                             )}
                             showSkeleton={showSkeleton}
@@ -237,7 +237,7 @@ export const MoviePosterCard = React.memo(function MoviePosterCard({
                         {/* Shimmer sweep en hover */}
                         <div
                             aria-hidden
-                            className="shimmer-sweep absolute inset-0 -translate-x-full motion-safe:[@media(hover:hover)_and_(pointer:fine)]:group-hover:translate-x-full transition-none [@media(hover:hover)_and_(pointer:fine)]:group-hover:transition-transform duration-700 ease-out bg-gradient-to-r from-transparent via-white/10 to-transparent z-10 pointer-events-none"
+                            className="shimmer-sweep absolute inset-0 -translate-x-full motion-safe:[@media(hover:hover)_and_(pointer:fine)]:group-hover:translate-x-full transition-none [@media(hover:hover)_and_(pointer:fine)]:group-hover:transition-transform duration-very-slow ease-smooth-out bg-gradient-to-r from-transparent via-white/10 to-transparent z-10 pointer-events-none"
                         />
                         {hasProgress && (
                             <div className="absolute bottom-0 inset-x-0 h-[3px] bg-black/55 z-20 pointer-events-none overflow-hidden">
@@ -245,7 +245,7 @@ export const MoviePosterCard = React.memo(function MoviePosterCard({
                                     className="card-progress-fill h-full w-full origin-left transition-transform duration-base ease-smooth-out"
                                     style={{
                                         transform: `scaleX(${progressPercent / 100})`,
-                                        backgroundColor: progressColor ?? (isClassic ? "var(--selected-bg)" : eraColor),
+                                        backgroundColor: progressColor ?? (isClassic ? (isMinimalist ? "var(--minimal-accent)" : "var(--selected-bg)") : eraColor),
                                     }}
                                 />
                             </div>
@@ -335,13 +335,16 @@ export const MoviePosterCard = React.memo(function MoviePosterCard({
                     data-shared-poster={sharedKey}
                     data-liquid-surface="content"
                     className={cn(
-                    "relative w-full aspect-[2/3] rounded-2xl overflow-hidden border bg-[var(--md-sys-color-surface-container)] transform-gpu",
+                    "movie-box relative w-full aspect-[2/3] rounded-2xl overflow-hidden border bg-[var(--md-sys-color-surface-container)] transform-gpu",
                     "border-[var(--poster-border-rest)] [@media(hover:hover)_and_(pointer:fine)]:group-hover:border-[var(--poster-border-hover)] group-has-[:focus-visible]:border-[var(--poster-border-hover)]",
                     isFullTier
-                        ? "transition-[border-color,box-shadow] duration-base ease-smooth-out"
+                        ? "transition-[border-color] duration-base ease-smooth-out"
                         : isSubtleTier
-                        ? "transition-[transform,border-color] duration-base ease-smooth-out motion-safe:[@media(hover:hover)_and_(pointer:fine)]:group-hover:-translate-y-1 motion-safe:active:scale-[0.97]"
-                        : "transition-[border-color,box-shadow] duration-base ease-smooth-out",
+                        ? cn(
+                            "transition-[transform,border-color] duration-base ease-smooth-out motion-safe:active:scale-[0.97]",
+                            !isMinimalist && "motion-safe:[@media(hover:hover)_and_(pointer:fine)]:group-hover:-translate-y-1",
+                        )
+                        : "transition-[border-color] duration-base ease-smooth-out",
                     "[@media(hover:hover)_and_(pointer:fine)]:group-hover:shadow-[shadow:var(--poster-shadow-hover)] group-has-[:focus-visible]:ring-2 group-has-[:focus-visible]:ring-brand-accent",
                 )}
             >
@@ -352,7 +355,7 @@ export const MoviePosterCard = React.memo(function MoviePosterCard({
                     fetchPriority={fetchPriority}
                     sizes={sizes}
                     className={cn(
-                        "absolute inset-0 h-full w-full object-cover [filter:saturate(1.14)_contrast(1.05)] transition-[transform,opacity] duration-slow ease-smooth-out motion-safe:[@media(hover:hover)_and_(pointer:fine)]:group-hover:scale-[1.04]",
+                        "movie-poster-img absolute inset-0 h-full w-full object-cover [filter:saturate(1.14)_contrast(1.05)] transition-[transform,opacity] duration-slow ease-smooth-out motion-safe:[@media(hover:hover)_and_(pointer:fine)]:group-hover:scale-[1.04]",
                         dimmed && "opacity-50",
                     )}
                     showSkeleton={showSkeleton}
@@ -362,7 +365,7 @@ export const MoviePosterCard = React.memo(function MoviePosterCard({
                 {/* Brillo sutil en hover (shine sweep) */}
                 <div
                     aria-hidden
-                    className="shimmer-sweep absolute inset-0 -translate-x-full motion-safe:[@media(hover:hover)_and_(pointer:fine)]:group-hover:translate-x-full transition-none [@media(hover:hover)_and_(pointer:fine)]:group-hover:transition-transform duration-700 ease-out bg-gradient-to-r from-transparent via-white/10 to-transparent z-10 pointer-events-none"
+                    className="shimmer-sweep absolute inset-0 -translate-x-full motion-safe:[@media(hover:hover)_and_(pointer:fine)]:group-hover:translate-x-full transition-none [@media(hover:hover)_and_(pointer:fine)]:group-hover:transition-transform duration-very-slow ease-smooth-out bg-gradient-to-r from-transparent via-white/10 to-transparent z-10 pointer-events-none"
                 />
 
                 {/* Top Badges separados (Score / # a la izquierda, Nuevo / Especial a la derecha) */}
@@ -423,7 +426,7 @@ export const MoviePosterCard = React.memo(function MoviePosterCard({
                             className="card-progress-fill h-full w-full origin-left transition-transform duration-base ease-smooth-out"
                             style={{
                                 transform: `scaleX(${progressPercent / 100})`,
-                                backgroundColor: progressColor ?? (isClassic ? "var(--selected-bg)" : eraColor),
+                                backgroundColor: progressColor ?? (isClassic ? (isMinimalist ? "var(--minimal-accent)" : "var(--selected-bg)") : eraColor),
                             }}
                         />
                     </div>
@@ -448,8 +451,18 @@ export const MoviePosterCard = React.memo(function MoviePosterCard({
                             )}
                             {runtime && (
                                 <>
-                                    {(year || typeLabel) && <span className="card-runtime hidden [@media(hover:hover)_and_(pointer:fine)]:group-hover:inline text-white/40">·</span>}
-                                    <span className="card-runtime hidden [@media(hover:hover)_and_(pointer:fine)]:group-hover:inline text-emerald-400 font-bold tabular-nums">
+                                    {(year || typeLabel) && (
+                                        <span className={cn(
+                                            "card-runtime text-white/40",
+                                            isMinimalist ? "inline" : "hidden [@media(hover:hover)_and_(pointer:fine)]:group-hover:inline"
+                                        )}>
+                                            ·
+                                        </span>
+                                    )}
+                                    <span className={cn(
+                                        "card-runtime font-bold tabular-nums",
+                                        isMinimalist ? "inline text-label-2" : "hidden [@media(hover:hover)_and_(pointer:fine)]:group-hover:inline text-emerald-400"
+                                    )}>
                                         {runtime}
                                     </span>
                                 </>

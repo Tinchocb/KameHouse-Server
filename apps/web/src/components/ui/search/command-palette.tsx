@@ -6,9 +6,8 @@ import { ThinkingOrb } from "@/components/ui/thinking-orb"
 import { Button } from "@/components/ui/button"
 import React, { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
-const VideoPlayer = React.lazy(() =>
-    import("@/components/video/player").then((m) => ({ default: m.VideoPlayer }))
-)
+import type { VideoPlayerProps } from "@/components/video/player"
+import { getPrewarmedVideoPlayer } from "@/components/video/prewarm"
 import { useHideAudienceScore } from "@/lib/theme/theme-hooks"
 import { useQueueStore } from "@/lib/store"
 import { getFormatLabel } from "@/lib/helpers/media"
@@ -20,6 +19,15 @@ import { useUpdateAnimeEntryProgress } from "@/api/hooks/anime_entries.hooks"
 import { buildApiQuery } from "@/api/client/requests"
 import { API_ENDPOINTS } from "@/api/generated/endpoints"
 import { MATCH_PRESELECT_KEY } from "@/lib/match-preselect"
+import { requestPlaybackFullscreen } from "@/components/video/playback-fullscreen"
+
+const VideoPlayer = React.lazy(() =>
+    import("@/components/video/player").then((m) => ({ default: m.VideoPlayer }))
+)
+
+function CommandPalettePlayer(props: VideoPlayerProps) {
+    return React.createElement(getPrewarmedVideoPlayer() ?? VideoPlayer, props)
+}
 
 type PaletteCommand = {
     id: string
@@ -437,6 +445,7 @@ function CommandPaletteBody() {
                                                 onSelect={() => {
                                                     setOpen(false)
                                                     if ("isUnlinked" in result && result.isUnlinked) {
+                                                        requestPlaybackFullscreen()
                                                         setPlayTarget({ path: result.path, title })
                                                     } else {
                                                         navigateToResult(result)
@@ -625,7 +634,7 @@ function CommandPaletteBody() {
 
             {playTarget && (
                 <React.Suspense fallback={null}>
-                    <VideoPlayer
+                    <CommandPalettePlayer
                         streamUrl={playTarget.path}
                         streamType="direct"
                         episodeLabel={playTarget.title}

@@ -50,7 +50,8 @@ export function crossfadeThemeChange(update: () => void) {
     endThemeFade?.()
     const preference = window.matchMedia?.("(prefers-reduced-motion: reduce)")
     const skipOnDenseTree = typeof window !== "undefined" && window.location.pathname.startsWith("/chronology")
-    if (preference?.matches || skipOnDenseTree) {
+    const skipOnFlatTheme = typeof document !== "undefined" && document.documentElement.dataset.flat === "true"
+    if (preference?.matches || skipOnDenseTree || skipOnFlatTheme) {
         update()
         return
     }

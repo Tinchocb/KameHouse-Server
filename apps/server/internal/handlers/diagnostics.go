@@ -66,8 +66,8 @@ func (h *Handler) writeDiagnosticsArchive(ctx context.Context, out io.Writer) (e
 		}
 		return w.Flush()
 	}
-	if h.App.OnFlushLogs != nil {
-		h.App.OnFlushLogs()
+	if h.onBeforeDiagnosticsLogs != nil {
+		h.onBeforeDiagnosticsLogs()
 	}
 	if err := ctx.Err(); err != nil {
 		return err

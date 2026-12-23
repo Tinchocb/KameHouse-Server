@@ -18,6 +18,7 @@ export function usePlayerDuration(metadataDuration: number | undefined) {
     const [duration, setDurationState] = useState(0)
 
     const metadataDurationRef = useRef(metadataDuration)
+    const prevMetadataDurationRef = useRef(metadataDuration)
     useLayoutEffect(() => {
         metadataDurationRef.current = metadataDuration
     }, [metadataDuration])
@@ -34,9 +35,17 @@ export function usePlayerDuration(metadataDuration: number | undefined) {
         // Sin valor confiable: conservar el anterior en vez de guardar Infinity/0.
     }, [])
 
-    // Semilla inicial: si la metadata del server llega antes (o el navegador nunca
-    // emite un durationchange finito), partimos de la duración de ffprobe.
+    // Semilla inicial y resincronización al cambiar de episodio (metadataDuration cambia).
     useEffect(() => {
+        const prev = prevMetadataDurationRef.current
+        prevMetadataDurationRef.current = metadataDuration
+
+        if (prev !== metadataDuration) {
+            const next = isUsableDuration(metadataDuration) ? metadataDuration : 0
+            const timer = setTimeout(() => setDurationState(next), 0)
+            return () => clearTimeout(timer)
+        }
+
         if (duration === 0 && isUsableDuration(metadataDuration)) {
             const timer = setTimeout(() => setDurationState(metadataDuration), 0)
             return () => clearTimeout(timer)

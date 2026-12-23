@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { FormProvider, useForm } from "react-hook-form"
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest"
 import { GoogleDriveCard } from "./-google-drive-card"
+import { useUIStore } from "@/lib/stores/ui-store"
 
 const fixture = vi.hoisted(() => ({
     configured: true,
@@ -34,7 +35,7 @@ vi.mock("@/lib/drive-status", () => ({
     useUpdateDriveSync: () => ({ mutate: fixture.updateSync, isPending: false }),
     useTriggerDriveScan: () => ({ mutate: fixture.triggerScan, isPending: false }),
 }))
-vi.mock("sonner", () => ({ toast: { success: fixture.success, info: fixture.info, error: vi.fn() } }))
+vi.mock("sonner", () => ({ toast: { success: fixture.success, info: fixture.info, warning: vi.fn(), error: vi.fn() } }))
 vi.mock("@/components/ui/sectionbar", () => ({
     SectionBar: ({ children }: { children: React.ReactNode }) => <section>{children}</section>,
 }))
@@ -65,6 +66,7 @@ const connectedStatus = {
 
 beforeEach(() => {
     vi.clearAllMocks()
+    useUIStore.setState({ pendingAutoConnectDrive: false })
     fixture.configured = true
     fixture.status = null
     fixture.refetch.mockResolvedValue({ data: { connected: false } })
@@ -204,5 +206,39 @@ describe("sincronización automática", () => {
         }
         render(<Fixture />)
         expect(screen.getByText(/El último escaneo falló: red caída/)).toBeInTheDocument()
+    })
+
+    it("muestra aviso accionable cuando falta permiso en la carpeta compartida", () => {
+        fixture.status = {
+            ...connectedStatus,
+            folderId: "series",
+            folderName: "Anime",
+            folderAccessDenied: true,
+            folderAccessError: "Pide al dueño que la comparta contigo en Google Drive.",
+        }
+        render(<Fixture />)
+        expect(screen.getByText("Sin permiso para acceder a esta carpeta")).toBeInTheDocument()
+        expect(screen.getByText("Pide al dueño que la comparta contigo en Google Drive.")).toBeInTheDocument()
+        fireEvent.click(screen.getByRole("button", { name: "Reintentar" }))
+        expect(fixture.triggerScan).toHaveBeenCalled()
+    })
+
+    it("muestra «Exportar archivo de acceso» solo cuando hay credenciales y carpeta elegida", () => {
+        fixture.status = { ...connectedStatus, folderId: "" }
+        const { rerender } = render(<Fixture />)
+        expect(screen.queryByRole("button", { name: "Exportar archivo de acceso" })).not.toBeInTheDocument()
+        expect(screen.getByRole("button", { name: "Cargar archivo de acceso" })).toBeInTheDocument()
+
+        fixture.status = { ...connectedStatus, folderId: "series", folderName: "Anime" }
+        rerender(<Fixture />)
+        expect(screen.getByRole("button", { name: "Exportar archivo de acceso" })).toBeInTheDocument()
+    })
+
+    it("inicia la autorización automáticamente cuando pendingAutoConnectDrive está activo", async () => {
+        useUIStore.setState({ pendingAutoConnectDrive: true })
+        render(<Fixture />)
+        await waitFor(() => expect(window.open).toHaveBeenCalled())
+        expect(fixture.request).toHaveBeenCalledWith(expect.objectContaining({ method: "GET", endpoint: "/api/v1/drive/auth-url" }))
+        expect(useUIStore.getState().pendingAutoConnectDrive).toBe(false)
     })
 })

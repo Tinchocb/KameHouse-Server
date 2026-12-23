@@ -5,30 +5,11 @@
 
 :root {
   /* Esfera del dragón (pantallas de carga): color de marca fijo, no sigue la era */
-  --dragonball-orb-light: #fde68a;
-  --dragonball-orb-mid:   #f59e0b;
-  --dragonball-orb-dark:  #b45309;
-  --dragonball-orb-glow:  rgba(245, 158, 11, 0.65);
 
   /* ─── MD3 Core Color Roles (Dark Theme) — Dinámicos via brand-accent ─── */
-  --md-sys-color-primary: hsl(var(--brand-accent));
   --md-sys-color-on-primary: #FFFFFF;
-  --md-sys-color-primary-container: hsl(var(--brand-accent) / 0.25);
-  --md-sys-color-on-primary-container: hsl(var(--brand-accent));
 
-  --md-sys-color-secondary: hsl(var(--brand-secondary) / 0.9);
-  --md-sys-color-on-secondary: #FFFFFF;
-
-  --md-sys-color-tertiary: hsl(var(--brand-tertiary) / 0.9);
   /* Texto sobre tertiary: oscuro (antes era el color al 10 %, es decir, invisible). Sin consumidores hoy. */
-  --md-sys-color-on-tertiary: #0A0A0B;
-  --md-sys-color-tertiary-container: hsl(var(--brand-tertiary) / 0.2);
-  --md-sys-color-on-tertiary-container: hsl(var(--brand-tertiary));
-
-  --md-sys-color-error: hsl(var(--brand-destructive));
-  --md-sys-color-on-error: #FFFFFF;
-  --md-sys-color-error-container: hsl(var(--brand-destructive) / 0.2);
-  --md-sys-color-on-error-container: hsl(var(--brand-destructive));
 
   /* ─── Surface Roles (Liquid Glass / Frosted) ────────────────────────────────── */
   --md-sys-color-surface: color-mix(in srgb, var(--brand-accent-hex) 2%, rgba(13, 13, 16, 0.4));
@@ -42,7 +23,6 @@
   /* #B8B8B8 — gris puro con contraste secundario reforzado para Dark Glassmorphism (MCHOSE) */
   --on-primary-rgb: 255, 255, 255;
   /* for Tailwind opacity modifiers */
-  --on-secondary-rgb: 255, 255, 255;
   /* for Tailwind opacity modifiers */
   --md-sys-color-surface-container: color-mix(in srgb, var(--brand-accent-hex) 5%, rgba(25, 25, 30, 0.45));
   /* Opaco a propósito: es la base de los paneles de vidrio (nav, buscadores,
@@ -53,26 +33,19 @@
 
   --md-sys-color-outline: #79747E;
   --md-sys-color-outline-variant: #49454F;
-  --md-sys-color-inverse-surface: #F0F0F0;
-  --md-sys-color-inverse-on-surface: #1E1E1E;
-  --md-sys-color-inverse-primary: hsl(var(--brand-accent));
 
   /* ─── Scrim / Backdrop ──────────────────────────────────────────────── */
-  --md-sys-color-scrim: #000000;
-  --md-sys-color-backdrop: rgba(0, 0, 0, 0.6);
 
   /* ─── Base Inmutable (Black Cinema OLED — modo Clásico) ───────────────
      Modo Clásico = Black Cinema, sin tintes rojos ni colores de saga;
      profundidad generada únicamente mediante niveles de negro, contraste,
      bordes, elevación y luz blanca. 90% negro/carbón + 10% blanco. */
   --bg-primary: #08080A;
-  --scrim-hero-base: var(--bg-primary);
   /* Canvas base — negro casi neutro, apenas frío */
   --bg-secondary: #0D0D10;
   /* Elevated surface — un escalón sobre el canvas */
   --bg-tertiary: #141418;
   /* Card surface — cards grandes #101013–#151519 */
-  --bg-quaternary: #1B1B20;
   /* Hover/Active surface — superficies elevadas */
 
   /* ═══ ESCALA NEUTRO (referencia única; la consume solo el modo Clásico) ═══
@@ -114,10 +87,6 @@
 
   /* ─── Escala Linear-style Dark UI / Dark Glassmorphism (solo Clásico — Por Era usa color) ─── */
   --classic-hover: #22222A;
-  --classic-active: #2A2A34;
-
-  --classic-border-subtle: rgba(255, 255, 255, 0.08);
-  --classic-border-strong: rgba(255, 255, 255, 0.14);
 
   --classic-text-primary: #F5F5F7;
   --classic-text-secondary: #B8B8B8;
@@ -127,10 +96,6 @@
      seleccionado). Nada de grandes áreas blancas. */
   --switch-track-off: #18181E;
   --switch-thumb-off: #969696;
-  --switch-glow-on: 0 0 12px rgba(255, 255, 255, 0.22);
-
-  --control-primary-bg: #F5F5F7;
-  --control-primary-fg: #09090B;
 
   --control-secondary-bg: #18181E;
   --control-secondary-hover: #22222A;
@@ -138,28 +103,10 @@
   /* Gradiente ambiental grafito con arcos curvos metálicos (estilo MCHOSE), en grises puros
      (R=G=B): sin tinte cromático, solo luz blanca. Translúcido para no tapar el
      DynamicBackdrop (-z-10); el color sólido vive en html. */
-  --classic-page-gradient:
-    radial-gradient(
-      115% 68% at 14% -6%,
-      rgba(255, 255, 255, 0.09),
-      rgba(255, 255, 255, 0.025) 42%,
-      transparent 64%
-    ),
-    radial-gradient(
-      65% 42% at 82% 18%,
-      rgba(255, 255, 255, 0.05),
-      transparent 60%
-    ),
-    radial-gradient(
-      95% 70% at 102% 104%,
-      rgba(150, 150, 150, 0.13),
-      transparent 62%
-    );
 
   /* ─── Glassmorphism & Frosted Glass (Vidrio Esmerilado Canónico) ────────── */
   --glass-card-bg: linear-gradient(165deg, color-mix(in srgb, var(--brand-accent-hex) 3%, rgba(255, 255, 255, 0.05)), rgba(14, 14, 18, 0.65) 55%, color-mix(in srgb, var(--brand-secondary-hex) 2%, rgba(255, 255, 255, 0.02)) 100%);
   --glass-liquid-bg: linear-gradient(165deg, rgba(255, 255, 255, 0.11), color-mix(in srgb, var(--brand-accent-hex) 3.5%, rgba(255, 255, 255, 0.04)) 45%, color-mix(in srgb, var(--brand-tertiary-hex) 2%, rgba(255, 255, 255, 0.02)) 100%);
-  --glass-rim-accent: color-mix(in srgb, var(--brand-accent-hex) 45%, rgba(255, 255, 255, 0.12));
   --glass-panel-bg: linear-gradient(165deg, color-mix(in srgb, var(--brand-accent-hex) 2%, rgba(255, 255, 255, 0.04)), rgba(12, 12, 16, 0.62) 100%);
   --glass-panel-bg-strong: linear-gradient(165deg, color-mix(in srgb, var(--brand-accent-hex) 4%, rgba(255, 255, 255, 0.06)), rgba(10, 10, 14, 0.82) 100%);
 
@@ -171,11 +118,9 @@
 
   --glass-bg: rgba(255, 255, 255, 0.04);
   --glass-bg-strong: rgba(255, 255, 255, 0.08);
-  --glass-bg-hover: rgba(255, 255, 255, 0.07);
   --glass-border-top: rgba(255, 255, 255, 0.14);
   --glass-border-bottom: rgba(255, 255, 255, 0.06);
   --glass-border-side: rgba(255, 255, 255, 0.08);
-  --glass-border: var(--glass-border-side);
   --glass-border-strong: rgba(255, 255, 255, 0.16);
 
   /* ─── Spotlight era accent colors (selector de eras en media-spotlight) ─── */
@@ -217,17 +162,11 @@
   --spotlight-daima-vivid-2: #D8B4FE;
 
   /* ─── Era Colors — Dragon Ball (HSL para Tailwind/shadcn) ─────────────── */
-  --era-db-hsl: 25 95% 53%;
   /* F97316 - Naranja gi de Goku */
-  --era-dbz-hsl: 45 96% 56%;
   /* FBBF24 - Dorado Super Saiyajin */
-  --era-dbgt-hsl: 350 89% 60%;
   /* F43F5E - Carmesí Super Saiyajin 4 */
-  --era-dbkai-hsl: 160 84% 39%;
   /* 10B981 - Verde Esmeralda remaster (kanji 改) */
-  --era-dbs-hsl: 217 91% 60%;
   /* 3B82F6 - Azul Super Saiyajin Blue */
-  --era-daima-hsl: 270 91% 65%;
   /* A855F7 - Violeta Reino Demoníaco */
 
   --era-db-hex: #F97316;
@@ -246,10 +185,8 @@
   --era-db-text-rgb: 251 146 60;
 
   --era-dbz-text: #FCD34D;
-  --era-dbz-text-rgb: 252 211 77;
 
   --era-dbkai-text: #34D399;
-  --era-dbkai-text-rgb: 52 211 153;
 
   --era-dbs-text: #60A5FA;
   --era-dbs-text-rgb: 96 165 250;
@@ -258,12 +195,6 @@
   --era-daima-text-rgb: 192 132 252;
 
   /* Glows por Era (RGBA) — sincronizados con los hex de arriba */
-  --glow-db: color-mix(in srgb, var(--era-db-hex) 40%, transparent);
-  --glow-dbz: color-mix(in srgb, var(--era-dbz-hex) 40%, transparent);
-  --glow-dbgt: color-mix(in srgb, var(--era-dbgt-hex) 40%, transparent);
-  --glow-dbkai: color-mix(in srgb, var(--era-dbkai-hex) 40%, transparent);
-  --glow-dbs: color-mix(in srgb, var(--era-dbs-hex) 40%, transparent);
-  --glow-daima: color-mix(in srgb, var(--era-daima-hex) 40%, transparent);
 
   /* ─── Brand Accent (Rojo KameHouse; controlado por [data-theme="era-*"]) ── */
   --brand-accent: 350 86% 42%;
@@ -274,19 +205,12 @@
   --brand-secondary: 330 81% 60%;
   --brand-secondary-hex: #EC4899;
   /* rosa KameHouse */
-  --brand-tertiary: 0 0% 55%;
   --brand-tertiary-hex: #8a8a8a;
   /* Variante clara del secundario para highlights/gradientes (barra de progreso
      del SeriesCard). Deriva de --brand-secondary-hex, así trackea la era sin
      hardcodear un naranja fijo. */
-  --brand-secondary-light: color-mix(in srgb, var(--brand-secondary-hex) 65%, white);
 
   /* Ambient Orbs colors (KameHouse v3 background glow elements) */
-  --glow-color-1: transparent;
-  --glow-color-2: transparent;
-  --glow-color-3: transparent;
-  --glow-color-4: transparent;
-  --glow-color-5: transparent;
 
   /* ─── Sidebar: degradado fijo de todas las eras Dragon Ball ──────────── */
   --sidebar-active-border: color-mix(in srgb, var(--brand-accent-hex) 30%, transparent);
@@ -294,22 +218,15 @@
   /* ─── Sidebar: base NEGRA compartida por todos los presets ───────────
      El color del preset se suma encima vía --sidebar-accent-gradient
      (overlay ::before en .sidebar-gradient), no tiñendo la base. */
-  --sidebar-bg: rgba(4, 4, 6, 0.94);
   /* Clásico no lleva overlay de gradiente en el sidebar (sobriedad) */
-  --sidebar-accent-gradient: none;
 
   /* Alias semánticos (usan brand-accent dinámico) */
-  --brand-primary: var(--brand-accent);
   --brand-destructive: 0 84% 60%;
   --brand-success: 142 72% 52%;
   --brand-warning: 38 92% 50%;  /* usado por brand-warning y .badge-warning; antes no existía */
-  --brand-magic: 265 75% 52%;
 
   --glow-primary: var(--brand-glow);
   --glow-secondary: color-mix(in srgb, var(--brand-secondary-hex) 40%, transparent);
-  --glow-destructive: var(--glow-dbgt);
-  --glow-success: var(--glow-dbs);
-  --glow-magic: var(--glow-daima);
 
   /* ─── Estados UI ─────────────────────────────────────────────────────── */
   --focus-ring: var(--brand-accent);
@@ -324,7 +241,6 @@
   --status-error-fg-rgb: 248, 113, 113;
   --status-success: #22c55e;
   --status-success-rgb: 34, 197, 94;
-  --status-warning: #f59e0b;
   --status-warning-rgb: 245, 158, 11;
   --error-bg: rgba(var(--status-error-rgb), 0.12);
   --error-border: rgba(var(--status-error-rgb), 0.30);
@@ -362,15 +278,11 @@
   --border: 0 0% 100% / 0.07;
   --input: 0 0% 100% / 0.07;
   --ring: var(--brand-accent);
-  --radius: 12px;
   /* MD3 container corner */
 
   /* Surface aliases for Tailwind */
-  --surface-1: 240 8% 4%;
-  --surface-2: 240 7% 8%;
   --overlay: 0 0% 0% / 0.6;
   --border-subtle: 0 0% 100% / 0.07;
-  --border-strong: 0 0% 100% / 0.13;
 }
 
 /* ─── Declaraciones por Diseño ─────────────────────────────────────────────
@@ -419,7 +331,6 @@
   --md-sys-color-surface-container-high: color-mix(in srgb, var(--brand-accent-hex) 8%, var(--bg-tertiary));
 
   /* ─── Sidebar y canvas: fondo en flat mode (negro puro OLED) ─── */
-  --sidebar-bg: #000000;
   --bg-primary: #000000;
   --neutral-elev-0: #000000;
   --background: 0 0% 0%;
@@ -430,11 +341,9 @@
   --glass-bg: var(--bg-secondary);
   /* sólido: sin blur, los overlays que solo usan --glass-bg (popover, filter-bar, bento-tabs) quedarían transparentes */
   --glass-bg-strong: var(--bg-tertiary);
-  --glass-bg-hover: var(--bg-quaternary);
   --glass-border-top: rgba(255, 255, 255, 0.07);
   --glass-border-bottom: rgba(255, 255, 255, 0.04);
   --glass-border-side: rgba(255, 255, 255, 0.07);
-  --glass-border: var(--glass-border-side);
   --glass-border-strong: rgba(255, 255, 255, 0.13);
   --glass-rim-highlight: rgba(255, 255, 255, 0.04);
   --glass-rim-cool: rgba(255, 255, 255, 0.02);
@@ -447,9 +356,6 @@
   --glow-primary: color-mix(in srgb, var(--brand-accent-hex) 20%, transparent);
   --brand-glow: color-mix(in srgb, var(--brand-accent-hex) 20%, transparent);
   --glow-secondary: transparent;
-  --glow-destructive: transparent;
-  --glow-success: transparent;
-  --glow-magic: transparent;
 }
 
 /* ════════════════════════════════════════════════════════════════════════════
@@ -460,11 +366,7 @@
 :root {
   /* Superficies: chrome = vidrio (islas, paneles flotantes, paleta, popovers);
      content = opaca con borde 1px y sin blur (tarjetas, filas, métricas). */
-  --surface-chrome:          var(--glass-bg);
-  --surface-chrome-strong:   var(--glass-bg-strong);
-  --surface-chrome-border:   var(--glass-border);
   --surface-content:         var(--bg-secondary);
-  --surface-content-raised:  var(--bg-tertiary);
   --surface-content-border:  rgba(255, 255, 255, 0.10);
 
   /* Etiquetas de texto (sobre --surface-content: ≥ 7 / ≥ 7 / ≥ 4,5) */

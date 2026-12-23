@@ -6,6 +6,7 @@ import { cleanString, getTitle, getBackdrop } from "./home.helpers"
 import { DRAGON_BALL_SCANNER_SERIES, type DBFranchiseSeries } from "@/lib/config/dragonball_scanner_series"
 import { stripHtml } from "@/lib/helpers/sanitizer"
 import { getMovieWidescreenBackdrop, getSeriesWidescreenBackdrop } from "@/lib/config/hero-art"
+import { getSeriesPosterArt } from "@/lib/config/series-posters"
 
 export type MappableEntry = Anime_LibraryCollectionEntry | IntelligentEntry
 /** Los tipos generados mienten: en runtime cualquier campo puede faltar. */
@@ -97,12 +98,13 @@ export function mapLibraryEntryToMediaCard(
     const resolvedBackdrop = movieLike
         ? getMovieWidescreenBackdrop({ mediaId: targetId, tmdbId, bannerImage, posterImage })
         : getSeriesWidescreenBackdrop(tmdbId ?? targetId, bannerImage, posterImage)
+    const resolvedPoster = !movieLike ? getSeriesPosterArt(tmdbId ?? targetId)?.src : undefined
 
     return {
         id: `media-${targetId}`,
         tmdbId: tmdbId ?? undefined,
-        mediaId: toPositiveInt(entry.mediaId) ?? toPositiveInt(media.id) ?? undefined,
-        image: posterImage || getBackdrop(media),
+        mediaId: targetId,
+        image: resolvedPoster || posterImage || getBackdrop(media),
         title: getTitle(media),
         subtitle: buildSubtitle(year, effectiveFormat),
         badge: effectiveFormat ?? undefined,

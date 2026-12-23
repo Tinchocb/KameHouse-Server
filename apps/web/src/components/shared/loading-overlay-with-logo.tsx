@@ -4,6 +4,7 @@ import { useEffect, useState } from "react"
 import { IconUiRefresh, IconNavigationSettings } from "@/components/ui/icons";
 import { cn } from "@/components/ui/core/styling"
 import { useReducedMotion } from "@/components/ui/kinetics/hooks"
+import { MOTION_DURATION, MOTION_EASE } from "@/components/ui/kinetics/tokens"
 
 const CONNECTION_TIMEOUT_MS = 12000 // tiempo antes de mostrar el cuadro de diagnóstico
 const POLL_FAST_MS = 1200
@@ -120,8 +121,8 @@ export function LoadingOverlayWithLogo({
             aria-live={showFailure ? "assertive" : "polite"}
             initial={false}
             animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, transition: { duration: reduceMotion ? 0 : 0.15, ease: "easeOut" } }}
-            transition={{ duration: 0.25, ease: [0.25, 0.1, 0.25, 1] }}
+            exit={{ opacity: 0, transition: { duration: reduceMotion ? 0 : MOTION_DURATION.quick, ease: MOTION_EASE.smoothOut } }}
+            transition={{ duration: reduceMotion ? 0 : MOTION_DURATION.base, ease: MOTION_EASE.smoothOut }}
             className={cn(
                 "UI-LoadingOverlay__overlay fixed inset-0 z-50 bg-bg-primary flex flex-col justify-center items-center overflow-hidden select-none",
                 className
@@ -169,10 +170,20 @@ export function LoadingOverlayWithLogo({
             {/* Estado de error / Desconexión solo tras timeout real */}
             {showFailure ? (
                 <m.div
-                    initial={{ opacity: 0, scale: 0.95 }}
+                    initial={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.95 }}
                     animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0, scale: 0.95 }}
-                    transition={{ duration: 0.25, ease: [0.25, 0.1, 0.25, 1] }}
+                    exit={{
+                        opacity: 0,
+                        scale: reduceMotion ? 1 : 0.98,
+                        transition: {
+                            duration: reduceMotion ? 0 : MOTION_DURATION.quick,
+                            ease: MOTION_EASE.smoothOut,
+                        },
+                    }}
+                    transition={{
+                        duration: reduceMotion ? 0 : MOTION_DURATION.base,
+                        ease: MOTION_EASE.smoothOut,
+                    }}
                     className="flex flex-col items-center gap-3 mt-6 z-[1] max-w-sm px-6 py-5 rounded-2xl bg-surface-container-high/80 border border-outline-variant/40 backdrop-blur-overlay-md [[data-flat=true]_&]:backdrop-blur-none [[data-flat=true]_&]:bg-surface-container-high shadow-elevation-3 text-center mx-4"
                 >
                     {/* Ilustración de error recortada a la mitad inferior (solo cuello, hombros y manos). Decorativa: el texto explica el error. */}

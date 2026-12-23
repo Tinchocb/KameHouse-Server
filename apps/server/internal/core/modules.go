@@ -17,7 +17,6 @@ import (
 	"kamehouse/internal/library/fillermanager"
 	"kamehouse/internal/library/scanner"
 	"kamehouse/internal/mediastream"
-	"kamehouse/internal/platforms/jikan_platform"
 	"kamehouse/internal/skipdetect"
 	"kamehouse/internal/util"
 	"kamehouse/internal/util/ffmpegutil"
@@ -74,10 +73,18 @@ func (a *App) initModulesOnce() {
 	// ejecuta `ffmpeg -version` y `ffprobe -version` (hasta 3 s cada uno, con el lock del gestor
 	// tomado): si corriera antes de escuchar, retrasaría la navegación a la interfaz del sidecar.
 	// Va después de crear el repositorio porque, al terminar la descarga, lo reinicializa.
+	// En modo nube los binarios deben venir instalados en la imagen del contenedor.
 	a.startBackground(func() {
 		defer util.HandlePanicInModuleThen("core/ffmpegAutoDownload", func() {})
 		status := a.FFmpegManager.GetStatus(customFfmpeg, customFfprobe)
 		if status.FFmpegAvailable && status.FFprobeAvailable {
+			return
+		}
+		if !shouldAutoDownloadFFmpeg(a.Cloud, status.FFmpegAvailable, status.FFprobeAvailable) {
+			a.Logger.Warn().
+				Bool("ffmpegAvailable", status.FFmpegAvailable).
+				Bool("ffprobeAvailable", status.FFprobeAvailable).
+				Msg("ffmpegutil: Binarios de FFmpeg/FFprobe no detectados; la descarga automática está desactivada en modo nube (instálalos en la imagen del contenedor)")
 			return
 		}
 		a.Logger.Info().Msg("ffmpegutil: Binarios de FFmpeg/FFprobe no detectados, iniciando descarga automática en segundo plano...")
@@ -144,13 +151,11 @@ func (a *App) initModulesOnce() {
 		WSEventManager:   a.WSEventManager,
 		Enabled:          true,
 		MetadataProvider: a.Metadata.Provider,
-		Platform:         a.Metadata.Platform,
 		OnRefreshCollection: func() {
 			a.startBackground(func() {
 				defer util.HandlePanicInModuleThen("core/refreshAfterAutoScan", func() {})
 				a.Logger.Info().Msg("app: Refreshing anime collection after auto-scan")
-				_, _ = a.GetAnimeCollection(true)
-				_, _ = a.Metadata.Platform.RefreshAnimeCollection(a.ShutdownCtx())
+				a.NotifyAnimeCollectionRefresh()
 			})
 		},
 		EventDispatcher: a.WSEventManager.Dispatcher(),
@@ -225,9 +230,6 @@ func (a *App) InitOrRefreshModules() {
 	a.publishSettings(settings)
 
 	allPaths := settings.GetLibrary().GetAllPaths()
-	if len(allPaths) > 0 {
-		a.FeatureManager.UpdateFromSettings(&settings.Library)
-	}
 
 	if a.AutoScanner != nil {
 		a.AutoScanner.SetSettings(settings.Library)
@@ -239,9 +241,6 @@ func (a *App) InitOrRefreshModules() {
 	a.ContinuityManager.SetSettings(&continuity.Settings{
 		WatchContinuityEnabled: settings.Library.EnableWatchContinuity,
 	})
-
-	a.Logger.Info().Msg("app: Using Jikan platform")
-	a.Metadata.Platform.SetPlatform(jikan_platform.NewPlatform(a.Logger))
 
 	a.refreshMetadata(settings)
 
@@ -309,19 +308,6 @@ func (a *App) InitOrRefreshMediastreamSettings() {
 	}
 
 	a.publishMediastreamSettings(settings)
-
-	if s, err := a.Database.GetSettings(); err == nil && s != nil {
-		if a.DriveService != nil {
-			_ = a.DriveService.UpdateConfig(
-				s.GoogleDrive.Enabled,
-				s.GoogleDrive.ClientID,
-				s.GoogleDrive.ClientSecret,
-				s.GoogleDrive.RefreshToken,
-				s.GoogleDrive.FolderID,
-				s.GoogleDrive.FolderName,
-			)
-		}
-	}
 }
 
 func (a *App) performActionsOnce() {

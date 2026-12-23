@@ -126,4 +126,26 @@ describe("usePosterPalette", () => {
         expect(result.current.drawerBackground).toContain("#0c0e14")
         expect(result.current.pillBackground).toContain("#f59e0b")
     })
+
+    it("extrae la paleta en segundo plano (cola idle) cuando recibe un src y actualiza los colores", async () => {
+        vi.useFakeTimers()
+        try {
+            const { requests } = controlledPaletteImages()
+            const { result } = renderHook(() => usePosterPalette("/poster-idle-test.webp", { accent: "#f59e0b" }))
+            expect(result.current.accent).toBe("#f59e0b")
+            expect(requests).toHaveLength(0)
+
+            await act(async () => {
+                await vi.advanceTimersByTimeAsync(250)
+            })
+            expect(requests).toHaveLength(1)
+
+            await act(async () => {
+                requests[0].resolve()
+            })
+            expect(result.current.accent).toBe("rgb(34, 197, 94)")
+        } finally {
+            vi.useRealTimers()
+        }
+    })
 })

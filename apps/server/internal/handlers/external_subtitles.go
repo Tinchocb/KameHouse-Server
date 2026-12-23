@@ -50,20 +50,28 @@ func withLocalExternalSubtitles(cacheDir string, mc *mediastream.MediaContainer,
 // subtítulos que están en su misma carpeta con el mismo nombre base. `out.MediaInfo`
 // debe ser una copia privada (publicDriveContainer ya la hace).
 func (h *Handler) addDriveExternalSubtitles(ctx context.Context, out *mediastream.MediaContainer, drivePath, fileID, fileName string) {
-	if out == nil || out.MediaInfo == nil || h.App.DriveService == nil || !h.App.DriveService.IsEnabled() {
+	if out == nil || out.MediaInfo == nil {
 		return
+	}
+	subs := h.collectDriveExternalSubtitles(ctx, drivePath, fileID, fileName, "")
+	out.MediaInfo.Subtitles = appendExternalSubtitles(out.MediaInfo.Subtitles, subs)
+}
+
+func (h *Handler) collectDriveExternalSubtitles(ctx context.Context, drivePath, fileID, fileName, parentID string) []videofile.Subtitle {
+	if h.App.DriveService == nil || !h.App.DriveService.IsEnabled() {
+		return nil
 	}
 	cacheDir := h.App.MediastreamRepository.CacheDir()
 	if cacheDir == "" {
-		return
+		return nil
 	}
 	ctx, cancel := context.WithTimeout(ctx, driveSubtitleBudget)
 	defer cancel()
 
-	files, err := h.App.DriveService.SiblingSubtitleFiles(ctx, fileID)
+	files, err := h.App.DriveService.SiblingSubtitleFilesInParent(ctx, fileID, parentID)
 	if err != nil {
 		h.App.Logger.Warn().Err(err).Str("fileId", fileID).Msg("subtitles: no se pudo listar los subtítulos de la carpeta de Drive")
-		return
+		return nil
 	}
 	byName := make(map[string]int, len(files))
 	names := make([]string, 0, len(files))
@@ -89,9 +97,9 @@ func (h *Handler) addDriveExternalSubtitles(ctx context.Context, out *mediastrea
 	subs, err := extsubs.Sync(cacheDir, drivePath, sources)
 	if err != nil {
 		h.App.Logger.Warn().Err(err).Str("fileId", fileID).Msg("subtitles: no se pudieron preparar los subtítulos externos de Drive")
-		return
+		return nil
 	}
-	out.MediaInfo.Subtitles = appendExternalSubtitles(out.MediaInfo.Subtitles, subs)
+	return subs
 }
 
 // appendExternalSubtitles agrega las pistas externas tras las embebidas, en una

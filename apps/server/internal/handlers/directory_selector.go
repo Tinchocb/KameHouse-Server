@@ -75,6 +75,9 @@ func validateBrowserPath(input string) (string, error) {
 //	@route /api/v1/directory-selector [POST]
 //	@returns handlers.DirectorySelectorResponse
 func (h *Handler) HandleDirectorySelector(c echo.Context) error {
+	if h.App.Cloud.Enabled {
+		return echo.NewHTTPError(http.StatusNotFound, "el selector de carpetas no está disponible en modo nube")
+	}
 
 	type body struct {
 		Input string `json:"input"`

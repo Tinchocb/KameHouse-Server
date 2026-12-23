@@ -13,11 +13,11 @@
 
 /** Curva de superficies del sistema (--ease-smooth-out en animation.css). */
 const EASE_OUT = "cubic-bezier(0.22, 1, 0.36, 1)"
-/** Duración de cada bloque: con el escalonado, toda la entrada cierra dentro del tope de 250 ms (navigation-transition.ts). */
+/** Duración de cada bloque: con el escalonado (170 + 2 × 40 ms), toda la entrada cierra dentro del tope de 250 ms (navigation-transition.ts). */
 const BLOCK_MS = 170
-/** Desfase entre bloques: igual que --duration-stagger (animation.css). */
+/** Desfase entre bloques: igual que --duration-stagger (40 ms). */
 const STAGGER_MS = 40
-const RISE_PX = 8
+const RISE_PX = 6
 const MAX_BLOCKS = 3
 /** Bloques más bajos que esto (separadores, rieles) no valen una animación propia. */
 const MIN_BLOCK_HEIGHT = 48
@@ -26,6 +26,7 @@ function eligibleChildren(parent: Element, viewportHeight: number): HTMLElement[
     const out: HTMLElement[] = []
     for (const child of parent.children) {
         if (!(child instanceof HTMLElement)) continue
+        if (child.hidden || child.style.display === "none") continue
         // Con transform en línea lo está animando framer-motion: pisarlo se vería como un salto.
         if (child.style.transform && child.style.transform !== "none") continue
         const cs = getComputedStyle(child)

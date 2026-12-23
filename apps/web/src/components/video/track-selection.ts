@@ -116,15 +116,25 @@ function audioQualityScore(track: AudioTrack): number {
 /**
  * Entre las pistas que cumplen `pred`, devuelve la de mejor calidad; si solo
  * hay versiones peores (ej. latino solo en AAC estéreo), se queda con esa.
- * Empate → la primera del contenedor, como antes.
+ * Cuando `preferPlayable` se informa (Direct Play), prioriza pistas del mismo
+ * idioma que el cliente decodifica nativamente antes que una pista AC-3/DTS
+ * que obligaría a transcodificar. Empate → la primera del contenedor.
  */
-function pickBestAudio(tracks: AudioTrack[], pred: (t: AudioTrack) => boolean): AudioTrack | undefined {
-    let best: AudioTrack | undefined
+function pickBestAudio(
+    tracks: AudioTrack[],
+    pred: (t: AudioTrack) => boolean,
+    preferPlayable?: (codec: string | undefined) => boolean,
+): AudioTrack | undefined {
+    let bestPlayable: AudioTrack | undefined
+    let bestAny: AudioTrack | undefined
     for (const t of tracks) {
         if (!pred(t)) continue
-        if (!best || audioQualityScore(t) > audioQualityScore(best)) best = t
+        if (!bestAny || audioQualityScore(t) > audioQualityScore(bestAny)) bestAny = t
+        if (preferPlayable && preferPlayable(t.codec)) {
+            if (!bestPlayable || audioQualityScore(t) > audioQualityScore(bestPlayable)) bestPlayable = t
+        }
     }
-    return best
+    return bestPlayable ?? bestAny
 }
 
 /**
@@ -151,6 +161,8 @@ interface MatchAudioOptions {
     preferredAudioProfile?: string
     preferredAudioLang?: string
     preferredAudioTrackIndex?: number
+    /** En Direct Play: prioriza pistas decodificables nativamente dentro del mismo idioma. */
+    preferPlayable?: (codec: string | undefined) => boolean
 }
 
 /**
@@ -180,6 +192,7 @@ export function matchPreferredAudioTrack({
     preferredAudioProfile,
     preferredAudioLang,
     preferredAudioTrackIndex = -1,
+    preferPlayable,
 }: MatchAudioOptions): AudioTrack | undefined {
     if (tracks.length === 0) return undefined
 
@@ -202,7 +215,7 @@ export function matchPreferredAudioTrack({
                 title.includes("mexico") ||
                 title.includes("hispano")
             )
-        })
+        }, preferPlayable)
         // Fallback: General Spanish that is not explicitly Castellano/Spain
         if (!preferred) {
             preferred = pickBestAudio(tracks, (t) => {
@@ -213,7 +226,7 @@ export function matchPreferredAudioTrack({
                     !title.includes("castellano") &&
                     !title.includes("spain")
                 )
-            })
+            }, preferPlayable)
         }
     } else if (preferredAudioProfile === "castellano") {
         preferred = pickBestAudio(tracks, (t) => {
@@ -226,12 +239,12 @@ export function matchPreferredAudioTrack({
                 title.includes("españa") ||
                 title.includes("spain")
             )
-        })
+        }, preferPlayable)
         if (!preferred) {
             preferred = pickBestAudio(tracks, (t) => {
                 const lang = (t.language || "").toLowerCase()
                 return lang.startsWith("es") || lang.startsWith("spa")
-            })
+            }, preferPlayable)
         }
     } else if (preferredAudioProfile === "japanese") {
         preferred = pickBestAudio(tracks, (t) => {
@@ -245,7 +258,7 @@ export function matchPreferredAudioTrack({
                 title.includes("raw") ||
                 title.includes("orig")
             )
-        })
+        }, preferPlayable)
     } else if (preferredAudioProfile === "english") {
         preferred = pickBestAudio(tracks, (t) => {
             const lang = (t.language || "").toLowerCase()
@@ -256,7 +269,7 @@ export function matchPreferredAudioTrack({
                 title.includes("english") ||
                 title.includes("ingl")
             )
-        })
+        }, preferPlayable)
     }
 
     // 2. Explicit preferredAudioLang if profile did not match
@@ -265,12 +278,12 @@ export function matchPreferredAudioTrack({
         preferred = pickBestAudio(tracks, (t) => {
             const lang = t.language?.toLowerCase() || ""
             return lang === langLower || lang.startsWith(langLower)
-        })
+        }, preferPlayable)
     }
 
     // 3. Persisted audio track index
     if (!preferred && preferredAudioTrackIndex >= 0) {
-        preferred = pickBestAudio(tracks, (t) => t.index === preferredAudioTrackIndex)
+        preferred = pickBestAudio(tracks, (t) => t.index === preferredAudioTrackIndex, preferPlayable)
     }
 
     // 4. Default fallback heuristics (Latino first, then Spanish)
@@ -278,19 +291,19 @@ export function matchPreferredAudioTrack({
         preferred = pickBestAudio(tracks, (t) => {
             const lang = t.language?.toLowerCase() || ""
             return lang === "spa-lat" || lang === "es-la" || lang === "es-419"
-        })
+        }, preferPlayable)
     }
     if (!preferred) {
         preferred = pickBestAudio(tracks, (t) => {
             const title = t.title?.toLowerCase() || ""
             return title.includes("latino") || title.includes("latin")
-        })
+        }, preferPlayable)
     }
     if (!preferred) {
         preferred = pickBestAudio(tracks, (t) => {
             const lang = t.language?.toLowerCase() || ""
             return lang === "spa" || lang === "es" || lang.startsWith("es-") || lang.startsWith("spa-")
-        })
+        }, preferPlayable)
     }
 
     return preferred

@@ -29,8 +29,19 @@ type Service struct {
 	userInfoCachedAt time.Time
 	// authExpiredAt: cuándo se vio por última vez invalid_grant. Evita llamar a Google
 	// en cada reproducción mientras el refresh token sigue revocado.
-	authExpiredAt time.Time
-	logger        *zerolog.Logger
+	authExpiredAt      time.Time
+	folderAccessDenied bool
+	folderAccessError  string
+	httpTransport      http.RoundTripper
+	logger             *zerolog.Logger
+}
+
+// SetHTTPTransport overrides the underlying HTTP RoundTripper used when building Drive clients.
+// Intended for tests that intercept Google OAuth/Drive API calls.
+func (s *Service) SetHTTPTransport(rt http.RoundTripper) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.httpTransport = rt
 }
 
 // authExpiredCacheTTL es cuánto se recuerda que Google rechazó el refresh token.
@@ -77,13 +88,15 @@ func (s *Service) UpdateConfig(enabled bool, clientID, clientSecret, refreshToke
 	s.cachedName = ""
 	s.userInfoCachedAt = time.Time{}
 	s.authExpiredAt = time.Time{}
+	s.folderAccessDenied = false
+	s.folderAccessError = ""
 
 	if !enabled || s.clientID == "" || s.clientSecret == "" || s.refreshToken == "" {
 		s.client = nil
 		return nil
 	}
 
-	client, err := NewClient(s.clientID, s.clientSecret, s.refreshToken, s.logger)
+	client, err := newClientWithTransport(s.clientID, s.clientSecret, s.refreshToken, s.logger, s.httpTransport)
 	if err != nil {
 		s.client = nil
 		return fmt.Errorf("failed to initialize drive client: %w", err)
@@ -144,12 +157,54 @@ func (s *Service) FinishScan() {
 	s.isScanning = false
 }
 
+// IsDriveAuthFailure reports whether an error string from Google OAuth2 / Drive API
+// indicates an expired/revoked refresh token or missing drive.readonly scope.
+func IsDriveAuthFailure(msg string) bool {
+	return strings.Contains(msg, "invalid_grant") ||
+		strings.Contains(msg, "ACCESS_TOKEN_SCOPE_INSUFFICIENT") ||
+		strings.Contains(msg, "insufficientPermissions")
+}
+
 // updateProgress mutates the progress snapshot under the service lock.
 func (s *Service) updateProgress(fn func(p *ScanProgress)) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.progress != nil {
 		fn(s.progress)
+		if IsDriveAuthFailure(s.progress.Error) {
+			s.cachedEmail = ""
+			s.cachedName = ""
+			s.userInfoCachedAt = time.Time{}
+			s.authExpiredAt = time.Now()
+		}
+	}
+}
+
+// NoteAuthError clears cached account status and marks auth expired when Google
+// returns invalid_grant or ACCESS_TOKEN_SCOPE_INSUFFICIENT.
+func (s *Service) NoteAuthError(err error) bool {
+	if err == nil || !IsDriveAuthFailure(err.Error()) {
+		return false
+	}
+	s.mu.Lock()
+	s.cachedEmail = ""
+	s.cachedName = ""
+	s.userInfoCachedAt = time.Time{}
+	s.authExpiredAt = time.Now()
+	s.mu.Unlock()
+	return true
+}
+
+// SetFolderAccessError records or clears whether the connected account lacks access
+// to the configured shared Drive folder.
+func (s *Service) SetFolderAccessError(denied bool, msg string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.folderAccessDenied = denied
+	if denied {
+		s.folderAccessError = strings.TrimSpace(msg)
+	} else {
+		s.folderAccessError = ""
 	}
 }
 
@@ -167,23 +222,37 @@ func (s *Service) GetStatus(ctx context.Context, indexedEpisodes int) *DriveStat
 	enabled := s.enabled
 	folderID := s.folderID
 	folderName := s.folderName
+	folderAccessDenied := s.folderAccessDenied
+	folderAccessError := s.folderAccessError
 	isScanning := s.isScanning
 	cachedEmail := s.cachedEmail
 	cachedName := s.cachedName
-	cacheValid := cachedEmail != "" && time.Since(s.userInfoCachedAt) < 10*time.Minute
 	progress := s.progress.Clone()
+	scopeMissing := progress != nil && (strings.Contains(progress.Error, "ACCESS_TOKEN_SCOPE_INSUFFICIENT") || strings.Contains(progress.Error, "insufficientPermissions"))
+	authInvalid := (!s.authExpiredAt.IsZero() && time.Since(s.authExpiredAt) < authExpiredCacheTTL) ||
+		(progress != nil && IsDriveAuthFailure(progress.Error))
+	cacheValid := !authInvalid && cachedEmail != "" && time.Since(s.userInfoCachedAt) < 10*time.Minute
 	s.mu.RUnlock()
 
 	status := &DriveStatus{
-		Connected:       false,
-		FolderID:        folderID,
-		FolderName:      folderName,
-		IndexedEpisodes: indexedEpisodes,
-		IsScanning:      isScanning,
-		Progress:        progress,
+		Connected:          false,
+		FolderID:           folderID,
+		FolderName:         folderName,
+		FolderAccessDenied: folderAccessDenied,
+		FolderAccessError:  folderAccessError,
+		IndexedEpisodes:    indexedEpisodes,
+		IsScanning:         isScanning,
+		Progress:           progress,
 	}
 
 	if !enabled || client == nil {
+		return status
+	}
+
+	// userinfo succeeds even when the user left drive.readonly unchecked on Google's
+	// consent screen; surface the missing Drive scope instead of reporting Connected=true.
+	if scopeMissing {
+		status.Error = "Falta el permiso de archivos de Google Drive (drive.readonly). Reconectá Google Drive y tildá la casilla de acceso a archivos."
 		return status
 	}
 
@@ -222,6 +291,16 @@ func (s *Service) GetStatus(ctx context.Context, indexedEpisodes int) *DriveStat
 	status.UserEmail = email
 	status.DisplayName = name
 	return status
+}
+
+// HasRecentAuthFailure indica (sin llamar a Google) si hace poco se registró un
+// rechazo de autenticación (invalid_grant o falta de scope). Evita un viaje extra
+// a /userinfo en la ruta crítica de reproducción cuando el siguiente llamado a la
+// API de Drive ya valida el token.
+func (s *Service) HasRecentAuthFailure() bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return !s.authExpiredAt.IsZero() && time.Since(s.authExpiredAt) < authExpiredCacheTTL
 }
 
 // AuthExpired indica si Google rechazó el refresh token (invalid_grant: vencido o

@@ -40,6 +40,7 @@ interface UIState {
     dynamicBackdropMotionEnabled: boolean
     eraOpeningPlaying: boolean
     showInitialSetup: boolean
+    pendingAutoConnectDrive: boolean
     activeSeriesContext: string | null
     seriesSoundtrackMode: boolean
     themeVisual: ThemeVisualPatch
@@ -64,6 +65,7 @@ interface UIState {
     setNavDensity: (density: NavDensity) => void
     setEraOpeningPlaying: (playing: boolean) => void
     setShowInitialSetup: (show: boolean) => void
+    setPendingAutoConnectDrive: (pending: boolean) => void
     setActiveSeriesContext: (context: string | null) => void
     setSeriesSoundtrackMode: (enabled: boolean) => void
     setThemeVisual: (patch: Partial<ThemeVisualPatch>) => void
@@ -90,6 +92,7 @@ export const useUIStore = create<UIState>()(
                     navDensity: "auto",
                     eraOpeningPlaying: false,
                     showInitialSetup: false,
+                    pendingAutoConnectDrive: false,
                     activeSeriesContext: null,
                     seriesSoundtrackMode: true,
                     themeVisual: { themeMode: "era", themeEra: "era-universe" },
@@ -109,6 +112,7 @@ export const useUIStore = create<UIState>()(
                     setNavDensity: (density) => set({ navDensity: isNavDensity(density) ? density : "auto" }),
                     setEraOpeningPlaying: (playing) => set({ eraOpeningPlaying: playing }),
                     setShowInitialSetup: (show) => set({ showInitialSetup: show }),
+                    setPendingAutoConnectDrive: (pending) => set({ pendingAutoConnectDrive: pending }),
                     setActiveSeriesContext: (context) => set((state) => (state.activeSeriesContext === context ? state : { activeSeriesContext: context })),
                     setSeriesSoundtrackMode: (enabled) => set({ seriesSoundtrackMode: enabled }),
                     setThemeVisual: (patch) => set((state) => ({ themeVisual: { ...state.themeVisual, ...patch } })),

@@ -11,14 +11,11 @@
 
   /* ─── Saturación para backdrop-filter (mejora legibilidad en glass) ──────── */
   --glass-saturate:        1.2;   /* estándar */
-  --glass-saturate-subtle: 1.1;   /* sutil */
-  --glass-saturate-strong: 1.3;   /* fuerte */
   --glass-saturate-cinematic: 1.4; /* cinematográfico */
   --glass-saturate-frosted: 180%; /* vidrio esmerilado canónico */
 
   /* ─── Contraste para Glassmorphism ──────── */
   --glass-contrast:        1.06;
-  --glass-contrast-subtle: 1.04;
 
   /* ─── Filter blur (para elementos decorativos, NO backdrop-filter) ─── */
   --filter-blur-hero:    12px;   /* blur en backdrop de héroe */
@@ -152,13 +149,10 @@
 
   /* ─── Saturate a 1 (evita cambios de color residuales) ─── */
   --glass-saturate:          1;
-  --glass-saturate-subtle:   1;
-  --glass-saturate-strong:   1;
   --glass-saturate-cinematic: 1;
   --glass-saturate-frosted:   1;
 
   --glass-contrast:          1;
-  --glass-contrast-subtle:   1;
 
   /* ─── Filter blur decorativo se conserva en flat mode ─── */
 }
@@ -174,7 +168,6 @@
    cada paso), no por bordes duros. Los grises son SOLO del plano: con vidrio
    Neutro es negro cine (--neutral-elev-* en colors.css) y no debe verse gris. ─────────────────────────────────────── */
 :root {
-  --flat-0: #000000;
   --flat-1: #1C1C1E;
   --flat-2: #2C2C2E;
   --flat-3: #3A3A3C;
@@ -195,14 +188,12 @@
 :root[data-flat="true"] {
   --glass-bg:             var(--flat-1);
   --glass-bg-strong:      var(--flat-2);
-  --glass-bg-hover:       var(--flat-3);
   --glass-panel-bg:       var(--flat-1);
   --glass-panel-bg-strong: var(--flat-2);
   --glass-card-bg:        var(--flat-1);
   --glass-liquid-bg:      var(--flat-2);
   --glass-frosted-bg:     var(--flat-1);
 
-  --glass-border:         var(--flat-edge);
   --glass-border-side:    var(--flat-edge);
   --glass-border-top:     var(--flat-edge-top);
   --glass-border-bottom:  var(--flat-edge);
@@ -319,7 +310,6 @@
     --glass-border-top: rgba(255, 255, 255, 0.40);
     --glass-border-bottom: rgba(255, 255, 255, 0.40);
     --glass-border-side: rgba(255, 255, 255, 0.40);
-    --glass-border: rgba(255, 255, 255, 0.40);
     --glass-border-strong: rgba(255, 255, 255, 0.55);
     --surface-content-border: rgba(255, 255, 255, 0.40);
     --sectionbar-border: rgba(255, 255, 255, 0.40);

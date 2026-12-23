@@ -11,22 +11,7 @@ type MediaSeason string
 type MediaKind string
 
 const (
-	MediaKindAnime   MediaKind = "ANIME"
-	MediaKindGeneral MediaKind = "GENERAL"
-)
-
-const (
-	MediaFormatTv      MediaFormat = "TV"
-	MediaFormatMovie   MediaFormat = "MOVIE"
-	MediaFormatSpecial MediaFormat = "SPECIAL"
-	MediaFormatOva     MediaFormat = "OVA"
-	MediaFormatOna     MediaFormat = "ONA"
-
-	MediaStatusFinished       MediaStatus = "FINISHED"
-	MediaStatusReleasing      MediaStatus = "RELEASING"
-	MediaStatusNotYetReleased MediaStatus = "NOT_YET_RELEASED"
-	MediaStatusCancelled      MediaStatus = "CANCELLED"
-	MediaStatusHiatus         MediaStatus = "HIATUS"
+	MediaFormatMovie MediaFormat = "MOVIE"
 )
 
 type MediaTitle struct {
@@ -100,17 +85,6 @@ type UnifiedCharacter struct {
 
 type MediaRelationType string
 
-const (
-	MediaRelationPrequel     MediaRelationType = "PREQUEL"
-	MediaRelationSequel      MediaRelationType = "SEQUEL"
-	MediaRelationSpinOff     MediaRelationType = "SPIN_OFF"
-	MediaRelationSideStory   MediaRelationType = "SIDE_STORY"
-	MediaRelationAlternative MediaRelationType = "ALTERNATIVE"
-	MediaRelationParent      MediaRelationType = "PARENT"
-	MediaRelationSummary     MediaRelationType = "SUMMARY"
-	MediaRelationOther       MediaRelationType = "OTHER"
-)
-
 type UnifiedMediaRelation struct {
 	ID           int               `json:"id"`
 	RelationType MediaRelationType `json:"relationType"`
@@ -165,12 +139,3 @@ type UnifiedCollectionList struct {
 }
 
 type MediaListStatus string
-
-const (
-	MediaListStatusCurrent   MediaListStatus = "CURRENT"
-	MediaListStatusPlanning  MediaListStatus = "PLANNING"
-	MediaListStatusCompleted MediaListStatus = "COMPLETED"
-	MediaListStatusDropped   MediaListStatus = "DROPPED"
-	MediaListStatusPaused    MediaListStatus = "PAUSED"
-	MediaListStatusRepeating MediaListStatus = "REPEATING"
-)

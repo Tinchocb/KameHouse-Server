@@ -77,9 +77,10 @@ type LibrarySettings struct {
 	PreferredAudioProfile          string `gorm:"column:preferred_audio_profile;default:latino" json:"preferredAudioProfile"`
 	AutoSkipIntro                  bool   `gorm:"column:auto_skip_intro" json:"autoSkipIntro"`
 	AutoSkipOutro                  bool   `gorm:"column:auto_skip_outro" json:"autoSkipOutro"`
-	AutoDisableSubtitlesWhenDubbed bool   `gorm:"column:auto_disable_subtitles_when_dubbed;default:true" json:"autoDisableSubtitlesWhenDubbed"`
-	MarathonMode                   bool   `gorm:"column:marathon_mode" json:"marathonMode"`
-	TvMode                         bool   `gorm:"column:tv_mode" json:"tvMode"`
+	AutoDisableSubtitlesWhenDubbed bool      `gorm:"column:auto_disable_subtitles_when_dubbed;default:true" json:"autoDisableSubtitlesWhenDubbed"`
+	MarathonMode                   bool      `gorm:"column:marathon_mode" json:"marathonMode"`
+	TvMode                         bool      `gorm:"column:tv_mode" json:"tvMode"`
+	AspectRatioBySeries            StringMap `gorm:"column:aspect_ratio_by_series;type:text" json:"aspectRatioBySeries,omitempty"`
 }
 
 func (s *LibrarySettings) GetAllPaths() []string {
@@ -120,6 +121,45 @@ func (o *StringSlice) Scan(src interface{}) error {
 }
 
 func (o StringSlice) Value() (driver.Value, error) { return joinCommaSeparated(o) }
+
+type StringMap map[string]string
+
+func (m *StringMap) Scan(src interface{}) error {
+	if src == nil {
+		*m = nil
+		return nil
+	}
+	var raw []byte
+	switch v := src.(type) {
+	case string:
+		raw = []byte(v)
+	case []byte:
+		raw = v
+	default:
+		return errors.New("src value cannot cast to string or []byte")
+	}
+	if len(strings.TrimSpace(string(raw))) == 0 {
+		*m = nil
+		return nil
+	}
+	parsed := make(map[string]string)
+	if err := json.Unmarshal(raw, &parsed); err != nil {
+		return err
+	}
+	*m = parsed
+	return nil
+}
+
+func (m StringMap) Value() (driver.Value, error) {
+	if len(m) == 0 {
+		return nil, nil
+	}
+	b, err := json.Marshal(m)
+	if err != nil {
+		return nil, err
+	}
+	return string(b), nil
+}
 
 func scanCommaSeparated(src interface{}) ([]string, error) {
 	if src == nil {
@@ -205,11 +245,6 @@ type Notification struct {
 
 type PlatformSettings struct {
 	HideAudienceScore bool `gorm:"column:hide_audience_score" json:"hideAudienceScore"`
-}
-
-type ScanSummary struct {
-	BaseModel
-	Value []byte `gorm:"column:value" json:"value"`
 }
 
 type Theme struct {
@@ -343,9 +378,13 @@ type EpisodeSkipTime struct {
 	// EdOffset es el tiempo absoluto (en segundos) de inicio del outro.
 	EdOffset float64 `gorm:"column:ed_offset" json:"edOffset"`
 	// EdEnd es el tiempo absoluto (en segundos) de fin del outro. 0 significa hasta el final.
-	EdEnd      float64 `gorm:"column:ed_end" json:"edEnd"`
-	Source     string  `gorm:"column:source;default:legacy" json:"source"`
-	Confidence float64 `gorm:"column:confidence;default:0" json:"confidence"`
+	EdEnd        float64 `gorm:"column:ed_end" json:"edEnd"`
+	RecapStart   float64 `gorm:"column:recap_start" json:"recapStart"`
+	RecapEnd     float64 `gorm:"column:recap_end" json:"recapEnd"`
+	PreviewStart float64 `gorm:"column:preview_start" json:"previewStart"`
+	PreviewEnd   float64 `gorm:"column:preview_end" json:"previewEnd"`
+	Source       string  `gorm:"column:source;default:legacy" json:"source"`
+	Confidence   float64 `gorm:"column:confidence;default:0" json:"confidence"`
 }
 
 // GoogleDriveSettings: DisableAutoSync apaga el escaneo automático de Drive (al arrancar,

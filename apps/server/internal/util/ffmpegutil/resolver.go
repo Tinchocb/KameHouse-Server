@@ -10,6 +10,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"golang.org/x/sync/singleflight"
 )
 
 // ResolveFFmpegPath resolves the absolute or system path for ffmpeg.
@@ -140,8 +142,38 @@ type binaryVersionEntry struct {
 // inicio pide el estado de FFmpeg al cargar, y cada consulta costaba dos procesos (~200 ms).
 var versionCache sync.Map // ruta resuelta -> binaryVersionEntry
 
+// versionCommand ejecuta `<bin> -version`. Es variable para que los tests cuenten las llamadas.
+var versionCommand = func(ctx context.Context, bin string) ([]byte, error) {
+	// util.NewCmdCtx oculta la consola: sin esto Windows abre una ventana por cada sondeo.
+	return util.NewCmdCtx(ctx, bin, "-version").Output()
+}
+
+// binaryVersionFlight colapsa las consultas concurrentes en frío de un mismo binario. El arranque, el
+// chequeo de salud y la pantalla de inicio pueden pedir la versión a la vez: sin esto, cada uno lanzaba
+// su propio proceso.
+var binaryVersionFlight singleflight.Group
+
+// cachedBinaryVersion devuelve la versión guardada si el archivo no cambió desde que se leyó.
+func cachedBinaryVersion(resolved string, info os.FileInfo) (string, bool) {
+	cached, ok := versionCache.Load(resolved)
+	if !ok {
+		return "", false
+	}
+	entry := cached.(binaryVersionEntry)
+	if entry.size == info.Size() && entry.modTime.Equal(info.ModTime()) {
+		return entry.version, true
+	}
+	return "", false
+}
+
 // GetBinaryVersion returns the first line of `<bin> -version` or empty string if not executable.
 func GetBinaryVersion(binPath string) string {
+	return binaryVersion(binPath, nil)
+}
+
+// binaryVersion resuelve la versión de un binario: primero la caché en memoria, después el almacén
+// persistente (si lo hay) y, en último caso, un único `-version` aunque lo pidan varios a la vez.
+func binaryVersion(binPath string, store *versionStore) string {
 	if binPath == "" {
 		return ""
 	}
@@ -154,18 +186,32 @@ func GetBinaryVersion(binPath string) string {
 	if err != nil {
 		return ""
 	}
-	if cached, ok := versionCache.Load(resolved); ok {
-		entry := cached.(binaryVersionEntry)
-		if entry.size == info.Size() && entry.modTime.Equal(info.ModTime()) {
-			return entry.version
-		}
+	if version, ok := cachedBinaryVersion(resolved, info); ok {
+		return version
+	}
+	if version, ok := store.get(resolved, info); ok {
+		versionCache.Store(resolved, binaryVersionEntry{size: info.Size(), modTime: info.ModTime(), version: version})
+		return version
 	}
 
+	v, _, _ := binaryVersionFlight.Do(resolved, func() (any, error) {
+		// Re-chequeo dentro del vuelo: otra llamada pudo terminar justo antes de entrar.
+		if version, ok := cachedBinaryVersion(resolved, info); ok {
+			return version, nil
+		}
+		return readBinaryVersion(resolved, info, store), nil
+	})
+	version, _ := v.(string)
+	return version
+}
+
+// readBinaryVersion lanza `<bin> -version`, guarda la primera línea junto con el tamaño y la fecha del
+// archivo, y la persiste para los próximos arranques si no está vacía.
+func readBinaryVersion(resolved string, info os.FileInfo, store *versionStore) string {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 
-	// util.NewCmdCtx oculta la consola: sin esto Windows abre una ventana por cada sondeo.
-	out, err := util.NewCmdCtx(ctx, resolved, "-version").Output()
+	out, err := versionCommand(ctx, resolved)
 	if err != nil {
 		return ""
 	}
@@ -176,6 +222,9 @@ func GetBinaryVersion(binPath string) string {
 		version = strings.TrimSpace(lines[0])
 	}
 	versionCache.Store(resolved, binaryVersionEntry{size: info.Size(), modTime: info.ModTime(), version: version})
+	if version != "" {
+		store.put(resolved, info, version)
+	}
 	return version
 }
 
@@ -184,8 +233,21 @@ func GetStatus(cacheDir, customFfmpeg, customFfprobe string) FFmpegStatus {
 	resolvedFfmpeg := ResolveFFmpegPath(cacheDir, customFfmpeg)
 	resolvedFfprobe := ResolveFFprobePath(cacheDir, customFfprobe)
 
-	ffmpegVer := GetBinaryVersion(resolvedFfmpeg)
-	ffprobeVer := GetBinaryVersion(resolvedFfprobe)
+	// Las dos versiones se leen en paralelo; si ya están guardadas de un arranque anterior, no se lanza
+	// ningún proceso.
+	store := versionStoreFor(cacheDir)
+	var ffmpegVer, ffprobeVer string
+	var wg sync.WaitGroup
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		ffmpegVer = binaryVersion(resolvedFfmpeg, store)
+	}()
+	go func() {
+		defer wg.Done()
+		ffprobeVer = binaryVersion(resolvedFfprobe, store)
+	}()
+	wg.Wait()
 
 	return FFmpegStatus{
 		FFmpegAvailable:  ffmpegVer != "",

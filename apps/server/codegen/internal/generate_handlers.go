@@ -56,7 +56,7 @@ func GenerateHandlers(dir string, outDir string) {
 		if info.IsDir() {
 			return nil
 		}
-		if !strings.HasSuffix(info.Name(), ".go") || strings.HasPrefix(info.Name(), "_") {
+		if !strings.HasSuffix(info.Name(), ".go") || strings.HasSuffix(info.Name(), "_test.go") || strings.HasPrefix(info.Name(), "_") {
 			return nil
 		}
 
@@ -136,6 +136,10 @@ func GenerateHandlers(dir string, outDir string) {
 				if strings.HasPrefix(cmt, "@returns") {
 					returns = strings.TrimSpace(strings.TrimPrefix(cmt, "@returns"))
 				}
+			}
+
+			if endpoint == "" || len(methods) == 0 {
+				continue
 			}
 
 			bodyFields := make([]*RouteHandlerParam, 0)

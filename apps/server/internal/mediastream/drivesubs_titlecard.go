@@ -33,6 +33,22 @@ const (
 	driveTitleCardParallel = 12
 	// driveTitleCardChunk: cada cuántos bloques se mira si la placa ya apareció.
 	driveTitleCardChunk = 24
+	// driveTitleCardMaxCued: con más bloques de subtítulo que esto en el tramo, se lee por
+	// clusters. Por el índice, cada bloque es un pedido a Drive (unos 50 ms cada uno en los
+	// logs): un opening con karaoke por sílaba llegó a 10 392 pedidos y 7 min 36 s. Por
+	// clusters son pocos pedidos grandes, por la misma caché de bloques que la reproducción.
+	driveTitleCardMaxCued = 2000
+	// driveTitleCardBurstGapMs: colapsa ráfagas de efectos ASS en el mismo instante
+	// (hasta 2 cues cada 80 ms, igual que skipdetect/subtitle_loader.go) preservando
+	// líneas bilingües OP/ED y carteles largos.
+	driveTitleCardBurstGapMs = 80
+	// driveTitleCardDenseStepMs / MinRun / SampleMs: ráfagas continuas de karaoke por
+	// sílaba o animaciones ASS (10+ bloques separados por <=200 ms) se muestrean cada 1 s
+	// conservando siempre el inicio, el final y cualquier cue largo (placa del título).
+	driveTitleCardDenseStepMs   = 200
+	driveTitleCardDenseMinRun   = 10
+	driveTitleCardDenseSampleMs = 1000
+	driveTitleCardLongCueMinMs  = 2000
 	// Un título en mayúsculas tiene al menos estas letras y palabras ("¡GOKU VUELVE!").
 	capsTitleMinLetters = 8
 	capsTitleMinWords   = 2
@@ -43,6 +59,8 @@ const (
 var (
 	// titleStyleRe: estilos de la placa del título.
 	titleStyleRe = regexp.MustCompile(`(?i)^\s*(t[ií]tulos?|titles?|(ep|episode|episodio|cap[ií]tulo)[ _-]?(title|t[ií]tulo)|cartel[ _-]+(del[ _-]+)?t[ií]tulo|title[ _-]?card)([^\pL]|$)`)
+	// titlePhraseRe: frases introductorias explícitas del título del episodio ("Hoy presentamos:").
+	titlePhraseRe = regexp.MustCompile(`(?i)(hoy presentamos\s*:?|el t[ií]tulo de hoy|el (cap[ií]tulo|episodio) de hoy|today'?s episode)`)
 	// songStyleRe: estilos de las canciones de opening y ending.
 	songStyleRe = regexp.MustCompile(`(?i)(^|[^\pL])(op|ed|opening|ending|kara|karaoke|song|insert)([^\pL]|$)`)
 	assTagRe    = regexp.MustCompile(`\{[^}]*\}`)
@@ -88,8 +106,12 @@ func newTitleEvent(t *mkvsubs.Track, ev mkvsubs.Event) titleEvent {
 
 // isCapsTitle: una línea escrita toda en mayúsculas, con largo de título.
 func isCapsTitle(text string) bool {
+	trimmed := strings.TrimSpace(text)
+	if trimmed == "" || strings.ContainsAny(trimmed, "¿?") || strings.HasSuffix(trimmed, ",") || strings.HasSuffix(trimmed, ";") {
+		return false
+	}
 	letters := 0
-	for _, r := range text {
+	for _, r := range trimmed {
 		if unicode.IsLetter(r) {
 			if !unicode.IsUpper(r) {
 				return false
@@ -97,7 +119,8 @@ func isCapsTitle(text string) bool {
 			letters++
 		}
 	}
-	return letters >= capsTitleMinLetters && len(strings.Fields(text)) >= capsTitleMinWords
+	words := len(strings.Fields(trimmed))
+	return letters >= capsTitleMinLetters && words >= capsTitleMinWords && words <= 12
 }
 
 // assTitleMs es el instante del primer evento ASS con estilo de título en [fromMs, limitMs]; -1 si no hay.
@@ -140,27 +163,57 @@ func pickTitleCard(events []titleEvent, fromMs, limitMs int64) DriveTitleCard {
 	}
 
 	title := assTitleMs(events, fromMs, limitMs)
-	if title < 0 {
-		seen := map[string]int{}
-		for _, e := range events {
-			if !e.ass && isCapsTitle(e.text) {
-				seen[e.text]++
+	isAfterOpeningOutsideSong := func(e titleEvent) bool {
+		if e.ass && songStyleRe.MatchString(e.style) {
+			return false
+		}
+		afterOpening, inSong := fromMs > 0, false
+		for _, sp := range spans {
+			if sp[1] <= e.startMs {
+				afterOpening = true
+			}
+			if e.startMs >= sp[0]-1000 && e.startMs <= sp[1]+1000 {
+				inSong = true
 			}
 		}
+		return afterOpening && !inSong
+	}
+	if title < 0 {
 		for _, e := range events {
-			if e.ass || e.startMs < fromMs || e.startMs > limitMs || !isCapsTitle(e.text) || seen[e.text] != 1 {
+			if e.text == "" || e.startMs < fromMs || e.startMs > limitMs {
 				continue
 			}
-			afterOpening, inSong := fromMs > 0, false
-			for _, sp := range spans {
-				if sp[1] <= e.startMs {
-					afterOpening = true
-				}
-				if e.startMs >= sp[0]-1000 && e.startMs <= sp[1]+1000 {
-					inSong = true
-				}
+			if !titlePhraseRe.MatchString(e.text) {
+				continue
 			}
-			if afterOpening && !inSong && (title < 0 || e.startMs < title) {
+			if isAfterOpeningOutsideSong(e) && (title < 0 || e.startMs < title) {
+				title = e.startMs
+			}
+		}
+	}
+	if title < 0 {
+		sorted := make([]titleEvent, len(events))
+		copy(sorted, events)
+		sort.SliceStable(sorted, func(i, j int) bool { return sorted[i].startMs < sorted[j].startMs })
+
+		// Agrupar repeticiones en <=5s para tolerar capas/fades ASS duplicadas en el mismo instante
+		// sin confundir letras repetidas de canciones (>5s aparte).
+		clusters := map[string]int{}
+		lastStart := map[string]int64{}
+		for _, e := range sorted {
+			if !isCapsTitle(e.text) {
+				continue
+			}
+			if prev, ok := lastStart[e.text]; !ok || e.startMs-prev > 5000 {
+				clusters[e.text]++
+				lastStart[e.text] = e.startMs
+			}
+		}
+		for _, e := range sorted {
+			if e.startMs < fromMs || e.startMs > limitMs || !isCapsTitle(e.text) || clusters[e.text] != 1 {
+				continue
+			}
+			if isAfterOpeningOutsideSong(e) && (title < 0 || e.startMs < title) {
 				title = e.startMs
 			}
 		}
@@ -206,19 +259,36 @@ func (s *driveWindowSession) titleCard(ctx context.Context, r *Repository, fromM
 			text = append(text, t)
 		}
 	}
+	text = selectTitleCardTracks(text)
 	if len(text) == 0 {
 		return DriveTitleCard{TitleStart: -1}, nil
 	}
 
 	key := fromMs / 1000
+	limitMs := fromMs + driveTitleCardScan.Milliseconds()
+	fromSec := float64(fromMs) / 1000
+	limitSec := float64(limitMs) / 1000
+
 	s.mu.Lock()
 	cached, ok := s.titleCards[key]
+	if !ok {
+		for prevKey, prevCard := range s.titleCards {
+			if prevKey <= key && prevCard.TitleStart >= fromSec && prevCard.TitleStart <= limitSec {
+				if s.titleCards == nil {
+					s.titleCards = map[int64]DriveTitleCard{}
+				}
+				s.titleCards[key] = prevCard
+				cached = prevCard
+				ok = true
+				break
+			}
+		}
+	}
 	s.mu.Unlock()
 	if ok {
 		return cached, nil
 	}
 
-	limitMs := fromMs + driveTitleCardScan.Milliseconds()
 	events, viaCues, err := s.titleEventsByCues(ctx, r, text, fromMs, limitMs)
 	if err != nil {
 		return DriveTitleCard{}, err
@@ -266,10 +336,211 @@ func (s *driveWindowSession) directSource(ctx context.Context, r *Repository) mk
 	return src
 }
 
+func titleCardTrackTokens(label string) []string {
+	return strings.FieldsFunc(strings.ToLower(label), func(r rune) bool {
+		return !unicode.IsLetter(r) && !unicode.IsDigit(r)
+	})
+}
+
+func titleCardTrackLangRank(t *mkvsubs.Track) int {
+	tokens := titleCardTrackTokens(t.Language + " " + t.Name)
+	for _, tok := range tokens {
+		switch tok {
+		case "spa", "lat", "latam", "latino", "latin", "es", "castellano", "espanol", "español", "spanish", "419", "forzado", "forzados", "cartel", "carteles":
+			return 2
+		}
+	}
+	for _, tok := range tokens {
+		switch tok {
+		case "eng", "en", "english", "ingles", "inglés":
+			return 1
+		}
+	}
+	return 0
+}
+
+func isTitleCardLatam(t *mkvsubs.Track) bool {
+	for _, tok := range titleCardTrackTokens(t.Language + " " + t.Name) {
+		switch tok {
+		case "lat", "latam", "latino", "latin", "419":
+			return true
+		}
+	}
+	return false
+}
+
+func isTitleCardForcedOrSigns(t *mkvsubs.Track) bool {
+	tokens := titleCardTrackTokens(t.Language + " " + t.Name)
+	hasFull := false
+	hasForced := false
+	hasSongs := false
+	for _, tok := range tokens {
+		switch tok {
+		case "full", "dialogue", "dialogo", "diálogo", "dialogos", "diálogos", "completo", "completos":
+			hasFull = true
+		case "sign", "signs", "cartel", "carteles", "forced", "forzado", "forzados", "typeset", "typesetting", "sfx", "commentary":
+			hasForced = true
+		case "song", "songs", "cancion", "canción", "canciones":
+			hasSongs = true
+		}
+	}
+	return hasForced || (hasSongs && !hasFull)
+}
+
+func pickTitleCardFormatTracks(tracks []*mkvsubs.Track) []*mkvsubs.Track {
+	if len(tracks) <= 1 {
+		return tracks
+	}
+	bestLang := -1
+	for _, t := range tracks {
+		if r := titleCardTrackLangRank(t); r > bestLang {
+			bestLang = r
+		}
+	}
+	var pool []*mkvsubs.Track
+	for _, t := range tracks {
+		if titleCardTrackLangRank(t) == bestLang {
+			pool = append(pool, t)
+		}
+	}
+	var bestFull, bestForced *mkvsubs.Track
+	for _, t := range pool {
+		if isTitleCardForcedOrSigns(t) {
+			if bestForced == nil || (!isTitleCardLatam(bestForced) && isTitleCardLatam(t)) {
+				bestForced = t
+			}
+			continue
+		}
+		if bestFull == nil || (!isTitleCardLatam(bestFull) && isTitleCardLatam(t)) {
+			bestFull = t
+		}
+	}
+	out := make([]*mkvsubs.Track, 0, 2)
+	if bestFull != nil {
+		out = append(out, bestFull)
+	}
+	if bestForced != nil {
+		out = append(out, bestForced)
+	}
+	return out
+}
+
+// selectTitleCardTracks narrows candidate text tracks to the best language per format
+// (at most one full track + one forced/signs track per format). This prevents multi-track
+// BD MKVs (e.g. Spanish full + Spanish forced + English dubtitles) from multiplying cue
+// requests and tripping the cluster-scan fallback, while preserving SRT fallback when ASS
+// has no title style.
+func selectTitleCardTracks(text []*mkvsubs.Track) []*mkvsubs.Track {
+	if len(text) <= 1 {
+		return text
+	}
+	var assTracks, srtTracks []*mkvsubs.Track
+	for _, t := range text {
+		switch t.Format() {
+		case mkvsubs.FormatASS:
+			assTracks = append(assTracks, t)
+		case mkvsubs.FormatSRT:
+			srtTracks = append(srtTracks, t)
+		}
+	}
+	out := make([]*mkvsubs.Track, 0, 4)
+	out = append(out, pickTitleCardFormatTracks(assTracks)...)
+	out = append(out, pickTitleCardFormatTracks(srtTracks)...)
+	return out
+}
+
+// coalesceTitleCardCues collapses simultaneous/rapid ASS karaoke bursts before checking
+// driveTitleCardMaxCued so per-syllable OP karaoke stays on the fast byCues path instead
+// of downloading ~200 MiB of video clusters.
+func coalesceTitleCardCues(cues []mkvsubs.SubCue) []mkvsubs.SubCue {
+	if len(cues) <= 2 {
+		return cues
+	}
+	// Pass 1: collapse bursts within 80 ms (keep up to 2 cues per bucket for bilingual
+	// OP/ED lines, plus at most one long-duration cue such as an overlaid title card).
+	dedup := make([]mkvsubs.SubCue, 0, len(cues))
+	var bucketStart int64 = -1000
+	bucketCount := 0
+	bucketHasLong := false
+	for _, c := range cues {
+		isLong := c.DurMs >= driveTitleCardLongCueMinMs
+		if c.TimeMs-bucketStart > driveTitleCardBurstGapMs {
+			bucketStart = c.TimeMs
+			bucketCount = 1
+			bucketHasLong = isLong
+			dedup = append(dedup, c)
+		} else if bucketCount < 2 {
+			bucketCount++
+			if isLong {
+				bucketHasLong = true
+			}
+			dedup = append(dedup, c)
+		} else if isLong && !bucketHasLong {
+			bucketHasLong = true
+			dedup = append(dedup, c)
+		}
+	}
+	if len(dedup) < driveTitleCardDenseMinRun {
+		return dedup
+	}
+
+	// Pass 2: thin continuous dense runs (10+ consecutive cues spaced <=200 ms apart,
+	// typical of per-syllable karaoke or frame-by-frame ASS effects). Keep start/end
+	// pairs intact for exact SongEnd, sample every 1 s, and preserve isolated long cues.
+	out := make([]mkvsubs.SubCue, 0, len(dedup))
+	for i := 0; i < len(dedup); {
+		j := i + 1
+		for j < len(dedup) && dedup[j].TimeMs-dedup[j-1].TimeMs <= driveTitleCardDenseStepMs {
+			j++
+		}
+		run := dedup[i:j]
+		if len(run) < driveTitleCardDenseMinRun {
+			out = append(out, run...)
+			i = j
+			continue
+		}
+		out = append(out, run[0], run[1])
+		lastKeptMs := run[1].TimeMs
+		var lastLongKeptMs int64 = -1000
+		if run[0].DurMs >= driveTitleCardLongCueMinMs {
+			lastLongKeptMs = run[0].TimeMs
+		}
+		if run[1].DurMs >= driveTitleCardLongCueMinMs {
+			lastLongKeptMs = run[1].TimeMs
+		}
+		for k := 2; k < len(run)-2; k++ {
+			c := run[k]
+			if c.TimeMs-lastKeptMs >= driveTitleCardDenseSampleMs {
+				out = append(out, c)
+				lastKeptMs = c.TimeMs
+				if c.DurMs >= driveTitleCardLongCueMinMs {
+					lastLongKeptMs = c.TimeMs
+				}
+			} else if c.DurMs >= driveTitleCardLongCueMinMs && c.TimeMs-lastLongKeptMs >= 500 {
+				out = append(out, c)
+				lastLongKeptMs = c.TimeMs
+			}
+		}
+		out = append(out, run[len(run)-2], run[len(run)-1])
+		i = j
+	}
+	return out
+}
+
 // titleEventsByCues lee, por el índice, los eventos de las pistas de texto en [fromMs,
 // limitMs]. ok=false si el archivo no indexa sus subtítulos o no hay lectura directa. Va en
 // orden de tiempo y corta en cuanto aparece una placa con estilo de título.
 func (s *driveWindowSession) titleEventsByCues(ctx context.Context, r *Repository, text []*mkvsubs.Track, fromMs, limitMs int64) (events []titleEvent, ok bool, err error) {
+	hasIndexedTrack := false
+	for _, t := range text {
+		if len(s.f.TrackCues(t.Number, 0, math.MaxInt64)) > 0 {
+			hasIndexedTrack = true
+			break
+		}
+	}
+	if !hasIndexedTrack {
+		return nil, false, nil
+	}
 	type job struct {
 		t *mkvsubs.Track
 		c mkvsubs.SubCue
@@ -277,11 +548,17 @@ func (s *driveWindowSession) titleEventsByCues(ctx context.Context, r *Repositor
 	var jobs []job
 	for _, t := range text {
 		if len(s.f.TrackCues(t.Number, 0, math.MaxInt64)) == 0 {
+			if isTitleCardForcedOrSigns(t) {
+				continue
+			}
 			return nil, false, nil // una pista sin índice: no se puede saber qué falta
 		}
-		for _, c := range s.f.TrackCues(t.Number, fromMs, limitMs) {
+		for _, c := range coalesceTitleCardCues(s.f.TrackCues(t.Number, fromMs, limitMs)) {
 			jobs = append(jobs, job{t, c})
 		}
+	}
+	if len(jobs) > driveTitleCardMaxCued {
+		return nil, false, nil // demasiados pedidos sueltos: sale más barato por clusters
 	}
 	src := s.directSource(ctx, r)
 	if src == nil {

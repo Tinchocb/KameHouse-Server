@@ -24,8 +24,6 @@
   /* Contraste oscuro sobre el acento blanco */
   --md-sys-color-on-primary: #09090B;
   --on-primary-rgb: 9, 9, 11;
-  --md-sys-color-on-secondary: #09090B;
-  --on-secondary-rgb: 9, 9, 11;
   --primary-foreground: 240 10% 4%;
 
   /* Texto Linear-style + Contraste secundario reforzado en Gris Puro */
@@ -39,13 +37,8 @@
   --bg-primary: var(--neutral-elev-0);
   --bg-secondary: var(--neutral-elev-1);
   --bg-tertiary: var(--neutral-elev-2);
-  --bg-quaternary: var(--neutral-elev-3);
 
   --classic-hover: #22222A;
-  --classic-active: #2A2A34;
-
-  --classic-border-subtle: rgba(255, 255, 255, 0.08);
-  --classic-border-strong: rgba(255, 255, 255, 0.14);
 
   --classic-text-primary: #F5F5F7;
   --classic-text-secondary: #B8B8B8;
@@ -53,10 +46,6 @@
 
   --switch-track-off: #18181E;
   --switch-thumb-off: #A1A1AA;
-  --switch-glow-on: 0 0 12px rgba(255, 255, 255, 0.18);
-
-  --control-primary-bg: #F5F5F7;
-  --control-primary-fg: #09090B;
 
   --control-secondary-bg: #18181E;
   --control-secondary-hover: #22222A;
@@ -64,14 +53,10 @@
   /* Dark Glassmorphism + Specular Hairline Border (1px rgba(255,255,255,0.08) + filo 0.14) */
   --glass-bg: rgba(16, 16, 20, 0.84);
   --glass-bg-strong: rgba(24, 24, 30, 0.90);
-  --glass-bg-hover: rgba(34, 34, 42, 0.88);
   --glass-border-top: rgba(255, 255, 255, 0.14);
   --glass-border-bottom: rgba(255, 255, 255, 0.06);
   --glass-border-side: rgba(255, 255, 255, 0.08);
   --glass-border-strong: rgba(255, 255, 255, 0.16);
-
-  --sidebar-accent-gradient: none;
-  --sidebar-bg: rgba(4, 4, 6, 0.94);
 }
 
 /* ─── 2. Acento Acromático Clásico (Solo cuando data-mode="classic") ─────────── */
@@ -79,20 +64,12 @@
   --brand-accent: 0 0% 100%;
   --brand-accent-hex: #FFFFFF;
   --brand-accent-readable: #FFFFFF;
-  --brand-primary: 0 0% 100%;
   --brand-secondary: 240 5% 65%;
-  --brand-magic: 0 0% 100%;
   --primary: 0 0% 100%;
   --ring: 0 0% 100%;
   --focus-ring: var(--double-bezel-shadow);
   --status-success: #FFFFFF;
   --brand-success: 0 0% 100%;
-
-  --glow-color-1: transparent;
-  --glow-color-2: transparent;
-  --glow-color-3: transparent;
-  --glow-color-4: transparent;
-  --glow-color-5: transparent;
 }
 
 /* ─── 3. Superficies, Base Grafito y Double-Bezel (Neutro y Por Era) ─────────
@@ -103,7 +80,6 @@
   --glass-border-top: rgba(255, 255, 255, 0.14);
   --glass-border-bottom: rgba(255, 255, 255, 0.06);
   --glass-border-side: rgba(255, 255, 255, 0.08);
-  --glass-border: var(--glass-border-side);
   --glass-border-strong: rgba(255, 255, 255, 0.16);
   --glass-rim-cool: rgba(255, 255, 255, 0.06);
   --glass-rim-warm: rgba(255, 255, 255, 0.06);
@@ -132,9 +108,7 @@
   --bg-primary: var(--neutral-elev-0);
   --bg-secondary: var(--neutral-elev-1);
   --bg-tertiary: var(--neutral-elev-2);
-  --bg-quaternary: var(--neutral-elev-3);
   --classic-hover: var(--neutral-elev-3);
-  --classic-active: var(--neutral-elev-3);
   --switch-track-off: var(--neutral-elev-2);
   --control-secondary-bg: var(--neutral-elev-2);
   --control-secondary-hover: var(--neutral-elev-3);
@@ -142,7 +116,6 @@
   /* Chrome (Dark Glassmorphism): vidrio esmerilado mate oscuro (84% / 90%) */
   --glass-bg: color-mix(in srgb, var(--neutral-elev-1) 84%, transparent);
   --glass-bg-strong: color-mix(in srgb, var(--neutral-elev-2) 90%, transparent);
-  --glass-bg-hover: color-mix(in srgb, var(--neutral-elev-3) 88%, transparent);
 
   /* Superficies MD3 sobre la escala de elevación Linear */
   --md-sys-color-surface-container: color-mix(in srgb, var(--neutral-elev-1) 86%, transparent);
@@ -168,8 +141,6 @@
   --accent: 240 6% 14%;
 
   /* Sidebar sobre el lienzo #08080A */
-  --sidebar-bg: rgba(4, 4, 6, 0.94);
-  --sidebar-accent-gradient: none;
   --sidebar-active-border: rgba(255, 255, 255, 0.24);
 
   /* SectionBar: Dark Frosted Glass + Double-Bezel Specular Border */
@@ -207,7 +178,6 @@
   --neutral-elev-3: var(--flat-3);
   --neutral-separator: var(--flat-separator);
   --bg-primary: #000000;
-  --sidebar-bg: #000000;
 
   /* shadcn sin desenfoque: negro puro OLED (#000000) en background */
   --background: 0 0% 0%;
@@ -219,7 +189,7 @@
 }
 
 /* ─── 5. Fondo Ambiental en Clásico Compatible ───────────────────────────── */
-[data-mode="classic"] body::before {
+[data-mode="classic"]:not([data-ui-style="classic-minimalist"]) body::before {
   content: "";
   position: fixed;
   inset: 0;
@@ -269,7 +239,7 @@
 }
 
 /* Riel hundido (Inset Bezel): canal oscuro con borde especular inferior sutil */
-:root:is([data-mode="classic"], [data-mode="era"]):not([data-ui-style="classic-minimalist"]):not([data-flat="true"]) :is(.UI-SegmentedControl_root, .volume-nav-group) {
+:root:is([data-mode="classic"], [data-mode="era"]):not([data-ui-style="classic-minimalist"]):not([data-flat="true"]) .volume-nav-group {
   background: color-mix(in srgb, var(--neutral-elev-0) 86%, rgba(0, 0, 0, 0.55));
   border-color: rgba(255, 255, 255, 0.06);
   border-bottom-color: rgba(255, 255, 255, 0.10);
@@ -278,10 +248,6 @@
 
 :root:is([data-mode="classic"], [data-mode="era"]):not([data-ui-style="classic-minimalist"]):not([data-flat="true"]) .UI-SegmentedControl_root::before {
   display: none;
-}
-
-:root:is([data-mode="classic"], [data-mode="era"]):not([data-ui-style="classic-minimalist"]):not([data-flat="true"]) .UI-SegmentedControl_indicator {
-  box-shadow: var(--soft-thumb-shadow);
 }
 
 /* Indicador de la barra flotante en neutro compatible */
@@ -306,13 +272,13 @@
   box-shadow: var(--double-bezel-shadow);
 }
 
-[data-mode="classic"] .series-collapse-ep-badge {
+[data-mode="classic"]:not([data-ui-style="classic-minimalist"]) .series-collapse-ep-badge {
   background: var(--neutral-elev-2);
   border-color: var(--neutral-separator);
   color: var(--classic-text-primary);
 }
 
-[data-mode="classic"] .series-collapse-progress-fill {
+[data-mode="classic"]:not([data-ui-style="classic-minimalist"]) .series-collapse-progress-fill {
   background: #ffffff;
 }
 
@@ -332,7 +298,7 @@
   }
 }
 
-[data-mode="classic"] .arc-card-active-indicator {
+[data-mode="classic"]:not([data-ui-style="classic-minimalist"]) .arc-card-active-indicator {
   background: linear-gradient(180deg, color-mix(in srgb, var(--neutral-elev-2) 94%, rgba(255, 255, 255, 0.04)) 0%, color-mix(in srgb, var(--neutral-elev-1) 88%, transparent) 100%);
   border-color: rgba(255, 255, 255, 0.16);
   border-top-color: rgba(255, 255, 255, 0.28);
@@ -344,7 +310,7 @@
     var(--elevation-2);
 }
 
-[data-mode="classic"] .arc-card-accent-bar {
+[data-mode="classic"]:not([data-ui-style="classic-minimalist"]) .arc-card-accent-bar {
   background: #ffffff !important;
   box-shadow: 0 0 8px rgba(255, 255, 255, 0.30) !important;
 }
@@ -359,7 +325,7 @@
   box-shadow: var(--double-bezel-ring);
 }
 
-[data-mode="classic"] .character-avatar-card:hover .character-avatar-frame {
+[data-mode="classic"]:not([data-ui-style="classic-minimalist"]) .character-avatar-card:hover .character-avatar-frame {
   border-color: rgba(255, 255, 255, 0.35);
   box-shadow: var(--double-bezel-ring), 0 8px 24px rgba(0, 0, 0, 0.65);
 }
@@ -452,7 +418,7 @@
 }
 
 /* Barras de progreso en Neutro compatible: acromático blanco titanio */
-[data-mode="classic"] :is(.watch-progress-fill, .episode-progress-bar-fill, .card-progress-fill, .arc-card-progress-fill) {
+[data-mode="classic"]:not([data-ui-style="classic-minimalist"]) :is(.watch-progress-fill, .episode-progress-bar-fill, .card-progress-fill, .arc-card-progress-fill) {
   background-color: var(--selected-bg, #ffffff) !important;
   background-image: none !important;
   box-shadow: 0 0 6px rgba(255, 255, 255, 0.35) !important;
@@ -475,7 +441,7 @@
 }
 
 /* Insignias de era en héroes de Series y Películas en Neutro compatible */
-[data-mode="classic"] :is(.series-hero-era-badge, .movies-hero-era-badge, .saga-collapsed-active-pill) {
+[data-mode="classic"]:not([data-ui-style="classic-minimalist"]) :is(.series-hero-era-badge, .movies-hero-era-badge, .saga-collapsed-active-pill) {
   background-color: var(--neutral-elev-2) !important;
   border-color: var(--neutral-separator) !important;
   border-top-color: rgba(255, 255, 255, 0.16) !important;
@@ -484,7 +450,7 @@
 }
 
 /* Selector de era y relojes de cronología en Neutro compatible */
-:root[data-mode="classic"] [data-era-selector] .era-row-active {
+:root[data-mode="classic"]:not([data-ui-style="classic-minimalist"]) [data-era-selector] .era-row-active {
   background-color: var(--neutral-elev-2);
   border: 1px solid var(--neutral-separator);
   border-top-color: rgba(255, 255, 255, 0.16);
@@ -492,33 +458,32 @@
   color: var(--label-1);
 }
 
-:root[data-mode="classic"] [data-era-selector] .era-selector-indicator {
+:root[data-mode="classic"]:not([data-ui-style="classic-minimalist"]) [data-era-selector] .era-selector-indicator {
   background: var(--selected-bg, #ffffff) !important;
 }
 
-:root[data-mode="classic"] [data-era-selector] .era-row-active .font-kanji {
+:root[data-mode="classic"]:not([data-ui-style="classic-minimalist"]) [data-era-selector] .era-row-active .font-kanji {
   color: var(--label-1) !important;
 }
 
-[data-mode="classic"] :is(.chrono-era-clock, .chrono-era-percent) {
+[data-mode="classic"]:not([data-ui-style="classic-minimalist"]) :is(.chrono-era-clock, .chrono-era-percent) {
   color: var(--label-1) !important;
 }
 
 /* Cronología en Modo Neutro compatible */
-:root[data-mode="classic"] :is([id^="timeline-card-"], [id^="volume-card-"], .contralateral-details-card, [id^="era-"], [id^="timeline-node-"], [id^="era-group-"], [data-interlude-slot], .group\/interlude, .chronology-compact-row, .volume-inspector-modal) {
+:root[data-mode="classic"]:not([data-ui-style="classic-minimalist"]) :is([id^="timeline-card-"], [id^="volume-card-"], .contralateral-details-card, [id^="era-"], [id^="timeline-node-"], [id^="era-group-"], [data-interlude-slot], .group\/interlude, .chronology-compact-row, .volume-inspector-modal) {
   --era: 255 255 255 !important;
   --era-text: 255 255 255 !important;
   --poster-accent: var(--label-1) !important;
-  --poster-text: var(--label-1) !important;
 }
 
 /* Insignias de episodio en Modo Neutro compatible */
-:root[data-mode="classic"] .episode-badge-filler {
+:root[data-mode="classic"]:not([data-ui-style="classic-minimalist"]) .episode-badge-filler {
   background: var(--neutral-elev-2) !important;
   color: var(--label-2) !important;
   border-color: var(--neutral-separator) !important;
 }
-:root[data-mode="classic"] .episode-badge-watched {
+:root[data-mode="classic"]:not([data-ui-style="classic-minimalist"]) .episode-badge-watched {
   background: var(--neutral-elev-2) !important;
   color: var(--label-1) !important;
   border-color: var(--neutral-separator) !important;

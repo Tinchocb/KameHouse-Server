@@ -32,7 +32,7 @@ export const CharacterCarousel = memo(function CharacterCarousel({ characters, s
         {characters.map((char, idx) => (
           <div
             key={char.name ?? idx}
-            className="snap-start min-w-[100px] animate-fade-in"
+            className="snap-start min-w-[100px] animate-slide-up [animation-duration:var(--duration-base)] [animation-timing-function:var(--ease-smooth-out)] motion-reduce:animate-none"
             style={{ animationDelay: `${Math.min(idx, ENTER_STAGGER_CAP) * ENTER_STAGGER_MS}ms` }}
           >
             <CharacterAvatar

@@ -1,10 +1,11 @@
 import * as React from "react"
 import { AnimatePresence, m, useIsPresent } from "framer-motion"
-import { useReducedMotion } from "@/components/ui/kinetics/hooks"
+import { MOTION_DURATION, MOTION_EASE, useReducedMotion } from "@/components/ui/kinetics"
 import { cn } from "@/components/ui/core/styling"
 import { IconButton } from "@/components/ui/button"
 import { IconUiClose, IconStatusSparkles } from "@/components/ui/icons";
 import { getScouterKi } from "@/lib/config/dragonball-lore.config"
+import { localImage } from "@/lib/helpers/images"
 import { useFocusTrap } from "@/hooks/use-focus-trap"
 
 interface LoreTransformation {
@@ -46,8 +47,8 @@ interface CharacterDetailModalProps {
     onClose: () => void
 }
 
-// Cerrar es más corto que abrir: --duration-quick (150 ms) con --ease-in.
-const EXIT_TRANSITION = { duration: 0.15, ease: [0.4, 0, 1, 1] } as const
+// Cerrar es más corto que abrir: --duration-quick (150 ms) con --ease-smooth-out.
+const EXIT_TRANSITION = { duration: MOTION_DURATION.quick, ease: MOTION_EASE.smoothOut } as const
 
 /**
  * Capa fija del modal. AnimatePresence la deja montada mientras corre la salida:
@@ -88,7 +89,7 @@ export function CharacterDetailModal({
             if (!fullName) return false
             return fullName.includes(q) || q.includes(fullName)
         })
-        return charEdge?.node?.image?.large || ""
+        return localImage(charEdge?.node?.image?.large)
     }, [characterName, entry])
 
     const isOpen = Boolean(characterName && charInfo)
@@ -116,7 +117,7 @@ export function CharacterDetailModal({
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
                         exit={{ opacity: 0, transition: EXIT_TRANSITION }}
-                        transition={{ duration: 0.25, ease: "easeOut" }}
+                        transition={{ duration: MOTION_DURATION.base, ease: MOTION_EASE.smoothOut }}
                         onClick={onClose}
                         className="absolute inset-0 bg-black/65"
                     />
@@ -130,7 +131,7 @@ export function CharacterDetailModal({
                         initial={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.98, y: 8 }}
                         animate={{ opacity: 1, scale: 1, y: 0 }}
                         exit={{ opacity: 0, scale: reduceMotion ? 1 : 0.98, y: 0, transition: EXIT_TRANSITION }}
-                        transition={{ duration: reduceMotion ? 0.15 : 0.35, ease: [0.16, 1, 0.3, 1] }}
+                        transition={{ duration: reduceMotion ? MOTION_DURATION.quick : MOTION_DURATION.base, ease: MOTION_EASE.smoothOut }}
                         className="character-detail-modal glass-frosted relative w-full max-w-3xl max-h-[85vh] rounded-3xl overflow-hidden flex flex-col md:flex-row z-10 border border-[var(--neutral-separator)] border-t-[var(--glass-border-top)]"
                     >
                         <IconButton

@@ -20,7 +20,6 @@ func (h *Handler) RegisterLibraryRoutes(v1 *echo.Group) {
 	v1Library.GET("/anime-entry/:id/sagas", h.HandleGetSeriesSagas)
 	v1Library.GET("/anime-entry/:id/local-files", h.HandleGetAnimeEntryLocalFiles)
 	v1Library.GET("/anime-entry/:id/source", h.HandleGetAnimeEntrySource)
-	v1Library.POST("/anime-entry/source", h.HandleSetAnimeEntrySource)
 	v1Library.POST("/anime-entry/progress", h.HandleUpdateAnimeEntryProgress)
 
 	v1Library.GET("/audio-profiles", h.HandleGetAudioProfiles)

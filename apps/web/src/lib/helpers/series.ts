@@ -1,4 +1,5 @@
 import { ERA_COLOR_MAP, type EraId } from "@/lib/config/eras"
+import { SERIES_POSTER_ART } from "@/lib/config/series-posters"
 
 interface MediaForSeriesId {
     tmdbId?: number | null
@@ -51,9 +52,8 @@ export function getSeriesEraAccent(seriesId?: string | null, fallback = "var(--s
     return eraId ? ERA_COLOR_MAP[eraId].accent : fallback
 }
 
-// Póster oficial vertical de Daima (TMDB 2:3). El asset local /sagas/daima.webp
-// es apaisado y se ve recortado en los contenedores verticales de Series y Scanner.
-export const DAIMA_VERTICAL_POSTER = "https://image.tmdb.org/t/p/w500/lMULbSFZNXUC87MqOZQ4SSV9DXI.jpg"
+// Póster vertical local de Daima (512w WebP con srcSet hasta 1000w).
+export const DAIMA_VERTICAL_POSTER = SERIES_POSTER_ART.dbdaima.src
 
 export const DRAGON_BALL_SERIES_INFO: Record<string, {
     year: number
@@ -68,7 +68,7 @@ export const DRAGON_BALL_SERIES_INFO: Record<string, {
         title: "Dragon Ball",
         episodes: 153,
         description: "Las legendarias aventuras de Son Goku desde su niñez, entrenando con el Maestro Roshi y buscando las siete Esferas del Dragón.",
-        poster: "/sagas/original/busqueda-esferas.webp",
+        poster: SERIES_POSTER_ART.db.src,
         banner: "/sagas/pilaf.webp",
     },
     "dragon_ball_z": {
@@ -76,7 +76,7 @@ export const DRAGON_BALL_SERIES_INFO: Record<string, {
         title: "Dragon Ball Z",
         episodes: 291,
         description: "Goku descubre sus orígenes Saiyajin y junto a los Guerreros Z defiende la Tierra contra amenazas cósmicas como Vegeta, Freezer, Cell y Majin Buu.",
-        poster: "/sagas/saiyajin.webp",
+        poster: SERIES_POSTER_ART.dbz.src,
         banner: "/sagas/saiyajin.webp",
     },
     "dragon_ball_gt": {
@@ -84,7 +84,7 @@ export const DRAGON_BALL_SERIES_INFO: Record<string, {
         title: "Dragon Ball GT",
         episodes: 64,
         description: "Tras convertirse de nuevo en niño debido a las Esferas del Dragón de Estrella Negra, Goku viaja por el cosmos junto a Trunks y Pan.",
-        poster: "/sagas/black-star.webp",
+        poster: SERIES_POSTER_ART.dbgt.src,
         banner: "/sagas/black-star.webp",
     },
     "dragon_ball_kai": {
@@ -92,7 +92,7 @@ export const DRAGON_BALL_SERIES_INFO: Record<string, {
         title: "Dragon Ball Kai",
         episodes: 167,
         description: "Versión remasterizada y sin relleno de Dragon Ball Z, fiel al manga original de Akira Toriyama con sonido y animación digital renovada.",
-        poster: "/sagas/trunks-androides-cell.webp",
+        poster: SERIES_POSTER_ART.dbkai.src,
         banner: "/sagas/trunks-androides-cell.webp",
     },
     "dragon_ball_super": {
@@ -100,7 +100,7 @@ export const DRAGON_BALL_SERIES_INFO: Record<string, {
         title: "Dragon Ball Super",
         episodes: 131,
         description: "Tras la derrota de Majin Buu, Goku y sus amigos despiertan los poderes de los dioses enfrentando a Bills, Goku Black y el Torneo del Poder.",
-        poster: "/sagas/batalla-dioses.webp",
+        poster: SERIES_POSTER_ART.dbs.src,
         banner: "/sagas/super/ultra-instinto-completo-victoria.webp",
     },
     "dragon_ball_daima": {

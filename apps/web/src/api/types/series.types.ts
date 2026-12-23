@@ -49,6 +49,7 @@ export interface PremiumEpisode {
   audioCodec?: string
   localFilePath?: string
   duration?: number
+  durationSeconds?: number
   progressPercent?: number
   sagaId?: string
   sagaName?: string

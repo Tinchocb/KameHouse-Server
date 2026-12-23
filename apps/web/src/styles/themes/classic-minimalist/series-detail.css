@@ -84,6 +84,35 @@
   color: var(--minimal-text-3);
 }
 
+[data-ui-style="classic-minimalist"]:not([data-tv="true"]) .saga-sidebar-subitem {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: var(--minimal-control-sm);
+  padding: 6px 10px;
+  border-radius: var(--minimal-radius-xs);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--minimal-text-3);
+  font-size: var(--minimal-font-sm);
+  font-weight: var(--minimal-weight-medium);
+  text-align: left;
+  cursor: pointer;
+  transition: var(--minimal-transition);
+}
+@media (hover: hover) and (pointer: fine) {
+[data-ui-style="classic-minimalist"]:not([data-tv="true"]) .saga-sidebar-subitem:hover {
+  background: var(--minimal-fill-1);
+  color: var(--minimal-text-hi);
+}
+}
+[data-ui-style="classic-minimalist"]:not([data-tv="true"]) .saga-sidebar-subitem.on {
+  background: var(--minimal-fill-3);
+  border-color: var(--minimal-line-4);
+  color: var(--minimal-text-1);
+  font-weight: var(--minimal-weight-semibold);
+}
+
 /* Selector de Sagas y Tarjetas de Arco (SagaSelector & ArcCinematicCard) */
 [data-ui-style="classic-minimalist"]:not([data-tv="true"]) .saga-collapsed-active-pill {
   background: var(--minimal-fill-5) !important;
@@ -154,20 +183,27 @@
 }
 }
 
-/* Filas de episodios (.ep-row-item) */
+/* Filas de episodios (.ep-row-item): layout flex coherente con sus dos bloques (contenido + acción) */
 [data-ui-style="classic-minimalist"]:not([data-tv="true"]) .ep-row-item {
-  display: grid !important;
-  grid-template-columns: 190px 1fr auto !important;
-  gap: 20px !important;
+  display: flex !important;
   align-items: center !important;
-  padding: 16px 0 !important;
+  justify-content: space-between !important;
+  gap: 16px !important;
+  padding: 14px 4px !important;
   border-bottom: 1px solid var(--minimal-line-1) !important;
+  border-radius: var(--minimal-radius-md) !important;
+  transition: var(--minimal-transition) !important;
+}
+
+[data-ui-style="classic-minimalist"]:not([data-tv="true"]) .ep-row-item.episode-row-highlighted {
+  background: var(--minimal-fill-2) !important;
+  border-color: var(--minimal-line-4) !important;
 }
 
 @media (max-width: 639px) {
   [data-ui-style="classic-minimalist"]:not([data-tv="true"]) .ep-row-item {
-    grid-template-columns: 124px 1fr !important;
     gap: 12px !important;
+    padding: 12px 2px !important;
   }
 }
 
@@ -222,7 +258,7 @@
   font-weight: var(--minimal-weight-semibold);
 }
 
-[data-ui-style="classic-minimalist"]:not([data-tv="true"]) .ep-status-line :is(.text-amber-400\/80, .text-amber-300, .text-amber-400) {
+[data-ui-style="classic-minimalist"]:not([data-tv="true"]) .ep-status-line .text-amber-400 {
   color: var(--minimal-text-2) !important;
 }
 

@@ -12,7 +12,8 @@ import { m, AnimatePresence } from "framer-motion"
 import { cn } from "@/components/ui/core/styling"
 import { Button } from "@/components/ui/button"
 import { IconUiPalette, IconMediaPlay, IconNavigationLibrary, IconStatusZap, IconUiSettings, IconUiCheck, IconUiAdmin } from "@/components/ui/icons"
-import { useReducedMotion, useSpringPreset } from "@/components/ui/kinetics/hooks"
+import { useReducedMotion, useSpringPreset, useMotionTier } from "@/components/ui/kinetics/hooks"
+import { useIsMinimalistMode } from "@/lib/theme/use-classic-mode"
 import { useSound } from "@/hooks/use-sound"
 
 // Consolidación de los 5 Pilares de Configuración con lazy loading y prewarming
@@ -40,45 +41,87 @@ import { applySettingsPatch, changedSettings } from "@/lib/server/settings-patch
 import { useQueryClient } from "@tanstack/react-query"
 
 
+const SETTINGS_PILLAR_GROUPS = [
+    {
+        id: "experience" as const,
+        label: "Experiencia",
+    },
+    {
+        id: "system" as const,
+        label: "Biblioteca y sistema",
+    },
+]
+
 const SETTINGS_PILLARS = [
     {
         id: "appearance",
+        group: "experience" as const,
         label: "Apariencia y diseño",
         shortLabel: "Apariencia",
         icon: IconUiPalette,
-        summary: "Tema, transparencia, efectos y orden del catálogo.",
+        summary: "Tema, paleta de saga, superficies de vidrio, ambientación y catálogo.",
     },
     {
         id: "playback",
+        group: "experience" as const,
         label: "Reproducción y audio",
         shortLabel: "Reproducción",
         icon: IconMediaPlay,
-        summary: "Doblaje, saltar intro y créditos, música de fondo y modos de reproducción.",
+        summary: "Doblaje, continuidad, modo maratón, saltos automáticos y sonidos de la interfaz.",
     },
     {
         id: "library",
+        group: "system" as const,
         label: "Biblioteca y escáner",
         shortLabel: "Biblioteca",
         icon: IconNavigationLibrary,
-        summary: "Carpetas de series y películas, escáner en vivo y proveedores de metadatos.",
+        summary: "Escáner en vivo, carpetas del disco local, Google Drive y metadatos con TMDB.",
     },
     {
         id: "performance",
+        group: "system" as const,
         label: "Rendimiento y hardware",
         shortLabel: "Rendimiento",
         icon: IconStatusZap,
-        summary: "Datos de tu hardware, perfiles de rendimiento y aceleración por GPU.",
+        summary: "Telemetría del equipo, perfil de rendimiento, motor de video y FFmpeg.",
     },
     {
         id: "system",
-        label: "Sistema e integraciones",
+        group: "system" as const,
+        label: "Sistema y datos",
         shortLabel: "Sistema",
         icon: IconUiSettings,
-        summary: "Claves de API, registros, respaldo de la base de datos, caché y restablecimiento.",
+        summary: "Copias de seguridad, caché en disco, notificaciones, registros y restablecimiento.",
     },
 ]
 
 const VALID_TAB_IDS = new Set(SETTINGS_PILLARS.map(p => p.id))
+
+interface PillarTransitionCustom {
+    dir: 1 | -1
+    travel: number
+    enterDuration: number
+    exitDuration: number
+    ease: readonly [number, number, number, number]
+    reduceMotion: boolean
+}
+
+const pillarContentVariants = {
+    initial: ({ dir, travel, reduceMotion }: PillarTransitionCustom) => ({
+        opacity: reduceMotion ? 1 : 0,
+        y: dir * travel,
+    }),
+    animate: ({ enterDuration, ease }: PillarTransitionCustom) => ({
+        opacity: 1,
+        y: 0,
+        transition: { duration: enterDuration, ease },
+    }),
+    exit: ({ dir, travel, exitDuration, ease }: PillarTransitionCustom) => ({
+        opacity: 0,
+        y: -dir * Math.round(travel * 0.5),
+        transition: { duration: exitDuration, ease },
+    }),
+}
 
 // El formulario es uno solo para las 5 pestañas: para marcar cuál tiene cambios
 // sin guardar se reparte cada campo sucio en la pestaña que lo muestra.
@@ -100,7 +143,6 @@ function pillarForFieldPath(path: string): string {
         case "platform": return "appearance"
         case "theme": return PLAYBACK_THEME_KEYS.has(key) ? "playback" : "appearance"
         case "library":
-            if (key === "tmdbApiKey") return "system"
             return PLAYBACK_LIBRARY_KEYS.has(key) ? "playback" : "library"
         default: return "system"
     }
@@ -346,12 +388,31 @@ function SettingsPage() {
         return SETTINGS_PILLARS.find(p => p.id === activeTab) || SETTINGS_PILLARS[0]
     }, [activeTab])
 
+    const [prevTab, setPrevTab] = useState(activeTab)
+    const [pillarDirection, setPillarDirection] = useState<1 | -1>(1)
+    if (activeTab !== prevTab) {
+        const prevIdx = SETTINGS_PILLARS.findIndex(p => p.id === prevTab)
+        const nextIdx = SETTINGS_PILLARS.findIndex(p => p.id === activeTab)
+        setPrevTab(activeTab)
+        if (prevIdx !== -1 && nextIdx !== -1) {
+            setPillarDirection(nextIdx >= prevIdx ? 1 : -1)
+        }
+    }
+
     const desktopPillarSpring = useSpringPreset("entrance");
     const desktopIndicatorSpring = useSpringPreset("tabIndicator");
-    const tabContentSpring = useSpringPreset("tabContent");
     const saveBarSpring = useSpringPreset("entrance");
-    // Fundido de salida del contenido (80 ms, como la cabecera de Ajustes); con movimiento reducido, instantáneo.
-    const reduceMotion = useReducedMotion();
+    const reduceMotion = Boolean(useReducedMotion());
+    const motionTier = useMotionTier();
+    const isMinimalist = useIsMinimalistMode();
+    const pillarCustom: PillarTransitionCustom = {
+        dir: pillarDirection,
+        travel: !reduceMotion && motionTier === "full" ? (isMinimalist ? 4 : 6) : 0,
+        enterDuration: reduceMotion ? 0 : isMinimalist ? 0.18 : 0.24,
+        exitDuration: reduceMotion ? 0 : 0.09,
+        ease: isMinimalist ? ([0.23, 1, 0.32, 1] as const) : ([0.22, 1, 0.36, 1] as const),
+        reduceMotion,
+    };
 
     // Loader y contenido se alternan con AnimatePresence (mode="wait"): el loader sale con su fundido antes de entrar el contenido.
     const showLoader = isLoading && !serverSettings
@@ -391,65 +452,82 @@ function SettingsPage() {
                     </div>
                 </div>
 
-                {/* 5 Pillars list */}
-                <div className="relative z-10 p-3 flex lg:flex-col gap-1 w-full overflow-x-auto">
-                    {SETTINGS_PILLARS.map((pillar) => {
-                        const isActive = activeTab === pillar.id
-                        const Icon = pillar.icon
+                {/* 5 Pillars grouped by category */}
+                <div className="relative z-10 p-3 flex lg:flex-col gap-1 lg:gap-3 w-full overflow-x-auto">
+                    {SETTINGS_PILLAR_GROUPS.map((group, groupIndex) => {
+                        const groupPillars = SETTINGS_PILLARS.filter(p => p.group === group.id)
                         return (
-                            <m.button
-                                key={pillar.id}
-                                type="button"
-                                aria-current={isActive ? "page" : undefined}
-                                whileTap={reduceMotion ? undefined : { scale: 0.97 }}
-                                transition={desktopPillarSpring}
-                                onMouseEnter={() => tabLoaders[pillar.id as keyof typeof tabLoaders]?.()}
-                                onFocus={() => tabLoaders[pillar.id as keyof typeof tabLoaders]?.()}
-                                onClick={() => handleSelectTab(pillar.id)}
+                            <div
+                                key={group.id}
                                 className={cn(
-                                    "w-auto lg:w-full flex items-center gap-3 px-3 py-2.5 rounded-2xl text-left group relative shrink-0 overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent",
-                                    "[transition:color_var(--duration-base)_var(--ease-smooth-out),background-color_var(--duration-base)_var(--ease-smooth-out)]",
-                                    isActive
-                                        ? "text-label-1"
-                                        : "text-on-surface-variant [@media(hover:hover)_and_(pointer:fine)]:hover:text-label-1 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--neutral-elev-3)]"
+                                    "flex lg:flex-col gap-1 shrink-0",
+                                    groupIndex > 0 && "lg:pt-2.5 lg:border-t lg:border-[var(--neutral-separator)]"
                                 )}
                             >
-                                {isActive && (
-                                    <m.div
-                                        layoutId="activeDesktopPillarIndicator"
-                                        transition={desktopIndicatorSpring}
-                                        className="absolute inset-0 rounded-2xl bg-[var(--neutral-elev-3)] border border-[var(--neutral-separator)]"
-                                    >
-                                        <span className="absolute left-0 top-3 bottom-3 w-[3px] rounded-r-full bg-brand-accent" />
-                                    </m.div>
-                                )}
-                                <div aria-hidden="true" className={cn(
-                                    "w-8 h-8 rounded-xl flex items-center justify-center shrink-0 border relative z-10",
-                                    "[transition:background-color_var(--duration-base)_var(--ease-smooth-out),border-color_var(--duration-base)_var(--ease-smooth-out),color_var(--duration-base)_var(--ease-smooth-out)]",
-                                    isActive
-                                        ? "bg-brand-accent/15 border-brand-accent/30 text-brand-accent-readable"
-                                        : "bg-[var(--neutral-elev-3)] border-[var(--neutral-separator)] text-on-surface-variant [@media(hover:hover)_and_(pointer:fine)]:group-hover:text-label-1"
-                                )}>
-                                    <Icon className="w-4 h-4" />
-                                </div>
-                                <div className="flex-1 min-w-0 relative z-10">
-                                    <span className={cn(
-                                        // 13px en md y 14px desde lg: cada etiqueta cabe en una línea y las filas quedan parejas.
-                                        "text-[13px] lg:text-sm block leading-snug font-semibold whitespace-nowrap truncate [transition:color_var(--duration-base)_var(--ease-smooth-out)]",
-                                        isActive ? "text-label-1" : "text-on-surface [@media(hover:hover)_and_(pointer:fine)]:group-hover:text-label-1"
-                                    )}>
-                                        {pillar.label}
-                                    </span>
-                                </div>
-                                {dirtyPillars.has(pillar.id) && (
-                                    <span
-                                        role="img"
-                                        aria-label="Cambios sin guardar en esta sección"
-                                        title="Cambios sin guardar"
-                                        className="relative z-10 w-1.5 h-1.5 rounded-full bg-brand-accent shrink-0 animate-text-swap-in"
-                                    />
-                                )}
-                            </m.button>
+                                <span className="hidden lg:block px-3 pb-1 text-xs font-bold text-label-3 select-none">
+                                    {group.label}
+                                </span>
+                                {groupPillars.map((pillar) => {
+                                    const isActive = activeTab === pillar.id
+                                    const Icon = pillar.icon
+                                    return (
+                                        <m.button
+                                            key={pillar.id}
+                                            type="button"
+                                            aria-current={isActive ? "page" : undefined}
+                                            whileTap={reduceMotion ? undefined : { scale: 0.97 }}
+                                            transition={desktopPillarSpring}
+                                            onMouseEnter={() => tabLoaders[pillar.id as keyof typeof tabLoaders]?.()}
+                                            onFocus={() => tabLoaders[pillar.id as keyof typeof tabLoaders]?.()}
+                                            onClick={() => handleSelectTab(pillar.id)}
+                                            className={cn(
+                                                "w-auto lg:w-full flex items-center gap-3 px-3 py-2.5 rounded-2xl text-left group relative shrink-0 overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent",
+                                                "[transition:color_var(--duration-base)_var(--ease-smooth-out),background-color_var(--duration-base)_var(--ease-smooth-out)]",
+                                                isActive
+                                                    ? "text-label-1"
+                                                    : "text-on-surface-variant [@media(hover:hover)_and_(pointer:fine)]:hover:text-label-1 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--neutral-elev-3)]"
+                                            )}
+                                        >
+                                            {isActive && (
+                                                <m.div
+                                                    layoutId="activeDesktopPillarIndicator"
+                                                    transition={desktopIndicatorSpring}
+                                                    style={{ borderRadius: 16 }}
+                                                    className="absolute inset-0 rounded-2xl bg-[var(--neutral-elev-3)] border border-[var(--neutral-separator)]"
+                                                >
+                                                    <span className="absolute left-0 top-3 bottom-3 w-[3px] rounded-r-full bg-brand-accent" />
+                                                </m.div>
+                                            )}
+                                            <div aria-hidden="true" className={cn(
+                                                "w-8 h-8 rounded-xl flex items-center justify-center shrink-0 border relative z-10",
+                                                "[transition:background-color_var(--duration-base)_var(--ease-smooth-out),border-color_var(--duration-base)_var(--ease-smooth-out),color_var(--duration-base)_var(--ease-smooth-out)]",
+                                                isActive
+                                                    ? "bg-brand-accent/15 border-brand-accent/30 text-brand-accent-readable"
+                                                    : "bg-[var(--neutral-elev-3)] border-[var(--neutral-separator)] text-on-surface-variant [@media(hover:hover)_and_(pointer:fine)]:group-hover:text-label-1"
+                                            )}>
+                                                <Icon className="w-4 h-4" />
+                                            </div>
+                                            <div className="flex-1 min-w-0 relative z-10">
+                                                <span className={cn(
+                                                    // 13px en md y 14px desde lg: cada etiqueta cabe en una línea y las filas quedan parejas.
+                                                    "text-[13px] lg:text-sm block leading-snug font-semibold whitespace-nowrap truncate [transition:color_var(--duration-base)_var(--ease-smooth-out)]",
+                                                    isActive ? "text-label-1" : "text-on-surface [@media(hover:hover)_and_(pointer:fine)]:group-hover:text-label-1"
+                                                )}>
+                                                    {pillar.label}
+                                                </span>
+                                            </div>
+                                            {dirtyPillars.has(pillar.id) && (
+                                                <span
+                                                    role="img"
+                                                    aria-label="Cambios sin guardar en esta sección"
+                                                    title="Cambios sin guardar"
+                                                    className="relative z-10 w-1.5 h-1.5 rounded-full bg-brand-accent shrink-0 animate-text-swap-in"
+                                                />
+                                            )}
+                                        </m.button>
+                                    )
+                                })}
+                            </div>
                         )
                     })}
                 </div>
@@ -477,13 +555,14 @@ function SettingsPage() {
                 <header className="shrink-0 pt-5 lg:pt-[calc(var(--chrome-top)+0.5rem)] pb-5 border-b border-[var(--neutral-separator)] sectionbar sectionbar-minimal">
                     {/* Mismo contenedor y padding que el formulario: título y tarjetas comparten borde izquierdo y aprovechan el ancho disponible. */}
                     <div className="w-full max-w-[1600px] px-4 sm:px-6 lg:px-8 xl:px-10">
-                    <AnimatePresence mode="wait" initial={false}>
+                    <AnimatePresence mode="wait" initial={false} custom={pillarCustom}>
                         <PresenceSurface
                             key={activeTab}
-                            initial={{ opacity: 0, y: 8 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            exit={{ opacity: 0, transition: { duration: 0.08 } }}
-                            transition={tabContentSpring}
+                            custom={pillarCustom}
+                            variants={pillarContentVariants}
+                            initial="initial"
+                            animate="animate"
+                            exit="exit"
                         >
                             <div className="flex items-center gap-3">
                                 <div aria-hidden="true" className="w-9 h-9 shrink-0 rounded-xl bg-surface-container border border-outline-variant/30 flex items-center justify-center overflow-hidden">
@@ -512,23 +591,27 @@ function SettingsPage() {
                             onSubmit={(event) => { void handleSubmit(onSubmit, onFormError)(event) }}
                             className="w-full max-w-[1600px] px-4 sm:px-6 lg:px-8 xl:px-10 py-4 sm:py-6 lg:py-7 pb-28 md:pb-28 space-y-6"
                         >
-                            <Suspense fallback={<SettingsTabSkeleton />}>
-                                <AnimatePresence mode="wait" initial={false}>
-                                    <PresenceSurface
-                                        key={activeTab}
-                                        initial={{ opacity: 0, y: reduceMotion ? 0 : 4 }}
-                                        animate={{ opacity: 1, y: 0 }}
-                                        exit={{ opacity: 0, transition: { duration: reduceMotion ? 0 : 0.15 } }}
-                                        transition={{ duration: reduceMotion ? 0.15 : 0.35, ease: "easeInOut" }}
-                                    >
+                            <AnimatePresence mode="wait" initial={false} custom={pillarCustom}>
+                                <PresenceSurface
+                                    key={activeTab}
+                                    custom={pillarCustom}
+                                    variants={pillarContentVariants}
+                                    initial="initial"
+                                    animate="animate"
+                                    exit="exit"
+                                >
+                                    {/* Suspense dentro de la superficie: si estuviera fuera, al cargar un chunk
+                                        ocultaría la pestaña que sale y su animación de salida no terminaría,
+                                        dejando AnimatePresence (mode="wait") bloqueado. */}
+                                    <Suspense fallback={<SettingsTabSkeleton />}>
                                         {activeTab === "appearance"  && <AppearanceTab control={control} />}
                                         {activeTab === "playback"    && <PlaybackTab control={control} />}
                                         {activeTab === "library"     && <LibraryTab control={control} />}
                                         {activeTab === "performance" && <PerformanceTab control={control} />}
                                         {activeTab === "system"      && <SystemTab control={control} />}
-                                    </PresenceSurface>
-                                </AnimatePresence>
-                            </Suspense>
+                                    </Suspense>
+                                </PresenceSurface>
+                            </AnimatePresence>
                         </form>
                     </FormProvider>
                 </div>

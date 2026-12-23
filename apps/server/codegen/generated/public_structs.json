@@ -3854,18 +3854,6 @@
         "nilable": true,
         "public": true,
         "comments": []
-      },
-      {
-        "name": "Platform",
-        "jsonName": "Platform",
-        "goType": "platform.DynamicPlatform",
-        "typescriptType": "DynamicPlatform",
-        "usedTypescriptType": "DynamicPlatform",
-        "usedStructName": "platform.DynamicPlatform",
-        "required": false,
-        "nilable": true,
-        "public": true,
-        "comments": []
       }
     ],
     "comments": []
@@ -4153,26 +4141,6 @@
         "comments": []
       },
       {
-        "name": "OnFlushLogs",
-        "jsonName": "OnFlushLogs",
-        "goType": "",
-        "typescriptType": "any",
-        "required": true,
-        "public": true,
-        "comments": []
-      },
-      {
-        "name": "FeatureFlags",
-        "jsonName": "FeatureFlags",
-        "goType": "FeatureFlags",
-        "typescriptType": "INTERNAL_FeatureFlags",
-        "usedTypescriptType": "INTERNAL_FeatureFlags",
-        "usedStructName": "core.FeatureFlags",
-        "required": true,
-        "public": true,
-        "comments": []
-      },
-      {
         "name": "FeatureManager",
         "jsonName": "FeatureManager",
         "goType": "FeatureManager",
@@ -4225,6 +4193,17 @@
         "jsonName": "IsDesktopSidecar",
         "goType": "bool",
         "typescriptType": "boolean",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Cloud",
+        "jsonName": "Cloud",
+        "goType": "CloudSettings",
+        "typescriptType": "INTERNAL_CloudSettings",
+        "usedTypescriptType": "INTERNAL_CloudSettings",
+        "usedStructName": "core.CloudSettings",
         "required": true,
         "public": true,
         "comments": []
@@ -4476,6 +4455,51 @@
     "comments": []
   },
   {
+    "filepath": "../internal/core/cloud_mode.go",
+    "filename": "cloud_mode.go",
+    "name": "CloudSettings",
+    "formattedName": "INTERNAL_CloudSettings",
+    "package": "core",
+    "fields": [
+      {
+        "name": "Enabled",
+        "jsonName": "Enabled",
+        "goType": "bool",
+        "typescriptType": "boolean",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "PublicURL",
+        "jsonName": "PublicURL",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": true,
+        "public": true,
+        "comments": [
+          " origen https normalizado, p. ej. https://kamehouse.duckdns.org"
+        ]
+      },
+      {
+        "name": "TrustedProxies",
+        "jsonName": "TrustedProxies",
+        "goType": "[]net.IPNet",
+        "typescriptType": "Array\u003cIPNet\u003e",
+        "usedTypescriptType": "IPNet",
+        "usedStructName": "net.IPNet",
+        "required": false,
+        "nilable": true,
+        "public": true,
+        "comments": []
+      }
+    ],
+    "comments": [
+      " CloudSettings es la configuración del modo nube (KAMEHOUSE_MODE=cloud). Con el modo",
+      " apagado, todos los campos quedan en cero y el comportamiento no cambia."
+    ]
+  },
+  {
     "filepath": "../internal/core/config.go",
     "filename": "config.go",
     "name": "Config",
@@ -4495,9 +4519,9 @@
         "name": "Server",
         "jsonName": "Server",
         "goType": "INTERNAL_Config_Server",
-        "inlineStructType": "struct{\nHost string `mapstructure:\"host\"`\nPort int `mapstructure:\"port\"`\nUseBinaryPath bool `mapstructure:\"useBinaryPath\"`\nPassword string `mapstructure:\"password\"`\nCorsOrigins []string `mapstructure:\"corsOrigins\"`\nAuthTokenTTL string `mapstructure:\"authTokenTTL\"`\nTLS __STRUCT__ `mapstructure:\"tls\"`}",
+        "inlineStructType": "struct{\nHost string `mapstructure:\"host\"`\nPort int `mapstructure:\"port\"`\nPassword string `mapstructure:\"password\"`\nCorsOrigins []string `mapstructure:\"corsOrigins\"`\nAuthTokenTTL string `mapstructure:\"authTokenTTL\"`\nTLS __STRUCT__ `mapstructure:\"tls\"`}",
         "typescriptType": "INTERNAL_Config_Server",
-        "usedTypescriptType": "{ Host: string; Port: number; UseBinaryPath: boolean; Password: string; CorsOrigins: Array\u003cstring\u003e; AuthTokenTTL: string; TLS: { Enabled: boolean; CertPath: string; KeyPath: string; }; }",
+        "usedTypescriptType": "{ Host: string; Port: number; Password: string; CorsOrigins: Array\u003cstring\u003e; AuthTokenTTL: string; TLS: { Enabled: boolean; CertPath: string; KeyPath: string; }; }",
         "usedStructName": "core.Config_Server",
         "required": true,
         "public": true,
@@ -4555,9 +4579,9 @@
         "name": "Data",
         "jsonName": "Data",
         "goType": "INTERNAL_Config_Data",
-        "inlineStructType": "struct{\nAppDataDir string\nWorkingDir string}",
+        "inlineStructType": "struct{\nAppDataDir string}",
         "typescriptType": "INTERNAL_Config_Data",
-        "usedTypescriptType": "{ AppDataDir: string; WorkingDir: string; }",
+        "usedTypescriptType": "{ AppDataDir: string; }",
         "usedStructName": "core.Config_Data",
         "required": true,
         "public": true,
@@ -4613,15 +4637,6 @@
         "jsonName": "Port",
         "goType": "int",
         "typescriptType": "number",
-        "required": true,
-        "public": true,
-        "comments": []
-      },
-      {
-        "name": "UseBinaryPath",
-        "jsonName": "UseBinaryPath",
-        "goType": "bool",
-        "typescriptType": "boolean",
         "required": true,
         "public": true,
         "comments": []
@@ -4797,15 +4812,6 @@
       {
         "name": "AppDataDir",
         "jsonName": "AppDataDir",
-        "goType": "string",
-        "typescriptType": "string",
-        "required": true,
-        "public": true,
-        "comments": []
-      },
-      {
-        "name": "WorkingDir",
-        "jsonName": "WorkingDir",
         "goType": "string",
         "typescriptType": "string",
         "required": true,
@@ -5090,15 +5096,6 @@
         "comments": []
       }
     ],
-    "comments": []
-  },
-  {
-    "filepath": "../internal/core/feature_flags.go",
-    "filename": "feature_flags.go",
-    "name": "FeatureFlags",
-    "formattedName": "INTERNAL_FeatureFlags",
-    "package": "core",
-    "fields": [],
     "comments": []
   },
   {
@@ -5490,6 +5487,16 @@
         "goType": "",
         "typescriptType": "any",
         "required": true,
+        "public": false,
+        "comments": []
+      },
+      {
+        "name": "secretKey",
+        "jsonName": "secretKey",
+        "goType": "string",
+        "typescriptType": "Array\u003cstring\u003e",
+        "required": false,
+        "nilable": true,
         "public": false,
         "comments": []
       },
@@ -7441,207 +7448,6 @@
     "comments": []
   },
   {
-    "filepath": "../internal/database/models/dto/scan_summary_dto.go",
-    "filename": "scan_summary_dto.go",
-    "name": "ScanSummaryLog",
-    "formattedName": "ScanSummaryLog",
-    "package": "dto",
-    "fields": [
-      {
-        "name": "ID",
-        "jsonName": "id",
-        "goType": "string",
-        "typescriptType": "string",
-        "required": true,
-        "public": true,
-        "comments": []
-      },
-      {
-        "name": "FilePath",
-        "jsonName": "filePath",
-        "goType": "string",
-        "typescriptType": "string",
-        "required": true,
-        "public": true,
-        "comments": []
-      },
-      {
-        "name": "Level",
-        "jsonName": "level",
-        "goType": "string",
-        "typescriptType": "string",
-        "required": true,
-        "public": true,
-        "comments": []
-      },
-      {
-        "name": "Message",
-        "jsonName": "message",
-        "goType": "string",
-        "typescriptType": "string",
-        "required": true,
-        "public": true,
-        "comments": []
-      }
-    ],
-    "comments": []
-  },
-  {
-    "filepath": "../internal/database/models/dto/scan_summary_dto.go",
-    "filename": "scan_summary_dto.go",
-    "name": "ScanSummary",
-    "formattedName": "ScanSummary",
-    "package": "dto",
-    "fields": [
-      {
-        "name": "ID",
-        "jsonName": "id",
-        "goType": "string",
-        "typescriptType": "string",
-        "required": true,
-        "public": true,
-        "comments": []
-      },
-      {
-        "name": "Groups",
-        "jsonName": "groups",
-        "goType": "[]ScanSummaryGroup",
-        "typescriptType": "Array\u003cScanSummaryGroup\u003e",
-        "usedTypescriptType": "ScanSummaryGroup",
-        "usedStructName": "dto.ScanSummaryGroup",
-        "required": false,
-        "nilable": true,
-        "public": true,
-        "comments": []
-      },
-      {
-        "name": "UnmatchedFiles",
-        "jsonName": "unmatchedFiles",
-        "goType": "[]ScanSummaryFile",
-        "typescriptType": "Array\u003cScanSummaryFile\u003e",
-        "usedTypescriptType": "ScanSummaryFile",
-        "usedStructName": "dto.ScanSummaryFile",
-        "required": false,
-        "nilable": true,
-        "public": true,
-        "comments": []
-      }
-    ],
-    "comments": []
-  },
-  {
-    "filepath": "../internal/database/models/dto/scan_summary_dto.go",
-    "filename": "scan_summary_dto.go",
-    "name": "ScanSummaryFile",
-    "formattedName": "ScanSummaryFile",
-    "package": "dto",
-    "fields": [
-      {
-        "name": "ID",
-        "jsonName": "id",
-        "goType": "string",
-        "typescriptType": "string",
-        "required": true,
-        "public": true,
-        "comments": []
-      },
-      {
-        "name": "LocalFile",
-        "jsonName": "localFile",
-        "goType": "LocalFile",
-        "typescriptType": "LocalFile",
-        "usedTypescriptType": "LocalFile",
-        "usedStructName": "dto.LocalFile",
-        "required": false,
-        "nilable": true,
-        "public": true,
-        "comments": []
-      },
-      {
-        "name": "Logs",
-        "jsonName": "logs",
-        "goType": "[]ScanSummaryLog",
-        "typescriptType": "Array\u003cScanSummaryLog\u003e",
-        "usedTypescriptType": "ScanSummaryLog",
-        "usedStructName": "dto.ScanSummaryLog",
-        "required": false,
-        "nilable": true,
-        "public": true,
-        "comments": []
-      }
-    ],
-    "comments": []
-  },
-  {
-    "filepath": "../internal/database/models/dto/scan_summary_dto.go",
-    "filename": "scan_summary_dto.go",
-    "name": "ScanSummaryGroup",
-    "formattedName": "ScanSummaryGroup",
-    "package": "dto",
-    "fields": [
-      {
-        "name": "ID",
-        "jsonName": "id",
-        "goType": "string",
-        "typescriptType": "string",
-        "required": true,
-        "public": true,
-        "comments": []
-      },
-      {
-        "name": "Files",
-        "jsonName": "files",
-        "goType": "[]ScanSummaryFile",
-        "typescriptType": "Array\u003cScanSummaryFile\u003e",
-        "usedTypescriptType": "ScanSummaryFile",
-        "usedStructName": "dto.ScanSummaryFile",
-        "required": false,
-        "nilable": true,
-        "public": true,
-        "comments": []
-      },
-      {
-        "name": "MediaID",
-        "jsonName": "mediaId",
-        "goType": "int",
-        "typescriptType": "number",
-        "required": true,
-        "public": true,
-        "comments": []
-      },
-      {
-        "name": "MediaTitle",
-        "jsonName": "mediaTitle",
-        "goType": "string",
-        "typescriptType": "string",
-        "required": true,
-        "public": true,
-        "comments": []
-      },
-      {
-        "name": "MediaImage",
-        "jsonName": "mediaImage",
-        "goType": "string",
-        "typescriptType": "string",
-        "required": true,
-        "public": true,
-        "comments": []
-      },
-      {
-        "name": "MediaIsInCollection",
-        "jsonName": "mediaIsInCollection",
-        "goType": "bool",
-        "typescriptType": "boolean",
-        "required": true,
-        "public": true,
-        "comments": [
-          " Whether the media is in the user's collection"
-        ]
-      }
-    ],
-    "comments": []
-  },
-  {
     "filepath": "../internal/database/models/library.go",
     "filename": "library.go",
     "name": "LibraryMedia",
@@ -9361,29 +9167,6 @@
   {
     "filepath": "../internal/database/models/models.go",
     "filename": "models.go",
-    "name": "ScanSummary",
-    "formattedName": "Models_ScanSummary",
-    "package": "models",
-    "fields": [
-      {
-        "name": "Value",
-        "jsonName": "value",
-        "goType": "string",
-        "typescriptType": "Array\u003cstring\u003e",
-        "required": false,
-        "nilable": true,
-        "public": true,
-        "comments": []
-      }
-    ],
-    "comments": [],
-    "embeddedStructNames": [
-      "models.BaseModel"
-    ]
-  },
-  {
-    "filepath": "../internal/database/models/models.go",
-    "filename": "models.go",
     "name": "Theme",
     "formattedName": "Models_Theme",
     "package": "models",
@@ -10226,6 +10009,42 @@
         "comments": []
       },
       {
+        "name": "RecapStart",
+        "jsonName": "recapStart",
+        "goType": "float64",
+        "typescriptType": "number",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "RecapEnd",
+        "jsonName": "recapEnd",
+        "goType": "float64",
+        "typescriptType": "number",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "PreviewStart",
+        "jsonName": "previewStart",
+        "goType": "float64",
+        "typescriptType": "number",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "PreviewEnd",
+        "jsonName": "previewEnd",
+        "goType": "float64",
+        "typescriptType": "number",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
         "name": "Source",
         "jsonName": "source",
         "goType": "string",
@@ -10550,6 +10369,15 @@
         "jsonName": "freeBytes",
         "goType": "",
         "typescriptType": "any",
+        "required": true,
+        "public": false,
+        "comments": []
+      },
+      {
+        "name": "diskReserve",
+        "jsonName": "diskReserve",
+        "goType": "uint64",
+        "typescriptType": "number",
         "required": true,
         "public": false,
         "comments": []
@@ -11156,6 +10984,35 @@
         "comments": []
       },
       {
+        "name": "folderAccessDenied",
+        "jsonName": "folderAccessDenied",
+        "goType": "bool",
+        "typescriptType": "boolean",
+        "required": true,
+        "public": false,
+        "comments": []
+      },
+      {
+        "name": "folderAccessError",
+        "jsonName": "folderAccessError",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": true,
+        "public": false,
+        "comments": []
+      },
+      {
+        "name": "httpTransport",
+        "jsonName": "httpTransport",
+        "goType": "http.RoundTripper",
+        "typescriptType": "RoundTripper",
+        "usedTypescriptType": "RoundTripper",
+        "usedStructName": "http.RoundTripper",
+        "required": false,
+        "public": false,
+        "comments": []
+      },
+      {
         "name": "logger",
         "jsonName": "logger",
         "goType": "zerolog.Logger",
@@ -11232,6 +11089,17 @@
         "typescriptType": "string",
         "required": false,
         "omitEmpty": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Parents",
+        "jsonName": "parents",
+        "goType": "[]string",
+        "typescriptType": "Array\u003cstring\u003e",
+        "required": false,
+        "omitEmpty": true,
+        "nilable": true,
         "public": true,
         "comments": []
       },
@@ -11339,6 +11207,26 @@
       {
         "name": "FolderName",
         "jsonName": "folderName",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": false,
+        "omitEmpty": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "FolderAccessDenied",
+        "jsonName": "folderAccessDenied",
+        "goType": "bool",
+        "typescriptType": "boolean",
+        "required": false,
+        "omitEmpty": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "FolderAccessError",
+        "jsonName": "folderAccessError",
         "goType": "string",
         "typescriptType": "string",
         "required": false,
@@ -12914,6 +12802,249 @@
     "comments": []
   },
   {
+    "filepath": "../internal/handlers/drive_share.go",
+    "filename": "drive_share.go",
+    "name": "DriveAccessBundle",
+    "formattedName": "DriveAccessBundle",
+    "package": "handlers",
+    "fields": [
+      {
+        "name": "SchemaVersion",
+        "jsonName": "schemaVersion",
+        "goType": "int",
+        "typescriptType": "number",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Kind",
+        "jsonName": "kind",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "ExportedAt",
+        "jsonName": "exportedAt",
+        "goType": "time.Time",
+        "typescriptType": "string",
+        "usedStructName": "time.Time",
+        "required": false,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Drive",
+        "jsonName": "drive",
+        "goType": "DriveAccessBundleDrive",
+        "typescriptType": "DriveAccessBundleDrive",
+        "usedTypescriptType": "DriveAccessBundleDrive",
+        "usedStructName": "handlers.DriveAccessBundleDrive",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Library",
+        "jsonName": "library",
+        "goType": "DriveAccessBundleLibrary",
+        "typescriptType": "DriveAccessBundleLibrary",
+        "usedTypescriptType": "DriveAccessBundleLibrary",
+        "usedStructName": "handlers.DriveAccessBundleLibrary",
+        "required": true,
+        "public": true,
+        "comments": []
+      }
+    ],
+    "comments": [
+      " DriveAccessBundle packages the OAuth application credentials and shared folder",
+      " configuration so another user can sign in with their own Google account without",
+      " receiving the exporter's refresh token."
+    ]
+  },
+  {
+    "filepath": "../internal/handlers/drive_share.go",
+    "filename": "drive_share.go",
+    "name": "DriveAccessBundleDrive",
+    "formattedName": "DriveAccessBundleDrive",
+    "package": "handlers",
+    "fields": [
+      {
+        "name": "ClientID",
+        "jsonName": "clientId",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "ClientSecret",
+        "jsonName": "clientSecret",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "FolderID",
+        "jsonName": "folderId",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "FolderName",
+        "jsonName": "folderName",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": false,
+        "omitEmpty": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "AutoSync",
+        "jsonName": "autoSync",
+        "goType": "bool",
+        "typescriptType": "boolean",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "ScanIntervalMinutes",
+        "jsonName": "scanIntervalMinutes",
+        "goType": "int",
+        "typescriptType": "number",
+        "required": true,
+        "public": true,
+        "comments": []
+      }
+    ],
+    "comments": []
+  },
+  {
+    "filepath": "../internal/handlers/drive_share.go",
+    "filename": "drive_share.go",
+    "name": "DriveAccessBundleLibrary",
+    "formattedName": "DriveAccessBundleLibrary",
+    "package": "handlers",
+    "fields": [
+      {
+        "name": "DisableLocalScanning",
+        "jsonName": "disableLocalScanning",
+        "goType": "bool",
+        "typescriptType": "boolean",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "DisableCloudSource",
+        "jsonName": "disableCloudSource",
+        "goType": "bool",
+        "typescriptType": "boolean",
+        "required": true,
+        "public": true,
+        "comments": []
+      }
+    ],
+    "comments": []
+  },
+  {
+    "filepath": "../internal/handlers/drive_share.go",
+    "filename": "drive_share.go",
+    "name": "DriveImportShareResult",
+    "formattedName": "DriveImportShareResult",
+    "package": "handlers",
+    "fields": [
+      {
+        "name": "Imported",
+        "jsonName": "imported",
+        "goType": "bool",
+        "typescriptType": "boolean",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "FolderID",
+        "jsonName": "folderId",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "FolderName",
+        "jsonName": "folderName",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "RequiresAuth",
+        "jsonName": "requiresAuth",
+        "goType": "bool",
+        "typescriptType": "boolean",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "AlreadyConnected",
+        "jsonName": "alreadyConnected",
+        "goType": "bool",
+        "typescriptType": "boolean",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "ScanStarted",
+        "jsonName": "scanStarted",
+        "goType": "bool",
+        "typescriptType": "boolean",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "FolderAccessDenied",
+        "jsonName": "folderAccessDenied",
+        "goType": "bool",
+        "typescriptType": "boolean",
+        "required": false,
+        "omitEmpty": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "FolderAccessError",
+        "jsonName": "folderAccessError",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": false,
+        "omitEmpty": true,
+        "public": true,
+        "comments": []
+      }
+    ],
+    "comments": [
+      " DriveImportShareResult describes the outcome of importing a DriveAccessBundle."
+    ]
+  },
+  {
     "filepath": "../internal/handlers/events_webview.go",
     "filename": "events_webview.go",
     "name": "PlaybackHeartbeatPayload",
@@ -13344,6 +13475,1071 @@
     ]
   },
   {
+    "filepath": "../internal/handlers/metadata_bundle.go",
+    "filename": "metadata_bundle.go",
+    "name": "MetadataBundle",
+    "formattedName": "MetadataBundle",
+    "package": "handlers",
+    "fields": [
+      {
+        "name": "SchemaVersion",
+        "jsonName": "schemaVersion",
+        "goType": "int",
+        "typescriptType": "number",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Kind",
+        "jsonName": "kind",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "ExportedAt",
+        "jsonName": "exportedAt",
+        "goType": "time.Time",
+        "typescriptType": "string",
+        "usedStructName": "time.Time",
+        "required": false,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Settings",
+        "jsonName": "settings",
+        "goType": "MetadataBundleSettings",
+        "typescriptType": "MetadataBundleSettings",
+        "usedTypescriptType": "MetadataBundleSettings",
+        "usedStructName": "handlers.MetadataBundleSettings",
+        "required": false,
+        "omitEmpty": true,
+        "nilable": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Media",
+        "jsonName": "media",
+        "goType": "[]MetadataBundleMedia",
+        "typescriptType": "Array\u003cMetadataBundleMedia\u003e",
+        "usedTypescriptType": "MetadataBundleMedia",
+        "usedStructName": "handlers.MetadataBundleMedia",
+        "required": false,
+        "nilable": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Seasons",
+        "jsonName": "seasons",
+        "goType": "[]MetadataBundleSeason",
+        "typescriptType": "Array\u003cMetadataBundleSeason\u003e",
+        "usedTypescriptType": "MetadataBundleSeason",
+        "usedStructName": "handlers.MetadataBundleSeason",
+        "required": false,
+        "nilable": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Episodes",
+        "jsonName": "episodes",
+        "goType": "[]MetadataBundleEpisode",
+        "typescriptType": "Array\u003cMetadataBundleEpisode\u003e",
+        "usedTypescriptType": "MetadataBundleEpisode",
+        "usedStructName": "handlers.MetadataBundleEpisode",
+        "required": false,
+        "nilable": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "MetadataCache",
+        "jsonName": "metadataCache",
+        "goType": "[]MetadataBundleCacheEntry",
+        "typescriptType": "Array\u003cMetadataBundleCacheEntry\u003e",
+        "usedTypescriptType": "MetadataBundleCacheEntry",
+        "usedStructName": "handlers.MetadataBundleCacheEntry",
+        "required": false,
+        "nilable": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "SkipTimes",
+        "jsonName": "skipTimes",
+        "goType": "[]MetadataBundleSkipTime",
+        "typescriptType": "Array\u003cMetadataBundleSkipTime\u003e",
+        "usedTypescriptType": "MetadataBundleSkipTime",
+        "usedStructName": "handlers.MetadataBundleSkipTime",
+        "required": false,
+        "nilable": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Fillers",
+        "jsonName": "fillers",
+        "goType": "[]MetadataBundleFiller",
+        "typescriptType": "Array\u003cMetadataBundleFiller\u003e",
+        "usedTypescriptType": "MetadataBundleFiller",
+        "usedStructName": "handlers.MetadataBundleFiller",
+        "required": false,
+        "nilable": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "ChronologyMomentTimes",
+        "jsonName": "chronologyMomentTimes",
+        "goType": "map[string]int",
+        "typescriptType": "Record\u003cstring, number\u003e",
+        "required": false,
+        "nilable": true,
+        "public": true,
+        "comments": []
+      }
+    ],
+    "comments": [
+      " MetadataBundle exports catalog metadata independently from user history,",
+      " local file paths, and Google Drive account secrets."
+    ]
+  },
+  {
+    "filepath": "../internal/handlers/metadata_bundle.go",
+    "filename": "metadata_bundle.go",
+    "name": "MetadataBundleSettings",
+    "formattedName": "MetadataBundleSettings",
+    "package": "handlers",
+    "fields": [
+      {
+        "name": "ScannerProvider",
+        "jsonName": "scannerProvider",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": false,
+        "omitEmpty": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "TmdbLanguage",
+        "jsonName": "tmdbLanguage",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": false,
+        "omitEmpty": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "TmdbApiKey",
+        "jsonName": "tmdbApiKey",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": false,
+        "omitEmpty": true,
+        "public": true,
+        "comments": []
+      }
+    ],
+    "comments": []
+  },
+  {
+    "filepath": "../internal/handlers/metadata_bundle.go",
+    "filename": "metadata_bundle.go",
+    "name": "MetadataBundleMedia",
+    "formattedName": "MetadataBundleMedia",
+    "package": "handlers",
+    "fields": [
+      {
+        "name": "Type",
+        "jsonName": "type",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Format",
+        "jsonName": "format",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Status",
+        "jsonName": "status",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "MetadataStatus",
+        "jsonName": "metadataStatus",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "TitleOriginal",
+        "jsonName": "titleOriginal",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "TitleRomaji",
+        "jsonName": "titleRomaji",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "TitleEnglish",
+        "jsonName": "titleEnglish",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "TitleSpanish",
+        "jsonName": "titleSpanish",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Synonyms",
+        "jsonName": "synonyms",
+        "goType": "json.RawMessage",
+        "typescriptType": "RawMessage",
+        "usedTypescriptType": "RawMessage",
+        "usedStructName": "json.RawMessage",
+        "required": false,
+        "omitEmpty": true,
+        "nilable": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Description",
+        "jsonName": "description",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "PosterImage",
+        "jsonName": "posterImage",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "BannerImage",
+        "jsonName": "bannerImage",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "TmdbID",
+        "jsonName": "tmdbId",
+        "goType": "int",
+        "typescriptType": "number",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "AnidbId",
+        "jsonName": "anidbId",
+        "goType": "int",
+        "typescriptType": "number",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "MyanimelistId",
+        "jsonName": "myanimelistId",
+        "goType": "int",
+        "typescriptType": "number",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "SeasonNumber",
+        "jsonName": "seasonNumber",
+        "goType": "int",
+        "typescriptType": "number",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "StartDate",
+        "jsonName": "startDate",
+        "goType": "time.Time",
+        "typescriptType": "string",
+        "usedStructName": "time.Time",
+        "required": false,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "EndDate",
+        "jsonName": "endDate",
+        "goType": "time.Time",
+        "typescriptType": "string",
+        "usedStructName": "time.Time",
+        "required": false,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Year",
+        "jsonName": "year",
+        "goType": "int",
+        "typescriptType": "number",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Score",
+        "jsonName": "score",
+        "goType": "float64",
+        "typescriptType": "number",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Rating",
+        "jsonName": "rating",
+        "goType": "float64",
+        "typescriptType": "number",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "IsNsfw",
+        "jsonName": "isNsfw",
+        "goType": "bool",
+        "typescriptType": "boolean",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Genres",
+        "jsonName": "genres",
+        "goType": "json.RawMessage",
+        "typescriptType": "RawMessage",
+        "usedTypescriptType": "RawMessage",
+        "usedStructName": "json.RawMessage",
+        "required": false,
+        "omitEmpty": true,
+        "nilable": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Tags",
+        "jsonName": "tags",
+        "goType": "json.RawMessage",
+        "typescriptType": "RawMessage",
+        "usedTypescriptType": "RawMessage",
+        "usedStructName": "json.RawMessage",
+        "required": false,
+        "omitEmpty": true,
+        "nilable": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "DominantVibe",
+        "jsonName": "dominantVibe",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "SuggestedSwimlane",
+        "jsonName": "suggestedSwimlane",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "TotalEpisodes",
+        "jsonName": "totalEpisodes",
+        "goType": "int",
+        "typescriptType": "number",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Runtime",
+        "jsonName": "runtime",
+        "goType": "int",
+        "typescriptType": "number",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "AudioTracks",
+        "jsonName": "audioTracks",
+        "goType": "json.RawMessage",
+        "typescriptType": "RawMessage",
+        "usedTypescriptType": "RawMessage",
+        "usedStructName": "json.RawMessage",
+        "required": false,
+        "omitEmpty": true,
+        "nilable": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "SubtitleTracks",
+        "jsonName": "subtitleTracks",
+        "goType": "json.RawMessage",
+        "typescriptType": "RawMessage",
+        "usedTypescriptType": "RawMessage",
+        "usedStructName": "json.RawMessage",
+        "required": false,
+        "omitEmpty": true,
+        "nilable": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "LogoImage",
+        "jsonName": "logoImage",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "ThumbImage",
+        "jsonName": "thumbImage",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "ClearArtImage",
+        "jsonName": "clearArtImage",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": true,
+        "public": true,
+        "comments": []
+      }
+    ],
+    "comments": []
+  },
+  {
+    "filepath": "../internal/handlers/metadata_bundle.go",
+    "filename": "metadata_bundle.go",
+    "name": "MetadataBundleSeason",
+    "formattedName": "MetadataBundleSeason",
+    "package": "handlers",
+    "fields": [
+      {
+        "name": "MediaTmdbID",
+        "jsonName": "mediaTmdbId",
+        "goType": "int",
+        "typescriptType": "number",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "MediaType",
+        "jsonName": "mediaType",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "SeasonNumber",
+        "jsonName": "seasonNumber",
+        "goType": "int",
+        "typescriptType": "number",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Title",
+        "jsonName": "title",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Description",
+        "jsonName": "description",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Image",
+        "jsonName": "image",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": true,
+        "public": true,
+        "comments": []
+      }
+    ],
+    "comments": []
+  },
+  {
+    "filepath": "../internal/handlers/metadata_bundle.go",
+    "filename": "metadata_bundle.go",
+    "name": "MetadataBundleEpisode",
+    "formattedName": "MetadataBundleEpisode",
+    "package": "handlers",
+    "fields": [
+      {
+        "name": "MediaTmdbID",
+        "jsonName": "mediaTmdbId",
+        "goType": "int",
+        "typescriptType": "number",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "MediaType",
+        "jsonName": "mediaType",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "SeasonNumber",
+        "jsonName": "seasonNumber",
+        "goType": "int",
+        "typescriptType": "number",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "EpisodeNumber",
+        "jsonName": "episodeNumber",
+        "goType": "int",
+        "typescriptType": "number",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "AbsoluteNumber",
+        "jsonName": "absoluteNumber",
+        "goType": "int",
+        "typescriptType": "number",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Type",
+        "jsonName": "type",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Title",
+        "jsonName": "title",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Description",
+        "jsonName": "description",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Image",
+        "jsonName": "image",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "AirDate",
+        "jsonName": "airDate",
+        "goType": "time.Time",
+        "typescriptType": "string",
+        "usedStructName": "time.Time",
+        "required": false,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "RuntimeMinutes",
+        "jsonName": "runtimeMinutes",
+        "goType": "int",
+        "typescriptType": "number",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "SagaName",
+        "jsonName": "sagaName",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "SagaId",
+        "jsonName": "sagaId",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Tags",
+        "jsonName": "tags",
+        "goType": "json.RawMessage",
+        "typescriptType": "RawMessage",
+        "usedTypescriptType": "RawMessage",
+        "usedStructName": "json.RawMessage",
+        "required": false,
+        "omitEmpty": true,
+        "nilable": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "DominantVibe",
+        "jsonName": "dominantVibe",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "SuggestedSwimlane",
+        "jsonName": "suggestedSwimlane",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "AudioTracks",
+        "jsonName": "audioTracks",
+        "goType": "json.RawMessage",
+        "typescriptType": "RawMessage",
+        "usedTypescriptType": "RawMessage",
+        "usedStructName": "json.RawMessage",
+        "required": false,
+        "omitEmpty": true,
+        "nilable": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "SubtitleTracks",
+        "jsonName": "subtitleTracks",
+        "goType": "json.RawMessage",
+        "typescriptType": "RawMessage",
+        "usedTypescriptType": "RawMessage",
+        "usedStructName": "json.RawMessage",
+        "required": false,
+        "omitEmpty": true,
+        "nilable": true,
+        "public": true,
+        "comments": []
+      }
+    ],
+    "comments": []
+  },
+  {
+    "filepath": "../internal/handlers/metadata_bundle.go",
+    "filename": "metadata_bundle.go",
+    "name": "MetadataBundleCacheEntry",
+    "formattedName": "MetadataBundleCacheEntry",
+    "package": "handlers",
+    "fields": [
+      {
+        "name": "Provider",
+        "jsonName": "provider",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Key",
+        "jsonName": "key",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Value",
+        "jsonName": "value",
+        "goType": "json.RawMessage",
+        "typescriptType": "RawMessage",
+        "usedTypescriptType": "RawMessage",
+        "usedStructName": "json.RawMessage",
+        "required": false,
+        "nilable": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "ExpiresAt",
+        "jsonName": "expiresAt",
+        "goType": "time.Time",
+        "typescriptType": "string",
+        "usedStructName": "time.Time",
+        "required": false,
+        "public": true,
+        "comments": []
+      }
+    ],
+    "comments": []
+  },
+  {
+    "filepath": "../internal/handlers/metadata_bundle.go",
+    "filename": "metadata_bundle.go",
+    "name": "MetadataBundleSkipTime",
+    "formattedName": "MetadataBundleSkipTime",
+    "package": "handlers",
+    "fields": [
+      {
+        "name": "MediaID",
+        "jsonName": "mediaId",
+        "goType": "int",
+        "typescriptType": "number",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "EpisodeNumber",
+        "jsonName": "episodeNumber",
+        "goType": "int",
+        "typescriptType": "number",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "OpStart",
+        "jsonName": "opStart",
+        "goType": "float64",
+        "typescriptType": "number",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "OpEnd",
+        "jsonName": "opEnd",
+        "goType": "float64",
+        "typescriptType": "number",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "EdOffset",
+        "jsonName": "edOffset",
+        "goType": "float64",
+        "typescriptType": "number",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "EdEnd",
+        "jsonName": "edEnd",
+        "goType": "float64",
+        "typescriptType": "number",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "RecapStart",
+        "jsonName": "recapStart",
+        "goType": "float64",
+        "typescriptType": "number",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "RecapEnd",
+        "jsonName": "recapEnd",
+        "goType": "float64",
+        "typescriptType": "number",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "PreviewStart",
+        "jsonName": "previewStart",
+        "goType": "float64",
+        "typescriptType": "number",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "PreviewEnd",
+        "jsonName": "previewEnd",
+        "goType": "float64",
+        "typescriptType": "number",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Source",
+        "jsonName": "source",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Confidence",
+        "jsonName": "confidence",
+        "goType": "float64",
+        "typescriptType": "number",
+        "required": true,
+        "public": true,
+        "comments": []
+      }
+    ],
+    "comments": []
+  },
+  {
+    "filepath": "../internal/handlers/metadata_bundle.go",
+    "filename": "metadata_bundle.go",
+    "name": "MetadataBundleFiller",
+    "formattedName": "MetadataBundleFiller",
+    "package": "handlers",
+    "fields": [
+      {
+        "name": "MediaID",
+        "jsonName": "mediaId",
+        "goType": "int",
+        "typescriptType": "number",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Provider",
+        "jsonName": "provider",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Slug",
+        "jsonName": "slug",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Data",
+        "jsonName": "data",
+        "goType": "json.RawMessage",
+        "typescriptType": "RawMessage",
+        "usedTypescriptType": "RawMessage",
+        "usedStructName": "json.RawMessage",
+        "required": false,
+        "nilable": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "LastFetchedAt",
+        "jsonName": "lastFetchedAt",
+        "goType": "time.Time",
+        "typescriptType": "string",
+        "usedStructName": "time.Time",
+        "required": false,
+        "public": true,
+        "comments": []
+      }
+    ],
+    "comments": []
+  },
+  {
+    "filepath": "../internal/handlers/metadata_bundle.go",
+    "filename": "metadata_bundle.go",
+    "name": "MetadataImportResult",
+    "formattedName": "MetadataImportResult",
+    "package": "handlers",
+    "fields": [
+      {
+        "name": "Media",
+        "jsonName": "media",
+        "goType": "int",
+        "typescriptType": "number",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Seasons",
+        "jsonName": "seasons",
+        "goType": "int",
+        "typescriptType": "number",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Episodes",
+        "jsonName": "episodes",
+        "goType": "int",
+        "typescriptType": "number",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "CacheEntries",
+        "jsonName": "cacheEntries",
+        "goType": "int",
+        "typescriptType": "number",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "SkipTimes",
+        "jsonName": "skipTimes",
+        "goType": "int",
+        "typescriptType": "number",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Fillers",
+        "jsonName": "fillers",
+        "goType": "int",
+        "typescriptType": "number",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "ChronologyMomentTimes",
+        "jsonName": "chronologyMomentTimes",
+        "goType": "int",
+        "typescriptType": "number",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "SettingsUpdated",
+        "jsonName": "settingsUpdated",
+        "goType": "bool",
+        "typescriptType": "boolean",
+        "required": true,
+        "public": true,
+        "comments": []
+      }
+    ],
+    "comments": [
+      " MetadataImportResult summarizes the records imported from a MetadataBundle."
+    ]
+  },
+  {
     "filepath": "../internal/handlers/music.go",
     "filename": "music.go",
     "name": "BackgroundMusicTrack",
@@ -13525,6 +14721,24 @@
         "required": false,
         "public": false,
         "comments": []
+      },
+      {
+        "name": "collectionBuildHook",
+        "jsonName": "collectionBuildHook",
+        "goType": "",
+        "typescriptType": "any",
+        "required": true,
+        "public": false,
+        "comments": []
+      },
+      {
+        "name": "onBeforeDiagnosticsLogs",
+        "jsonName": "onBeforeDiagnosticsLogs",
+        "goType": "",
+        "typescriptType": "any",
+        "required": true,
+        "public": false,
+        "comments": []
       }
     ],
     "comments": []
@@ -13668,17 +14882,6 @@
         "comments": [
           " The server is running as a desktop sidecar"
         ]
-      },
-      {
-        "name": "FeatureFlags",
-        "jsonName": "featureFlags",
-        "goType": "core.FeatureFlags",
-        "typescriptType": "INTERNAL_FeatureFlags",
-        "usedTypescriptType": "INTERNAL_FeatureFlags",
-        "usedStructName": "core.FeatureFlags",
-        "required": false,
-        "public": true,
-        "comments": []
       },
       {
         "name": "DisabledFeatures",
@@ -14565,17 +15768,6 @@
         "comments": []
       },
       {
-        "name": "PlatformRef",
-        "jsonName": "PlatformRef",
-        "goType": "platform.Platform",
-        "typescriptType": "Platform",
-        "usedTypescriptType": "Platform",
-        "usedStructName": "platform.Platform",
-        "required": false,
-        "public": true,
-        "comments": []
-      },
-      {
         "name": "MetadataProviderRef",
         "jsonName": "MetadataProviderRef",
         "goType": "metadata_provider.Provider",
@@ -14870,17 +16062,6 @@
         "usedStructName": "db.Database",
         "required": false,
         "nilable": true,
-        "public": true,
-        "comments": []
-      },
-      {
-        "name": "PlatformRef",
-        "jsonName": "PlatformRef",
-        "goType": "platform.Platform",
-        "typescriptType": "Platform",
-        "usedTypescriptType": "Platform",
-        "usedStructName": "platform.Platform",
-        "required": false,
         "public": true,
         "comments": []
       },
@@ -15202,17 +16383,6 @@
         "usedStructName": "db.Database",
         "required": false,
         "nilable": true,
-        "public": true,
-        "comments": []
-      },
-      {
-        "name": "PlatformRef",
-        "jsonName": "PlatformRef",
-        "goType": "platform.Platform",
-        "typescriptType": "Platform",
-        "usedTypescriptType": "Platform",
-        "usedStructName": "platform.Platform",
-        "required": false,
         "public": true,
         "comments": []
       },
@@ -16201,17 +17371,6 @@
         "comments": []
       },
       {
-        "name": "platform",
-        "jsonName": "platform",
-        "goType": "platform.Platform",
-        "typescriptType": "Platform",
-        "usedTypescriptType": "Platform",
-        "usedStructName": "platform.Platform",
-        "required": false,
-        "public": false,
-        "comments": []
-      },
-      {
         "name": "logger",
         "jsonName": "logger",
         "goType": "zerolog.Logger",
@@ -16371,17 +17530,6 @@
         "usedStructName": "db.Database",
         "required": false,
         "nilable": true,
-        "public": true,
-        "comments": []
-      },
-      {
-        "name": "Platform",
-        "jsonName": "Platform",
-        "goType": "platform.Platform",
-        "typescriptType": "Platform",
-        "usedTypescriptType": "Platform",
-        "usedStructName": "platform.Platform",
-        "required": false,
         "public": true,
         "comments": []
       },
@@ -17742,17 +18890,6 @@
         ]
       },
       {
-        "name": "PlatformRef",
-        "jsonName": "PlatformRef",
-        "goType": "platform.Platform",
-        "typescriptType": "Platform",
-        "usedTypescriptType": "Platform",
-        "usedStructName": "platform.Platform",
-        "required": false,
-        "public": true,
-        "comments": []
-      },
-      {
         "name": "MetadataProviderRef",
         "jsonName": "MetadataProviderRef",
         "goType": "metadata_provider.Provider",
@@ -17782,20 +18919,6 @@
         "typescriptType": "Scanner_ScanLogger",
         "usedTypescriptType": "Scanner_ScanLogger",
         "usedStructName": "scanner.ScanLogger",
-        "required": false,
-        "nilable": true,
-        "public": true,
-        "comments": [
-          " optional"
-        ]
-      },
-      {
-        "name": "ScanSummaryLogger",
-        "jsonName": "ScanSummaryLogger",
-        "goType": "summary.ScanSummaryLogger",
-        "typescriptType": "Summary_ScanSummaryLogger",
-        "usedTypescriptType": "Summary_ScanSummaryLogger",
-        "usedStructName": "summary.ScanSummaryLogger",
         "required": false,
         "nilable": true,
         "public": true,
@@ -18092,17 +19215,6 @@
     "formattedName": "Scanner_MediaFetcherOptions",
     "package": "scanner",
     "fields": [
-      {
-        "name": "PlatformRef",
-        "jsonName": "PlatformRef",
-        "goType": "platform.Platform",
-        "typescriptType": "Platform",
-        "usedTypescriptType": "Platform",
-        "usedStructName": "platform.Platform",
-        "required": false,
-        "public": true,
-        "comments": []
-      },
       {
         "name": "MetadataProviderRef",
         "jsonName": "MetadataProviderRef",
@@ -18780,17 +19892,6 @@
         "comments": []
       },
       {
-        "name": "PlatformRef",
-        "jsonName": "PlatformRef",
-        "goType": "platform.Platform",
-        "typescriptType": "Platform",
-        "usedTypescriptType": "Platform",
-        "usedStructName": "platform.Platform",
-        "required": false,
-        "public": true,
-        "comments": []
-      },
-      {
         "name": "Logger",
         "jsonName": "Logger",
         "goType": "zerolog.Logger",
@@ -18840,18 +19941,6 @@
         "goType": "bool",
         "typescriptType": "boolean",
         "required": true,
-        "public": true,
-        "comments": []
-      },
-      {
-        "name": "ScanSummaryLogger",
-        "jsonName": "ScanSummaryLogger",
-        "goType": "summary.ScanSummaryLogger",
-        "typescriptType": "Summary_ScanSummaryLogger",
-        "usedTypescriptType": "Summary_ScanSummaryLogger",
-        "usedStructName": "summary.ScanSummaryLogger",
-        "required": false,
-        "nilable": true,
         "public": true,
         "comments": []
       },
@@ -19132,17 +20221,6 @@
         "comments": []
       },
       {
-        "name": "PlatformRef",
-        "jsonName": "PlatformRef",
-        "goType": "platform.Platform",
-        "typescriptType": "Platform",
-        "usedTypescriptType": "Platform",
-        "usedStructName": "platform.Platform",
-        "required": false,
-        "public": true,
-        "comments": []
-      },
-      {
         "name": "Logger",
         "jsonName": "Logger",
         "goType": "zerolog.Logger",
@@ -19192,18 +20270,6 @@
         "goType": "bool",
         "typescriptType": "boolean",
         "required": true,
-        "public": true,
-        "comments": []
-      },
-      {
-        "name": "ScanSummaryLogger",
-        "jsonName": "ScanSummaryLogger",
-        "goType": "summary.ScanSummaryLogger",
-        "typescriptType": "Summary_ScanSummaryLogger",
-        "usedTypescriptType": "Summary_ScanSummaryLogger",
-        "usedStructName": "summary.ScanSummaryLogger",
-        "required": false,
-        "nilable": true,
         "public": true,
         "comments": []
       },
@@ -19609,78 +20675,6 @@
         "jsonName": "LibraryPaths",
         "goType": "[]string",
         "typescriptType": "Array\u003cstring\u003e",
-        "required": false,
-        "nilable": true,
-        "public": true,
-        "comments": []
-      }
-    ],
-    "comments": []
-  },
-  {
-    "filepath": "../internal/library/summary/scan_summary.go",
-    "filename": "scan_summary.go",
-    "name": "LogType",
-    "formattedName": "Summary_LogType",
-    "package": "summary",
-    "fields": [],
-    "aliasOf": {
-      "goType": "int",
-      "typescriptType": "number",
-      "declaredValues": []
-    },
-    "comments": []
-  },
-  {
-    "filepath": "../internal/library/summary/scan_summary.go",
-    "filename": "scan_summary.go",
-    "name": "ScanSummaryLogger",
-    "formattedName": "Summary_ScanSummaryLogger",
-    "package": "summary",
-    "fields": [
-      {
-        "name": "Logs",
-        "jsonName": "Logs",
-        "goType": "[]dto.ScanSummaryLog",
-        "typescriptType": "Array\u003cScanSummaryLog\u003e",
-        "usedTypescriptType": "ScanSummaryLog",
-        "usedStructName": "dto.ScanSummaryLog",
-        "required": false,
-        "nilable": true,
-        "public": true,
-        "comments": []
-      },
-      {
-        "name": "LocalFiles",
-        "jsonName": "LocalFiles",
-        "goType": "[]dto.LocalFile",
-        "typescriptType": "Array\u003cLocalFile\u003e",
-        "usedTypescriptType": "LocalFile",
-        "usedStructName": "dto.LocalFile",
-        "required": false,
-        "nilable": true,
-        "public": true,
-        "comments": []
-      },
-      {
-        "name": "AllMedia",
-        "jsonName": "AllMedia",
-        "goType": "[]dto.NormalizedMedia",
-        "typescriptType": "Array\u003cNormalizedMedia\u003e",
-        "usedTypescriptType": "NormalizedMedia",
-        "usedStructName": "dto.NormalizedMedia",
-        "required": false,
-        "nilable": true,
-        "public": true,
-        "comments": []
-      },
-      {
-        "name": "AnimeCollection",
-        "jsonName": "AnimeCollection",
-        "goType": "platform.UnifiedCollection",
-        "typescriptType": "UnifiedCollection",
-        "usedTypescriptType": "UnifiedCollection",
-        "usedStructName": "platform.UnifiedCollection",
         "required": false,
         "nilable": true,
         "public": true,
@@ -24045,6 +25039,36 @@
         "nilable": true,
         "public": true,
         "comments": []
+      },
+      {
+        "name": "NativeAudioTracks",
+        "jsonName": "nativeAudioTracks",
+        "goType": "bool",
+        "typescriptType": "boolean",
+        "required": false,
+        "omitEmpty": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "PreferredAudioProfile",
+        "jsonName": "preferredAudioProfile",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": false,
+        "omitEmpty": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "PreferredAudioLang",
+        "jsonName": "preferredAudioLang",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": false,
+        "omitEmpty": true,
+        "public": true,
+        "comments": []
       }
     ],
     "comments": []
@@ -24220,6 +25244,16 @@
         "goType": "bool",
         "typescriptType": "boolean",
         "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "VideoCopy",
+        "jsonName": "videoCopy",
+        "goType": "bool",
+        "typescriptType": "boolean",
+        "required": false,
+        "omitEmpty": true,
         "public": true,
         "comments": []
       }
@@ -27687,41 +28721,6 @@
     "comments": []
   },
   {
-    "filepath": "../internal/platforms/jikan_platform/platform.go",
-    "filename": "platform.go",
-    "name": "Platform",
-    "formattedName": "Platform",
-    "package": "jikan_platform",
-    "fields": [],
-    "comments": []
-  },
-  {
-    "filepath": "../internal/platforms/platform/dynamic.go",
-    "filename": "dynamic.go",
-    "name": "DynamicPlatform",
-    "formattedName": "DynamicPlatform",
-    "package": "platform",
-    "fields": [
-      {
-        "name": "current",
-        "jsonName": "current",
-        "goType": "atomic.Value",
-        "typescriptType": "Value",
-        "usedTypescriptType": "Value",
-        "usedStructName": "atomic.Value",
-        "required": false,
-        "public": false,
-        "comments": [
-          " platformWrapper"
-        ]
-      }
-    ],
-    "comments": [
-      " DynamicPlatform implementa Platform y redirige atómicamente entre una",
-      " plataforma online y una offline. Reemplaza el uso de *util.Ref[Platform]."
-    ]
-  },
-  {
     "filepath": "../internal/platforms/platform/models.go",
     "filename": "models.go",
     "name": "MediaFormat",
@@ -27732,11 +28731,7 @@
       "goType": "string",
       "typescriptType": "string",
       "declaredValues": [
-        "\"TV\"",
-        "\"MOVIE\"",
-        "\"SPECIAL\"",
-        "\"OVA\"",
-        "\"ONA\""
+        "\"MOVIE\""
       ]
     },
     "comments": []
@@ -27751,13 +28746,7 @@
     "aliasOf": {
       "goType": "string",
       "typescriptType": "string",
-      "declaredValues": [
-        "\"FINISHED\"",
-        "\"RELEASING\"",
-        "\"NOT_YET_RELEASED\"",
-        "\"CANCELLED\"",
-        "\"HIATUS\""
-      ]
+      "declaredValues": []
     },
     "comments": []
   },
@@ -27799,10 +28788,7 @@
     "aliasOf": {
       "goType": "string",
       "typescriptType": "string",
-      "declaredValues": [
-        "\"ANIME\"",
-        "\"GENERAL\""
-      ]
+      "declaredValues": []
     },
     "comments": [
       " MediaKind distinguishes the content category independently of MediaType.",
@@ -28388,16 +29374,7 @@
     "aliasOf": {
       "goType": "string",
       "typescriptType": "string",
-      "declaredValues": [
-        "\"PREQUEL\"",
-        "\"SEQUEL\"",
-        "\"SPIN_OFF\"",
-        "\"SIDE_STORY\"",
-        "\"ALTERNATIVE\"",
-        "\"PARENT\"",
-        "\"SUMMARY\"",
-        "\"OTHER\""
-      ]
+      "declaredValues": []
     },
     "comments": []
   },
@@ -28698,24 +29675,8 @@
     "aliasOf": {
       "goType": "string",
       "typescriptType": "string",
-      "declaredValues": [
-        "\"CURRENT\"",
-        "\"PLANNING\"",
-        "\"COMPLETED\"",
-        "\"DROPPED\"",
-        "\"PAUSED\"",
-        "\"REPEATING\""
-      ]
+      "declaredValues": []
     },
-    "comments": []
-  },
-  {
-    "filepath": "../internal/platforms/simulated_platform/simulated_platform.go",
-    "filename": "simulated_platform.go",
-    "name": "SimulatedPlatform",
-    "formattedName": "SimulatedPlatform",
-    "package": "simulated_platform",
-    "fields": [],
     "comments": []
   },
   {
@@ -28948,6 +29909,26 @@
         "required": true,
         "public": false,
         "comments": []
+      },
+      {
+        "name": "mkvSourceOpener",
+        "jsonName": "mkvSourceOpener",
+        "goType": "",
+        "typescriptType": "any",
+        "required": true,
+        "public": false,
+        "comments": []
+      },
+      {
+        "name": "llmRefiner",
+        "jsonName": "llmRefiner",
+        "goType": "SubtitleLLMRefiner",
+        "typescriptType": "SubtitleLLMRefiner",
+        "usedTypescriptType": "SubtitleLLMRefiner",
+        "usedStructName": "skipdetect.SubtitleLLMRefiner",
+        "required": true,
+        "public": false,
+        "comments": []
       }
     ],
     "comments": [
@@ -29034,6 +30015,96 @@
     ]
   },
   {
+    "filepath": "../internal/skipdetect/subtitle_parse.go",
+    "filename": "subtitle_parse.go",
+    "name": "SubEvent",
+    "formattedName": "SubEvent",
+    "package": "skipdetect",
+    "fields": [
+      {
+        "name": "Start",
+        "jsonName": "Start",
+        "goType": "float64",
+        "typescriptType": "number",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Style",
+        "jsonName": "Style",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Effect",
+        "jsonName": "Effect",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Text",
+        "jsonName": "Text",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": true,
+        "public": true,
+        "comments": [
+          " texto original (conserva tags ASS como \\k)"
+        ]
+      },
+      {
+        "name": "CleanText",
+        "jsonName": "CleanText",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": true,
+        "public": true,
+        "comments": [
+          " sin tags ASS {...} ni HTML \u003c...\u003e, espacios normalizados"
+        ]
+      },
+      {
+        "name": "Format",
+        "jsonName": "Format",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": true,
+        "public": true,
+        "comments": [
+          " \"ass\" | \"srt\" | \"vtt\""
+        ]
+      },
+      {
+        "name": "IsKaraoke",
+        "jsonName": "IsKaraoke",
+        "goType": "bool",
+        "typescriptType": "boolean",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "HasMusic",
+        "jsonName": "HasMusic",
+        "goType": "bool",
+        "typescriptType": "boolean",
+        "required": true,
+        "public": true,
+        "comments": []
+      }
+    ],
+    "comments": [
+      " SubEvent es una línea/cue de subtítulo normalizada entre formatos (ASS, SRT, VTT)."
+    ]
+  },
+  {
     "filepath": "../internal/skipdetect/types.go",
     "filename": "types.go",
     "name": "Theme",
@@ -29088,6 +30159,349 @@
       " este paquete (no en api/animethemes) para que el cliente concreto lo produzca",
       " sin que skipdetect dependa del paquete HTTP: skipdetect define el contrato,",
       " api/animethemes lo implementa."
+    ]
+  },
+  {
+    "filepath": "../internal/skipdetect/types.go",
+    "filename": "types.go",
+    "name": "SubSourceInfo",
+    "formattedName": "SubSourceInfo",
+    "package": "skipdetect",
+    "fields": [
+      {
+        "name": "Origin",
+        "jsonName": "origin",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": true,
+        "public": true,
+        "comments": [
+          " \"extsubs\" | \"cache\" | \"mkv-cued\" | \"ondemand\" | \"none\""
+        ]
+      },
+      {
+        "name": "Format",
+        "jsonName": "format",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": true,
+        "public": true,
+        "comments": [
+          " \"ass\" | \"srt\" | \"vtt\" | \"\""
+        ]
+      },
+      {
+        "name": "TrackName",
+        "jsonName": "trackName",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": false,
+        "omitEmpty": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Language",
+        "jsonName": "language",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": false,
+        "omitEmpty": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "EventCount",
+        "jsonName": "eventCount",
+        "goType": "int",
+        "typescriptType": "number",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Notes",
+        "jsonName": "notes",
+        "goType": "[]string",
+        "typescriptType": "Array\u003cstring\u003e",
+        "required": false,
+        "omitEmpty": true,
+        "nilable": true,
+        "public": true,
+        "comments": []
+      }
+    ],
+    "comments": [
+      " SubSourceInfo describe la pista y origen de subtítulos leídos para un episodio."
+    ]
+  },
+  {
+    "filepath": "../internal/skipdetect/types.go",
+    "filename": "types.go",
+    "name": "SegmentDiagnosis",
+    "formattedName": "SegmentDiagnosis",
+    "package": "skipdetect",
+    "fields": [
+      {
+        "name": "Start",
+        "jsonName": "start",
+        "goType": "float64",
+        "typescriptType": "number",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "End",
+        "jsonName": "end",
+        "goType": "float64",
+        "typescriptType": "number",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Confidence",
+        "jsonName": "confidence",
+        "goType": "float64",
+        "typescriptType": "number",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Signals",
+        "jsonName": "signals",
+        "goType": "[]string",
+        "typescriptType": "Array\u003cstring\u003e",
+        "required": false,
+        "nilable": true,
+        "public": true,
+        "comments": []
+      }
+    ],
+    "comments": [
+      " SegmentDiagnosis describe un segmento detectado (OP, Recap, ED o Preview) y",
+      " las señales que lo justifican."
+    ]
+  },
+  {
+    "filepath": "../internal/skipdetect/types.go",
+    "filename": "types.go",
+    "name": "EpisodeDiagnosis",
+    "formattedName": "EpisodeDiagnosis",
+    "package": "skipdetect",
+    "fields": [
+      {
+        "name": "EpisodeNumber",
+        "jsonName": "episodeNumber",
+        "goType": "int",
+        "typescriptType": "number",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "SagaKey",
+        "jsonName": "sagaKey",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": false,
+        "omitEmpty": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Duration",
+        "jsonName": "duration",
+        "goType": "float64",
+        "typescriptType": "number",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Source",
+        "jsonName": "source",
+        "goType": "SubSourceInfo",
+        "typescriptType": "SubSourceInfo",
+        "usedTypescriptType": "SubSourceInfo",
+        "usedStructName": "skipdetect.SubSourceInfo",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Op",
+        "jsonName": "op",
+        "goType": "SegmentDiagnosis",
+        "typescriptType": "SegmentDiagnosis",
+        "usedTypescriptType": "SegmentDiagnosis",
+        "usedStructName": "skipdetect.SegmentDiagnosis",
+        "required": false,
+        "omitEmpty": true,
+        "nilable": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Recap",
+        "jsonName": "recap",
+        "goType": "SegmentDiagnosis",
+        "typescriptType": "SegmentDiagnosis",
+        "usedTypescriptType": "SegmentDiagnosis",
+        "usedStructName": "skipdetect.SegmentDiagnosis",
+        "required": false,
+        "omitEmpty": true,
+        "nilable": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Ed",
+        "jsonName": "ed",
+        "goType": "SegmentDiagnosis",
+        "typescriptType": "SegmentDiagnosis",
+        "usedTypescriptType": "SegmentDiagnosis",
+        "usedStructName": "skipdetect.SegmentDiagnosis",
+        "required": false,
+        "omitEmpty": true,
+        "nilable": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Preview",
+        "jsonName": "preview",
+        "goType": "SegmentDiagnosis",
+        "typescriptType": "SegmentDiagnosis",
+        "usedTypescriptType": "SegmentDiagnosis",
+        "usedStructName": "skipdetect.SegmentDiagnosis",
+        "required": false,
+        "omitEmpty": true,
+        "nilable": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Warnings",
+        "jsonName": "warnings",
+        "goType": "[]string",
+        "typescriptType": "Array\u003cstring\u003e",
+        "required": false,
+        "omitEmpty": true,
+        "nilable": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "NeedsFallback",
+        "jsonName": "needsFallback",
+        "goType": "bool",
+        "typescriptType": "boolean",
+        "required": true,
+        "public": true,
+        "comments": []
+      }
+    ],
+    "comments": [
+      " EpisodeDiagnosis es el resultado explicable del diagnóstico de skips por subtítulos."
+    ]
+  },
+  {
+    "filepath": "../internal/skipdetect/types.go",
+    "filename": "types.go",
+    "name": "SagaSkipProfile",
+    "formattedName": "SagaSkipProfile",
+    "package": "skipdetect",
+    "fields": [
+      {
+        "name": "SagaKey",
+        "jsonName": "sagaKey",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "SampleEpisodes",
+        "jsonName": "sampleEpisodes",
+        "goType": "[]int",
+        "typescriptType": "Array\u003cnumber\u003e",
+        "required": false,
+        "nilable": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "OpStyles",
+        "jsonName": "opStyles",
+        "goType": "[]string",
+        "typescriptType": "Array\u003cstring\u003e",
+        "required": false,
+        "omitEmpty": true,
+        "nilable": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "EdStyles",
+        "jsonName": "edStyles",
+        "goType": "[]string",
+        "typescriptType": "Array\u003cstring\u003e",
+        "required": false,
+        "omitEmpty": true,
+        "nilable": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "RecapPhrases",
+        "jsonName": "recapPhrases",
+        "goType": "[]string",
+        "typescriptType": "Array\u003cstring\u003e",
+        "required": false,
+        "omitEmpty": true,
+        "nilable": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "PreviewPhrases",
+        "jsonName": "previewPhrases",
+        "goType": "[]string",
+        "typescriptType": "Array\u003cstring\u003e",
+        "required": false,
+        "omitEmpty": true,
+        "nilable": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "TypicalOpDurSec",
+        "jsonName": "typicalOpDurSec",
+        "goType": "float64",
+        "typescriptType": "number",
+        "required": false,
+        "omitEmpty": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "TypicalEdDurSec",
+        "jsonName": "typicalEdDurSec",
+        "goType": "float64",
+        "typescriptType": "number",
+        "required": false,
+        "omitEmpty": true,
+        "public": true,
+        "comments": []
+      }
+    ],
+    "comments": [
+      " SagaSkipProfile resume estilos, frases de activación y duraciones aprendidas",
+      " automáticamente desde episodios representativos de una misma saga/temporada."
     ]
   },
   {

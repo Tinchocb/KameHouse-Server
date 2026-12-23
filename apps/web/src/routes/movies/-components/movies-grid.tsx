@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, useLayoutEffect, useMemo, useCallback, memo } from "react"
 import { m } from "framer-motion"
+import { useReducedMotion } from "@/hooks/use-reduced-motion"
 import { Link } from "@tanstack/react-router"
 import { Button, ButtonAnatomy } from "@/components/ui/button"
 import { cn } from "@/components/ui/core/styling"
@@ -43,9 +44,9 @@ function columnsForWidth(width: number): number {
 const ROW_BOTTOM_PADDING = 24
 // Hasta este número de títulos la grilla es una lista normal (Tab, buscar en la
 // página y lectores de pantalla ven todo); por encima se virtualiza por filas, y las
-// filas fuera de pantalla no están en el DOM. Bajado de 150 a 12 para que Películas
-// monte solo las filas cercanas (ver la medición de la entrada en el informe).
-const VIRTUALIZE_FROM = 12
+// filas fuera de pantalla no están en el DOM. Con bibliotecas chicas (< 60 títulos)
+// virtualizar desmontaba y remontaba tarjetas con cada scroll.
+const VIRTUALIZE_FROM = 60
 
 /** Esqueleto con la geometría de la grilla real: mismas columnas y ficha lateral 3-col */
 function MoviesGridSkeleton({ columns }: { columns: number }) {
@@ -76,8 +77,10 @@ export const MoviesGrid = memo(function MoviesGrid({
     addedBaseline,
 }: MoviesGridProps) {
     const wrapperRef = useRef<HTMLDivElement | null>(null)
+    const gridMotionRef = useRef<HTMLDivElement | null>(null)
     const observerRef = useRef<ResizeObserver | null>(null)
     const scrollerRef = useRef<HTMLElement | null>(null)
+    const reduceMotion = useReducedMotion()
 
     // Seeded from the viewport rather than a fixed desktop guess: the old
     // useState(5) rendered five hairline columns on a phone until a ResizeObserver
@@ -113,6 +116,20 @@ export const MoviesGrid = memo(function MoviesGrid({
         }, 800)
         return () => clearTimeout(timer)
     }, [filterKey])
+
+    useLayoutEffect(() => {
+        if (filterKey <= 0 || reduceMotion) return
+        const el = gridMotionRef.current
+        if (!el || typeof el.animate !== "function") return
+        const anim = el.animate(
+            [
+                { opacity: 0.48, transform: "translate3d(0, 6px, 0)" },
+                { opacity: 1, transform: "translate3d(0, 0, 0)" },
+            ],
+            { duration: 220, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+        )
+        return () => anim.cancel()
+    }, [filterKey, reduceMotion])
 
     // El contenedor se mide aunque todavía no haya datos: así el esqueleto ya
     // trae las columnas definitivas. Callback ref y no efecto de montaje para no
@@ -218,8 +235,8 @@ export const MoviesGrid = memo(function MoviesGrid({
                 ref={shouldAnimateEntrance ? undefined : revealRef}
                 data-reveal-key={`movie:${entry.mediaId ?? itemIndex}`}
                 className={virtualized || isAboveFold
-                    ? "h-full relative hover:z-20 transition-[transform,opacity] duration-300"
-                    : "h-full [content-visibility:auto] relative hover:z-20 transition-[transform,opacity] duration-300"
+                    ? "h-full relative hover:z-20 transition-[transform,opacity] duration-base ease-smooth-out"
+                    : "h-full [content-visibility:auto] relative hover:z-20 transition-[transform,opacity] duration-base ease-smooth-out"
                 }
                 style={virtualized || isAboveFold ? undefined : { containIntrinsicSize: `auto ${cardHeight}px` }}
             >
@@ -231,7 +248,7 @@ export const MoviesGrid = memo(function MoviesGrid({
                     index={shouldAnimateEntrance ? itemIndex : undefined}
                     initial={shouldAnimateEntrance ? "hidden" : false}
                     isNew={isNewlyAdded(entry, baseline, now)}
-                    priority={isAboveFold}
+                    priority={false}
                     onClick={handleMovieClick}
                     onHoverCard={handleHoverCard}
                 />
@@ -277,6 +294,7 @@ export const MoviesGrid = memo(function MoviesGrid({
                     </m.div>
                 ) : virtualized ? (
                     <div
+                        ref={gridMotionRef}
                         className="relative w-full"
                         style={{ height: `${virtualizer.getTotalSize()}px` }}
                     >
@@ -300,6 +318,7 @@ export const MoviesGrid = memo(function MoviesGrid({
                     </div>
                 ) : (
                     <div
+                        ref={gridMotionRef}
                         className="grid w-full gap-x-4.5 gap-y-6 items-start"
                         style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
                     >

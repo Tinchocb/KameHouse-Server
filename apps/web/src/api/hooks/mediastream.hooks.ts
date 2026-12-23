@@ -1,4 +1,6 @@
-import { useServerMutation, useServerQuery } from "@/api/client/requests"
+import { ApiError, buildApiQuery, useServerMutation, useServerQuery } from "@/api/client/requests"
+import { setServerSession } from "@/api/client/auth"
+import { errorText } from "@/api/client/error-messages"
 import {
     PreloadMediastreamMediaContainer_Variables,
     RequestMediastreamMediaContainer_Variables,
@@ -7,7 +9,7 @@ import { API_ENDPOINTS } from "@/api/generated/endpoints"
 import { Mediastream_MediaContainer } from "@/api/generated/types"
 import { parseMediaContainer } from "@/api/client/schemas"
 import { logger } from "@/lib/helpers/debug"
-import { useQueryClient } from "@tanstack/react-query"
+import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 
 export function useRequestMediastreamMediaContainer(variables: Partial<RequestMediastreamMediaContainer_Variables>, enabled: boolean) {
@@ -42,13 +44,106 @@ export function useRequestMediastreamMediaContainer(variables: Partial<RequestMe
 // warmOnly es opcional para el cliente: el bool de Go vale false si no viene.
 type PreloadMediastreamVariables = Omit<PreloadMediastreamMediaContainer_Variables, "warmOnly"> & { warmOnly?: boolean }
 
-export function usePreloadMediastreamMediaContainer() {
-    return useServerMutation<boolean, PreloadMediastreamVariables>({
+const PRELOAD_CACHE_TTL_MS = 15_000
+const MAX_PRELOAD_CACHE_ENTRIES = 100
+
+const preloadInFlight = new Map<string, Promise<boolean | undefined>>()
+const preloadCompleted = new Map<string, { value: boolean | undefined; expiresAt: number }>()
+let preloadCacheEpoch = 0
+
+/** Limpia las cachés de deduplicación de preload para aislar tests unitarios. */
+export function resetMediastreamPreloadCacheForTests(): void {
+    preloadCacheEpoch += 1
+    preloadInFlight.clear()
+    preloadCompleted.clear()
+}
+
+function getPreloadCacheKey(variables: PreloadMediastreamVariables): string {
+    return JSON.stringify([
+        variables.path,
+        variables.streamType,
+        variables.audioStreamIndex,
+        variables.preferredAudioLang ?? "",
+        Boolean(variables.warmOnly),
+    ])
+}
+
+function prunePreloadCache(now: number): void {
+    for (const [key, entry] of preloadCompleted) {
+        if (now >= entry.expiresAt) {
+            preloadCompleted.delete(key)
+        }
+    }
+    while (preloadCompleted.size >= MAX_PRELOAD_CACHE_ENTRIES) {
+        const oldestKey = preloadCompleted.keys().next().value
+        if (oldestKey === undefined) break
+        preloadCompleted.delete(oldestKey)
+    }
+}
+
+function preloadMediastreamMediaContainer(variables: PreloadMediastreamVariables): Promise<boolean | undefined> {
+    const key = getPreloadCacheKey(variables)
+    const now = Date.now()
+    const cached = preloadCompleted.get(key)
+    if (cached) {
+        if (now < cached.expiresAt) {
+            return Promise.resolve(cached.value)
+        }
+        preloadCompleted.delete(key)
+    }
+
+    const existing = preloadInFlight.get(key)
+    if (existing) {
+        return existing
+    }
+
+    const epoch = preloadCacheEpoch
+    const request = buildApiQuery<boolean, PreloadMediastreamVariables>({
         endpoint: API_ENDPOINTS.MEDIASTREAM.PreloadMediastreamMediaContainer.endpoint,
         method: API_ENDPOINTS.MEDIASTREAM.PreloadMediastreamMediaContainer.methods[0],
+        data: variables,
+    })
+        .then((result) => {
+            if (epoch === preloadCacheEpoch) {
+                const completedAt = Date.now()
+                prunePreloadCache(completedAt)
+                preloadCompleted.set(key, {
+                    value: result,
+                    expiresAt: completedAt + PRELOAD_CACHE_TTL_MS,
+                })
+            }
+            return result
+        })
+        .finally(() => {
+            if (preloadInFlight.get(key) === request) {
+                preloadInFlight.delete(key)
+            }
+        })
+
+    preloadInFlight.set(key, request)
+    return request
+}
+
+export function usePreloadMediastreamMediaContainer() {
+    return useMutation<boolean | undefined, ApiError, PreloadMediastreamVariables>({
         mutationKey: [API_ENDPOINTS.MEDIASTREAM.PreloadMediastreamMediaContainer.key],
+        mutationFn: preloadMediastreamMediaContainer,
         onSuccess: async () => {
             logger("MEDIASTREAM").success("Preloaded mediastream media container")
+        },
+        onError: (error) => {
+            const isUnauth =
+                error.status === 401 ||
+                error.data === "UNAUTHENTICATED" ||
+                (typeof error.data === "object" &&
+                    error.data !== null &&
+                    (error.data as Record<string, unknown>).error === "UNAUTHENTICATED")
+            if (isUnauth) {
+                toast.error("Sesión no autorizada o expirada", { id: "mutation-err-unauth" })
+                setServerSession(null)
+            } else {
+                toast.error(errorText(error, "No se pudo precargar el stream"))
+            }
         },
     })
 }

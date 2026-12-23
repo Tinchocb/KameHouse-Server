@@ -36,7 +36,21 @@ func GetHashFromPath(path string) (string, error) {
 	return sha, nil
 }
 
-// stableURL devuelve la URL sin los parámetros de autenticación.
+// driveLoopbackPlayPath es la ruta interna con la que ffprobe y ffmpeg leen un archivo de Drive.
+const driveLoopbackPlayPath = "/api/v1/drive/play"
+
+// Origen con el que se calcula el hash de esas URLs. El esquema, el host y el puerto dependen
+// de cómo arrancó el servidor (43211 en el escritorio, 43212 en desarrollo, otro si el puerto
+// estaba ocupado, https con TLS) y no identifican el archivo: lo identifican fileId y revision.
+// Sin normalizarlo, cada cambio de puerto volvía a correr ffprobe y a sacar los keyframes. Es
+// el origen por defecto, así las cachés ya creadas con él conservan su hash.
+const (
+	driveHashScheme = "http"
+	driveHashHost   = "127.0.0.1:43211"
+)
+
+// stableURL devuelve la URL sin los parámetros de autenticación y, si es la URL interna de
+// Drive, con el origen normalizado.
 func stableURL(raw string) string {
 	u, err := url.Parse(raw)
 	if err != nil {
@@ -47,6 +61,9 @@ func stableURL(raw string) string {
 		q.Del(p)
 	}
 	u.RawQuery = q.Encode()
+	if u.Path == driveLoopbackPlayPath {
+		u.Scheme, u.Host = driveHashScheme, driveHashHost
+	}
 	return u.String()
 }
 

@@ -13,6 +13,7 @@ import { useSound } from "@/hooks/use-sound"
 import { useThemeSettings } from "@/lib/theme/theme-hooks"
 import { usePerformanceStore, selectIsHeavyEffectsAllowed } from "@/lib/hardware/performance-store"
 import { heroItemVariants, useMotionTier } from "@/components/ui/kinetics"
+import { MOTION_DURATION } from "@/components/ui/kinetics/tokens"
 import type { SwimlaneItem } from "./swimlane"
 
 import { ERAS, ERA_COLOR_MAP, ERA_DEFAULTS, type EraId, getEraFromItem, isMovieItem } from "./media-spotlight-helpers"
@@ -25,10 +26,11 @@ import { getServerBaseUrl } from "@/api/client/server-url"
 import { SpotlightEraNav } from "./spotlight/spotlight-era-nav"
 import { HERO_AURA_CLASS } from "@/lib/config/hero-stage"
 import { SpotlightHero } from "./spotlight/spotlight-hero"
+import { DeferredMount } from "@/components/shared/deferred-mount"
 import { HERO_ROTATION_MS } from "./spotlight/hero-carousel-dots"
 import { SpotlightLowerHub } from "./spotlight/spotlight-lower-hub"
 import { useIsClassicMode, useIsMinimalistMode } from "@/lib/theme/use-classic-mode"
-import { useUIStore } from "@/lib/store"
+import { useUIStore } from "@/lib/stores/ui-store"
 
 interface MediaSpotlightProps {
     items: SwimlaneItem[]
@@ -38,12 +40,12 @@ interface MediaSpotlightProps {
 
 /**
  * Entrada de página (solo tier full, solo al montar): nav de eras → hero → hub
- * suben en cascada de 60ms con el spring de entrada de heroItemVariants. El
+ * suben en cascada de 40ms con el spring de entrada de heroItemVariants. El
  * contenedor no anima nada propio; solo orquesta.
  */
 const spotlightEntranceVariants: Variants = {
     hidden: {},
-    visible: { transition: { staggerChildren: 0.06 } },
+    visible: { transition: { staggerChildren: MOTION_DURATION.stagger } },
 }
 
 const ERA_SERIES_ID_MAP: Record<EraId, number> = {
@@ -142,12 +144,11 @@ export const MediaSpotlight = React.memo(function MediaSpotlight({ items, onNavi
     }, [items])
 
     const availableEras = React.useMemo(() => {
-        if (isMinimalist) return [...ERAS]
         return ERAS.filter(era => {
             const data = categorizedData[era.id]
             return data && (data.series !== null || data.movies.length > 0)
         })
-    }, [categorizedData, isMinimalist])
+    }, [categorizedData])
 
     const preferredEraId = React.useMemo(() => eraIdFromThemeEra(themeSettings.themeEra), [themeSettings.themeEra])
 
@@ -170,13 +171,12 @@ export const MediaSpotlight = React.memo(function MediaSpotlight({ items, onNavi
         return DRAGON_BALL_SAGAS[activeEraSeriesId] || []
     }, [activeEraSeriesId])
 
-    // Condición general: las sagas solo se muestran cuando la serie esté al 100% en la biblioteca (en minimalista se muestran siempre para navegación rápida)
+    // Condición general: las sagas solo se muestran cuando la serie esté al 100% en la biblioteca
     const isSeriesComplete = Boolean(activeSeries?.isSeriesComplete)
     const activeEraSagas = React.useMemo(() => {
-        if (isMinimalist) return rawEraSagas
         if (!isSeriesComplete) return []
         return rawEraSagas
-    }, [isMinimalist, isSeriesComplete, rawEraSagas])
+    }, [isSeriesComplete, rawEraSagas])
 
     // Películas de la era activa (no dependen del 100% de la serie).
     const activeEraMovies = React.useMemo(() => {
@@ -229,27 +229,26 @@ export const MediaSpotlight = React.memo(function MediaSpotlight({ items, onNavi
         })
     }, [])
 
-    // Consolidated: Auto-rotate + Predictive prewarm + Init
+    // Precarga predictiva en idle: solo la siguiente era del carrusel (no las 12 imágenes a la vez).
     React.useEffect(() => {
-        // 2. Predictive prewarm: siguiente era primero (rotación en 8s) + resto en el mismo idle
-        if (availableEras.length > 1) {
-            const curIdx = availableEras.findIndex(e => e.id === activeEraId)
-            const ordered = availableEras.slice(curIdx + 1).concat(availableEras.slice(0, curIdx + 1))
-            const urls: (string | null | undefined)[] = []
-            for (const era of ordered) {
-                const series = categorizedData[era.id]?.series
-                urls.push(
-                    getLargeResImage(series?.backdropUrl || ERA_DEFAULTS[era.id]?.backdropUrl),
-                    getMediumResImage(series?.image || ERA_DEFAULTS[era.id]?.posterUrl),
-                )
-            }
-            prewarmImages(urls)
-        }
+        if (availableEras.length <= 1) return
+        const curIdx = availableEras.findIndex(e => e.id === activeEraId)
+        const nextEra = availableEras[(curIdx + 1) % availableEras.length]
+        if (!nextEra) return
+        const series = categorizedData[nextEra.id]?.series
+        prewarmImages([
+            getLargeResImage(series?.backdropUrl || ERA_DEFAULTS[nextEra.id]?.backdropUrl),
+            getMediumResImage(series?.image || ERA_DEFAULTS[nextEra.id]?.posterUrl),
+        ])
+    }, [activeEraId, availableEras, categorizedData])
 
-        // 3. Auto-rotate: con barra de progreso la dirige onCycleComplete de los
-        //    dots; este intervalo solo cubre equipos sin heavy effects.
+    // Auto-rotate + Init
+    React.useEffect(() => {
+        // Auto-rotate: con barra de progreso la dirige onCycleComplete de los
+        // dots; en Minimalista (sin dots) o equipos sin heavy effects la dirige este intervalo.
         let intervalId: ReturnType<typeof setInterval> | null = null
-        if (availableEras.length > 1 && !reduceMotion && !isHeavyAllowed) {
+        const dotsDriveRotation = !isMinimalist && isHeavyAllowed
+        if (availableEras.length > 1 && !reduceMotion && !dotsDriveRotation) {
             intervalId = setInterval(() => {
                 if (document.visibilityState === "hidden") return
                 if (isUserInteractingRef.current || videoActiveRef.current) return
@@ -258,7 +257,7 @@ export const MediaSpotlight = React.memo(function MediaSpotlight({ items, onNavi
             }, HERO_ROTATION_MS)
         }
 
-        // 4. Initialize era on first load
+        // Initialize era on first load
         if (!initializedRef.current && items.length > 0) {
             initializedRef.current = true
             setActiveEraId(initialEraId)
@@ -268,15 +267,13 @@ export const MediaSpotlight = React.memo(function MediaSpotlight({ items, onNavi
             if (intervalId) clearInterval(intervalId)
         }
     }, [
-        activeEraId,
-        availableEras,
         availableEras.length,
         reduceMotion,
         isHeavyAllowed,
+        isMinimalist,
         advanceEra,
-        categorizedData,
-        items,
-        initialEraId
+        items.length,
+        initialEraId,
     ])
 
     const cleanDescription = React.useMemo(() => {
@@ -355,13 +352,8 @@ export const MediaSpotlight = React.memo(function MediaSpotlight({ items, onNavi
             {/* Ambient Aura Background (solo en tema Por era) */}
             <div className={HERO_AURA_CLASS}>
                 {!isMinimalist && !isClassic && colors && (
-                    <m.div
-                        key={activeEraId + "_outer_aura"}
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        exit={{ opacity: 0 }}
-                        transition={{ duration: 0.5, ease: "easeOut" }}
-                        className="absolute inset-0 pointer-events-none overflow-hidden transform-gpu will-change-[opacity]"
+                    <div
+                        className="absolute inset-0 pointer-events-none overflow-hidden"
                         style={{
                             background: `radial-gradient(ellipse 80% 60% at 75% 30%, color-mix(in srgb, ${colors.accent} 18%, transparent) 0%, transparent 70%)`,
                         }}
@@ -388,11 +380,8 @@ export const MediaSpotlight = React.memo(function MediaSpotlight({ items, onNavi
                     effectiveBackdropSrc={effectiveBackdropSrc}
                     colors={colors}
                     currentEraConfig={currentEraConfig}
-                    activeEraSagas={activeEraSagas}
-                    activeEraSeriesId={activeEraSeriesId}
                     backdropRef={heroBackdropRef}
                     onNavigateHero={handleHeroNavigate}
-                    onNavigateSaga={handleSagaNavigate}
                     availableEras={availableEras}
                     onSelectEra={handleEraSelect}
                     isPaused={isUserInteracting || videoActive}
@@ -400,23 +389,25 @@ export const MediaSpotlight = React.memo(function MediaSpotlight({ items, onNavi
                 />
             </m.div>
 
-            {/* 3. Lower Hub con switch Sagas / Películas (visible si hay contenido) */}
+            {/* 3. Lower Hub con switch Sagas / Películas (visible si hay contenido; diferido bajo el pliegue) */}
             {(activeEraSagas.length > 0 || activeEraMovies.length > 0) && (
             <m.div variants={entranceBlock} className="relative z-10 w-full pt-4 md:pt-6">
-                <SpotlightLowerHub
-                    activeEraId={activeEraId}
-                    direction={direction}
-                    colors={colors}
-                    activeEraSagas={activeEraSagas}
-                    activeEraMovies={activeEraMovies}
-                    activeSeries={activeSeries}
-                    activeEraSeriesId={activeEraSeriesId}
-                    activeAnimeEntry={activeAnimeEntry}
-                    serverBase={serverBase}
-                    onNavigateSaga={handleSagaNavigate}
-                    onNavigateMovie={onNavigate}
-                    onHoverSound={playHoverSound}
-                />
+                <DeferredMount heightKey="home-lower-hub" fallbackHeight="340px">
+                    <SpotlightLowerHub
+                        activeEraId={activeEraId}
+                        direction={direction}
+                        colors={colors}
+                        activeEraSagas={activeEraSagas}
+                        activeEraMovies={activeEraMovies}
+                        activeSeries={activeSeries}
+                        activeEraSeriesId={activeEraSeriesId}
+                        activeAnimeEntry={activeAnimeEntry}
+                        serverBase={serverBase}
+                        onNavigateSaga={handleSagaNavigate}
+                        onNavigateMovie={onNavigate}
+                        onHoverSound={playHoverSound}
+                    />
+                </DeferredMount>
             </m.div>
             )}
         </m.section>

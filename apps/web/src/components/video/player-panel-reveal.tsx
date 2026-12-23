@@ -3,6 +3,7 @@ import { m, AnimatePresence, useIsPresent, type Transition, type HTMLMotionProps
 import { IconUiClose } from "@/components/ui/icons"
 import { cn } from "@/components/ui/core/styling"
 import { useReducedMotion } from "@/components/ui/kinetics/hooks"
+import { MOTION_DURATION, MOTION_EASE } from "@/components/ui/kinetics/tokens"
 import { useFocusTrap } from "@/hooks/use-focus-trap"
 import { PLAYER_GLASS, PLAYER_ICON_BTN } from "./player-theme"
 import { shouldDismissPanelDrag } from "./player-touch"
@@ -19,13 +20,21 @@ interface PlayerPanelRevealProps {
 /** Velo del panel. Sigue montado hasta que el panel termina de salir (framer desmonta
  * el fragmento entero), así que mientras sale (useIsPresent en false) deja pasar los
  * clics al video en lugar de tragárselos. */
-function PanelBackdrop({ onClose, transition }: { onClose: () => void; transition: Transition }) {
+function PanelBackdrop({
+    onClose,
+    transition,
+    exitTransition,
+}: {
+    onClose: () => void
+    transition: Transition
+    exitTransition: Transition
+}) {
     const isPresent = useIsPresent()
     return (
         <m.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
+            exit={{ opacity: 0, transition: exitTransition }}
             transition={transition}
             onClick={onClose}
             className={cn(
@@ -93,7 +102,14 @@ export function PlayerPanelReveal({
                     <PanelBackdrop
                         key="panel-backdrop"
                         onClose={onClose}
-                        transition={prefersReducedMotion ? { duration: 0.15 } : { duration: 0.25, ease: "easeOut" }}
+                        transition={{
+                            duration: prefersReducedMotion ? MOTION_DURATION.quick : MOTION_DURATION.base,
+                            ease: MOTION_EASE.smoothOut,
+                        }}
+                        exitTransition={{
+                            duration: MOTION_DURATION.quick,
+                            ease: MOTION_EASE.smoothOut,
+                        }}
                     />
 
                     {/* Sliding Panel */}
@@ -110,9 +126,12 @@ export function PlayerPanelReveal({
                         // PanelSurface controla la interacción por presencia, incluso al reabrir
                         // durante la salida. La animación solo controla propiedades visuales.
                         exit={prefersReducedMotion
-                            ? { opacity: 0, transition: { duration: 0.15 } }
-                            : { x: "110%", transition: { duration: 0.35, ease: [0.32, 0.72, 0, 1] } }}
-                        transition={{ duration: prefersReducedMotion ? 0.15 : 0.4, ease: [0.32, 0.72, 0, 1] }}
+                            ? { opacity: 0, transition: { duration: MOTION_DURATION.quick } }
+                            : { x: "110%", transition: { duration: MOTION_DURATION.medium, ease: MOTION_EASE.drawer } }}
+                        transition={{
+                            duration: prefersReducedMotion ? MOTION_DURATION.quick : MOTION_DURATION.slow,
+                            ease: MOTION_EASE.drawer,
+                        }}
                         drag={isCoarse && !prefersReducedMotion ? "x" : false}
                         dragDirectionLock
                         dragConstraints={{ left: 0, right: 0 }}

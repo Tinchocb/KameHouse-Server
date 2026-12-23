@@ -3,6 +3,32 @@ import type { Models_Settings } from "@/api/generated/types"
 import { usePlayerStore, useUIStore } from "@/lib/store"
 import { usePerformanceStore } from "@/lib/hardware/performance-store"
 import { normalizeThemePreference } from "@/lib/theme/themes-registry"
+import type { AspectRatioMode } from "@/components/video/video-aspect"
+
+const VALID_ASPECT_RATIOS = new Set<AspectRatioMode>(["contain", "fill", "cover", "16/9", "21/9"])
+
+function parseAspectRatioBySeries(raw: unknown): Record<number, AspectRatioMode> | null {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null
+    const out: Record<number, AspectRatioMode> = {}
+    for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+        const id = Number(k)
+        if (!Number.isFinite(id) || id <= 0) continue
+        if (typeof v === "string" && VALID_ASPECT_RATIOS.has(v as AspectRatioMode)) {
+            out[id] = v as AspectRatioMode
+        }
+    }
+    return out
+}
+
+function serializeAspectRatioBySeries(map: Record<number, AspectRatioMode>): Record<string, AspectRatioMode> {
+    const out: Record<string, AspectRatioMode> = {}
+    for (const [k, v] of Object.entries(map)) {
+        if (VALID_ASPECT_RATIOS.has(v)) {
+            out[k] = v
+        }
+    }
+    return out
+}
 
 export function syncStoresWithSettings(data: Partial<SettingsFormInput>) {
     if (!data) return
@@ -27,6 +53,19 @@ export function syncStoresWithSettings(data: Partial<SettingsFormInput>) {
         }
         if (lib.marathonMode !== undefined && lib.marathonMode !== playerState.marathonMode) {
             playerUpdates.marathonMode = lib.marathonMode
+        }
+        const serverAspectMap = parseAspectRatioBySeries(lib.aspectRatioBySeries)
+        if (serverAspectMap && Object.keys(serverAspectMap).length > 0) {
+            const mergedMap: Record<number, AspectRatioMode> = {
+                ...playerState.aspectRatioBySeries,
+                ...serverAspectMap,
+            }
+            const changed = Object.entries(serverAspectMap).some(
+                ([k, v]) => playerState.aspectRatioBySeries[Number(k)] !== v
+            )
+            if (changed) {
+                playerUpdates.aspectRatioBySeries = mergedMap
+            }
         }
     }
     if (data.theme) {
@@ -144,6 +183,10 @@ export function getEffectiveSettings(server: Partial<SettingsFormValues> | Model
             autoSkipOutro: base.library?.autoSkipOutro ?? playerState.autoSkipOutro ?? false,
             autoDisableSubtitlesWhenDubbed: base.library?.autoDisableSubtitlesWhenDubbed ?? playerState.autoDisableSubtitlesWhenDubbed ?? true,
             marathonMode: base.library?.marathonMode ?? playerState.marathonMode ?? false,
+            aspectRatioBySeries: {
+                ...serializeAspectRatioBySeries(playerState.aspectRatioBySeries),
+                ...(base.library?.aspectRatioBySeries ?? {}),
+            },
         },
         mediastream: {
             ...base.mediastream,

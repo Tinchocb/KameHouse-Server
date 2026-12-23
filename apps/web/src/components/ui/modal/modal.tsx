@@ -18,7 +18,7 @@ const ModalAnatomy = defineStyleAnatomy({
         "data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
         // Con prefijo: animate-in (0,2,0) fija 150 ms y le gana a la duración suelta.
         // Misma curva que el contenido: sin ella el velo usaba el `ease` por defecto de CSS.
-        "ease-smooth-out data-[state=open]:duration-normal data-[state=closed]:duration-quick",
+        "ease-smooth-out data-[state=open]:duration-base data-[state=closed]:duration-quick",
         "motion-reduce:!animate-none motion-reduce:transition-none",
     ]),
     content: cva([
@@ -27,9 +27,9 @@ const ModalAnatomy = defineStyleAnatomy({
         "shadow-[shadow:var(--glass-highlight-lg),var(--elevation-5)]",
         "data-[state=open]:animate-in data-[state=closed]:animate-out",
         "data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
-        "data-[state=closed]:zoom-out-[0.98] data-[state=open]:zoom-in-[0.98]",
-        // Entrada gradual y zoom discreto; cierre breve para devolver el contexto.
-        "ease-smooth-out data-[state=open]:duration-normal data-[state=closed]:duration-quick",
+        "data-[state=closed]:zoom-out-[0.98] data-[state=open]:zoom-in-[0.97] data-[state=open]:slide-in-from-bottom-2 data-[state=closed]:slide-out-to-bottom-1",
+        // Entrada gradual y elevación discreta; cierre breve para devolver el contexto.
+        "ease-smooth-out data-[state=open]:duration-base data-[state=closed]:duration-quick",
         "motion-reduce:!animate-none motion-reduce:transition-none",
     ]),
     close: cva([

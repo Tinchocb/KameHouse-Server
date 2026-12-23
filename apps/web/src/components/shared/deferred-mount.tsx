@@ -1,4 +1,5 @@
 import { startTransition, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react"
+import { NAV_EASING, NAV_ENTER_MS } from "./navigation-transition"
 import { whenPageEntered } from "./page-enter-signal"
 
 interface DeferredMountProps {
@@ -78,7 +79,7 @@ export function DeferredMount({ children, heightKey, fallbackHeight = "60vh", cl
         const el = ref.current
         if (immediate || !ready || !el || typeof el.animate !== "function") return
         if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return
-        const fade = el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: "cubic-bezier(0.23, 1, 0.32, 1)" })
+        const fade = el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: NAV_ENTER_MS, easing: NAV_EASING })
         return () => fade.cancel()
     }, [ready, immediate])
 

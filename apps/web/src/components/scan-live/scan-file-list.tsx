@@ -4,6 +4,7 @@ import { cn } from "@/components/ui/core/styling"
 import { Button } from "@/components/ui/button"
 import { IconButton } from "@/components/ui/button/icon-button"
 import { SegmentedControl, type SegmentedOption } from "@/components/ui/segmented-control"
+import { useIsMinimalistMode } from "@/lib/theme/use-classic-mode"
 import type { ScanFeedIcon, ScanLiveView } from "./views"
 
 const FEED_ICONS: Record<ScanFeedIcon, { icon: React.ElementType; className: string; label: string }> = {
@@ -144,7 +145,7 @@ export function ScanFileList({ views }: { views: ScanLiveView[] }) {
             )}
 
             {/* Listado */}
-            <ul className="max-h-96 overflow-y-auto divide-y divide-white/[0.04]">
+            <ul key={view.source} className="max-h-96 overflow-y-auto divide-y divide-white/[0.04] animate-fade-in [animation-duration:var(--duration-base)] [animation-timing-function:var(--ease-smooth-out)]">
                 {filtered.slice(0, RENDER_LIMIT).map(item => {
                     const { icon: Icon, className, label } = FEED_ICONS[item.icon]
                     return (
@@ -188,9 +189,10 @@ export function ScanFileList({ views }: { views: ScanLiveView[] }) {
 }
 
 function FilterChip({ label, count, active, onClick }: { label: string; count: number; active: boolean; onClick: () => void }) {
+    const isMinimalist = useIsMinimalistMode()
     return (
         <Button
-            intent={active ? "primary" : "secondary"}
+            intent={active && !isMinimalist ? "primary" : "secondary"}
             size="xs"
             aria-pressed={active}
             onClick={onClick}

@@ -10,7 +10,6 @@ import (
 	"kamehouse/internal/api/metadata_provider"
 	"kamehouse/internal/database/db"
 	"kamehouse/internal/database/models"
-	"kamehouse/internal/platforms/platform"
 	"sort"
 	"strconv"
 	"strings"
@@ -55,7 +54,6 @@ type (
 		MediaID             int
 		LocalFiles          []*LocalFile // All local files
 		Database            *db.Database
-		PlatformRef         platform.Platform
 		MetadataProviderRef metadata_provider.Provider
 		LibraryEpisodes     map[string]*models.LibraryEpisode
 		IntelligenceSvc     *IntelligenceService
@@ -88,7 +86,7 @@ func NewEntry(ctx context.Context, opts *NewEntryOptions) (*Entry, error) {
 	entry.MediaID = opts.MediaID
 	entry.IntelligenceSvc = opts.IntelligenceSvc
 
-	if opts.Database == nil || opts.PlatformRef == nil {
+	if opts.Database == nil {
 		return nil, errors.New("missing arguments when creating media entry")
 	}
 
@@ -223,7 +221,6 @@ func NewEntry(ctx context.Context, opts *NewEntryOptions) (*Entry, error) {
 			MediaID:             opts.MediaID,
 			LocalFiles:          opts.LocalFiles,
 			Database:            opts.Database,
-			PlatformRef:         opts.PlatformRef,
 			MetadataProviderRef: opts.MetadataProviderRef,
 			LibraryEpisodes:     opts.LibraryEpisodes,
 			IntelligenceSvc:     opts.IntelligenceSvc,
@@ -316,7 +313,7 @@ func (e *Entry) hydrateEntryEpisodeData(
 			}
 		}
 
-		seasonNum := lf.GetSeasonNumber()
+		seasonNum := 1
 		if lf.GetType() == LocalFileTypeSpecial {
 			seasonNum = 0
 		}
@@ -327,22 +324,46 @@ func (e *Entry) hydrateEntryEpisodeData(
 		}
 	}
 
-	// NEW LOGIC: Pad missing canonical episodes for the frontend
+	// Pad missing canonical episodes using absolute numbering for main episodes so
+	// multi-season TMDB shows (where EpisodeNumber resets per season) don't collide or duplicate Ep 1..N.
 	if animeMetadata != nil && animeMetadata.Episodes != nil {
 		for _, epMeta := range animeMetadata.Episodes {
-			// Only pad main episodes and specials (Season 0 or Season 1/2) that have an episode number
-			if epMeta.EpisodeNumber > 0 {
-				seasonNum := epMeta.SeasonNumber
-				if strings.HasPrefix(epMeta.Episode, "S") {
-					seasonNum = 0
-				} else if seasonNum == 0 {
-					seasonNum = 1 // Default main season
+			if epMeta == nil {
+				continue
+			}
+			if strings.HasPrefix(epMeta.Episode, "S") {
+				epNum := epMeta.EpisodeNumber
+				if epNum <= 0 {
+					if parsed, ok := metadata_provider.ExtractEpisodeInteger(epMeta.Episode); ok {
+						epNum = parsed
+					}
 				}
-
-				key := fmt.Sprintf("%d-%d", seasonNum, epMeta.EpisodeNumber)
+				if epNum <= 0 {
+					continue
+				}
+				key := fmt.Sprintf("0-%d", epNum)
 				if _, exists := groupedFiles[key]; !exists {
-					groupedFiles[key] = []*LocalFile{} // Empty slice for missing episode
+					groupedFiles[key] = []*LocalFile{} // Empty slice for missing special
 				}
+				continue
+			}
+
+			canonicalEp := epMeta.AbsoluteEpisodeNumber
+			if canonicalEp <= 0 {
+				if parsed, err := strconv.Atoi(epMeta.Episode); err == nil && parsed > 0 {
+					canonicalEp = parsed
+				}
+			}
+			if canonicalEp <= 0 {
+				canonicalEp = epMeta.EpisodeNumber
+			}
+			if canonicalEp <= 0 {
+				continue
+			}
+
+			key := fmt.Sprintf("1-%d", canonicalEp)
+			if _, exists := groupedFiles[key]; !exists {
+				groupedFiles[key] = []*LocalFile{} // Empty slice for missing episode
 			}
 		}
 	}
@@ -375,13 +396,20 @@ func (e *Entry) hydrateEntryEpisodeData(
 
 			var libEp *models.LibraryEpisode
 			if libraryEpisodes != nil {
-				key := fmt.Sprintf("%d-%d", seasonTarget, episodeTarget)
-				if ep, ok := libraryEpisodes[key]; ok {
-					libEp = ep
+				if seasonTarget == 0 {
+					key := fmt.Sprintf("0-%d", episodeTarget)
+					if ep, ok := libraryEpisodes[key]; ok {
+						libEp = ep
+					}
 				} else {
 					absKey := fmt.Sprintf("abs-%d", episodeTarget)
 					if ep, ok := libraryEpisodes[absKey]; ok {
 						libEp = ep
+					} else {
+						key := fmt.Sprintf("%d-%d", seasonTarget, episodeTarget)
+						if ep, ok := libraryEpisodes[key]; ok {
+							libEp = ep
+						}
 					}
 				}
 			}

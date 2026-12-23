@@ -41,6 +41,7 @@ describe("classifyNavigation", () => {
     it("entre pestañas principales da el sentido según el orden de la barra", () => {
         expect(classifyNavigation("/home", "/series")).toEqual({ kind: "tab", direction: 1 })
         expect(classifyNavigation("/settings", "/chronology")).toEqual({ kind: "tab", direction: -1 })
+        expect(classifyNavigation("/home/", "/series/")).toEqual({ kind: "tab", direction: 1 })
     })
 
     it("de ficha a ficha o entre rutas fuera de la barra es estándar", () => {

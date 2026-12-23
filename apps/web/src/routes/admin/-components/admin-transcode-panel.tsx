@@ -27,6 +27,14 @@ function formatGb(bytes: number | undefined): string {
     return ((bytes || 0) / 1024 / 1024 / 1024).toFixed(1)
 }
 
+export function formatAppMemory(bytes: number | undefined): string {
+    const value = bytes || 0
+    if (value < 1024 * 1024 * 1024) {
+        return `${Math.round(value / 1024 / 1024)} MB`
+    }
+    return `${(value / 1024 / 1024 / 1024).toFixed(2)} GB`
+}
+
 export function AdminRowSkeletons({ count }: { count: number }) {
     return (
         <>
@@ -104,9 +112,9 @@ export function AdminTranscodePanel({ trStats }: { trStats?: ReturnType<typeof u
         <>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
             {/* Motor de transcodificación */}
-            <div className="rounded-xl bg-[var(--neutral-elev-2)] border border-[var(--neutral-separator)] border-t-[var(--glass-border-top)] shadow-[shadow:var(--double-bezel-ring)] p-5 flex flex-col gap-4.5 [@media(hover:hover)_and_(pointer:fine)]:hover:border-[var(--neutral-separator)] transition-[background-color,border-color] duration-base ease-smooth-out">
+            <div className="rounded-2xl bg-[var(--neutral-elev-2)] border border-[var(--neutral-separator)] border-t-[var(--glass-border-top)] shadow-[shadow:var(--double-bezel-ring)] p-5 flex flex-col gap-4.5 [@media(hover:hover)_and_(pointer:fine)]:hover:border-[var(--neutral-separator)] transition-[background-color,border-color] duration-base ease-smooth-out">
                 <div className="flex items-center justify-between">
-                    <h3 className="text-xs font-bold text-on-surface">Motor de reproducción</h3>
+                    <h3 className="text-sm font-bold text-on-surface">Motor de reproducción</h3>
                     <span className={cn(
                         "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold border",
                         stats?.transcoderInitialized
@@ -148,11 +156,14 @@ export function AdminTranscodePanel({ trStats }: { trStats?: ReturnType<typeof u
                 </div>
             </div>
 
-            {/* Sistema */}
-            <div className="rounded-xl bg-[var(--neutral-elev-2)] border border-[var(--neutral-separator)] border-t-[var(--glass-border-top)] shadow-[shadow:var(--double-bezel-ring)] p-5 flex flex-col gap-4.5 [@media(hover:hover)_and_(pointer:fine)]:hover:border-[var(--neutral-separator)] transition-[background-color,border-color] duration-base ease-smooth-out">
-                <h3 className="text-xs font-bold text-on-surface">Sistema</h3>
+            {/* Consumo de la app */}
+            <div className="rounded-2xl bg-[var(--neutral-elev-2)] border border-[var(--neutral-separator)] border-t-[var(--glass-border-top)] shadow-[shadow:var(--double-bezel-ring)] p-5 flex flex-col gap-4.5 [@media(hover:hover)_and_(pointer:fine)]:hover:border-[var(--neutral-separator)] transition-[background-color,border-color] duration-base ease-smooth-out">
+                <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-sm font-bold text-on-surface">Consumo de la app</h3>
+                    <span className="text-xs font-medium text-label-2">Servidor y FFmpeg</span>
+                </div>
                 <StatBar
-                    label="CPU"
+                    label="CPU de la app"
                     value={system?.cpuPercent || 0}
                     max={100}
                     display={`${(system?.cpuPercent || 0).toFixed(1)}%`}
@@ -161,20 +172,23 @@ export function AdminTranscodePanel({ trStats }: { trStats?: ReturnType<typeof u
                     label="Memoria (RAM)"
                     value={system?.memoryUsed || 0}
                     max={system?.memoryTotal || 1}
-                    display={`${formatGb(system?.memoryUsed)} / ${formatGb(system?.memoryTotal)} GB`}
+                    display={`${formatAppMemory(system?.memoryUsed)} / ${formatGb(system?.memoryTotal)} GB`}
                     color="hsl(var(--brand-accent))"
                 />
             </div>
 
             {/* GPU (solo si nvidia-smi respondió) */}
-            <div className="rounded-xl bg-[var(--neutral-elev-2)] border border-[var(--neutral-separator)] border-t-[var(--glass-border-top)] shadow-[shadow:var(--double-bezel-ring)] p-5 flex flex-col gap-4.5 [@media(hover:hover)_and_(pointer:fine)]:hover:border-[var(--neutral-separator)] transition-[background-color,border-color] duration-base ease-smooth-out">
-                <h3 className="text-xs font-bold text-on-surface">GPU · NVIDIA</h3>
+            <div className="rounded-2xl bg-[var(--neutral-elev-2)] border border-[var(--neutral-separator)] border-t-[var(--glass-border-top)] shadow-[shadow:var(--double-bezel-ring)] p-5 flex flex-col gap-4.5 [@media(hover:hover)_and_(pointer:fine)]:hover:border-[var(--neutral-separator)] transition-[background-color,border-color] duration-base ease-smooth-out">
+                <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-sm font-bold text-on-surface">GPU · NVIDIA</h3>
+                    <span className="text-xs font-medium text-label-2">Solo procesos de la app</span>
+                </div>
                 {gpu ? (
                     <>
-                        <StatBar label="Uso de GPU" value={gpu.utilization} max={100} display={`${gpu.utilization}%`} />
-                        <StatBar label="Codificador NVENC" value={gpu.encoder} max={100} display={`${gpu.encoder}%`} color="var(--status-success)" />
+                        <StatBar label="Uso de GPU (app)" value={gpu.utilization} max={100} display={`${gpu.utilization}%`} />
+                        <StatBar label="Codificador NVENC (app)" value={gpu.encoder} max={100} display={`${gpu.encoder}%`} color="var(--status-success)" />
                         <StatBar
-                            label="VRAM"
+                            label="VRAM (app)"
                             value={gpu.memoryUsed}
                             max={gpu.memoryTotal || 1}
                             display={`${gpu.memoryUsed} / ${gpu.memoryTotal} MB`}

@@ -152,7 +152,7 @@ func BuildQualityLadder(info *videofile.MediaInfo) []QualityLadderEntry {
 
 	// whether the source can be transmuxed (copied) as the "original"
 	// h264 baseline/main/high at standard levels is universally playable
-	canTransmux := isTransmuxableVideo(info.Video)
+	canTransmux := IsTransmuxableVideo(info.Video)
 
 	// Transmuxable source: the only tier is a stream copy (no encode at all).
 	// No lower tiers, to prevent the player from requesting them in parallel
@@ -231,9 +231,12 @@ func StartQuality(info *videofile.MediaInfo) Quality {
 	return ladder[0].Quality
 }
 
-// isTransmuxableVideo returns true if the codec can be directly copied
+// IsTransmuxableVideo returns true if the codec can be directly copied
 // into an HLS mpegts container without re-encoding and be playable in browsers.
-func isTransmuxableVideo(video *videofile.Video) bool {
+func IsTransmuxableVideo(video *videofile.Video) bool {
+	if video == nil {
+		return false
+	}
 	codec := strings.ToLower(video.Codec)
 
 	// 10-bit and 12-bit videos (like High 10 Profile or HDR) are not widely supported

@@ -167,17 +167,17 @@ func CompareFingerprints(f1, f2 []int) MatchWindow {
 }
 
 // ValidOpWindow rechaza ventanas de OP absurdas antes de persistirlas: una OP
-// arranca dentro de los primeros 6 minutos y dura entre 55 y 130 s. Es la última
+// arranca dentro de los primeros 6 minutos y dura entre 45 y 140 s. Es la última
 // barrera contra un falso positivo que se propague a toda la temporada (como
 // pasó con el detector legacy).
 func ValidOpWindow(start, end float64) bool {
 	d := end - start
-	return start >= 0 && start <= 360 && d >= 55 && d <= 130
+	return start >= 0 && start <= 360 && d >= 45 && d <= 140
 }
 
-// ValidEdWindow rechaza ventanas de ED absurdas: un ED dura entre 55 y 130 s y
+// ValidEdWindow rechaza ventanas de ED absurdas: un ED dura entre 45 y 140 s y
 // arranca dentro de los últimos 8 minutos del archivo.
 func ValidEdWindow(start, end, fileDur float64) bool {
 	d := end - start
-	return d >= 55 && d <= 130 && start >= fileDur-480 && end <= fileDur+2
+	return start >= 0 && d >= 45 && d <= 140 && start >= fileDur-480 && end <= fileDur+2
 }

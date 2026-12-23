@@ -1,6 +1,7 @@
 import * as React from "react"
 import { cn } from "@/components/ui/core/styling"
 import { AnimatedTooltip } from "@/components/ui/kinetics"
+import { localImage } from "@/lib/helpers/images"
 
 // Tratamiento único de "personaje" para toda la ruta de series.
 // Receta canónica: la tile del CharacterCarousel (rounded-xl, hover con glow de
@@ -40,7 +41,8 @@ export function CharacterAvatar({ name, avatarUrl, roleTag, className, onSelect 
     const [imgError, setImgError] = React.useState(false)
     const handleSelect = () => onSelect?.(name)
     const tooltipText = roleTag ? `${name} · ${roleTag}` : `Ver detalles de ${name}`
-    const showImage = Boolean(avatarUrl) && !imgError
+    const resolvedAvatarUrl = localImage(avatarUrl)
+    const showImage = Boolean(resolvedAvatarUrl) && !imgError
 
     return (
         <AnimatedTooltip content={tooltipText} side="top">
@@ -62,11 +64,12 @@ export function CharacterAvatar({ name, avatarUrl, roleTag, className, onSelect 
                         "transition-[border-color,box-shadow,transform] duration-base ease-smooth-out"
                     )}
                 >
-                    {showImage && avatarUrl ? (
+                    {showImage ? (
                         <img
-                            src={avatarUrl}
+                            src={resolvedAvatarUrl}
                             alt={name}
                             loading="lazy"
+                            decoding="async"
                             onError={() => setImgError(true)}
                             className="w-full h-full object-cover motion-safe:[@media(hover:hover)_and_(pointer:fine)]:group-hover:scale-105 transition-transform duration-base ease-smooth-out transform-gpu"
                         />

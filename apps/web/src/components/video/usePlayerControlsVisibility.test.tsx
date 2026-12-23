@@ -38,4 +38,36 @@ describe("autoocultado de controles", () => {
         view.unmount()
         expect(vi.getTimerCount()).toBe(0)
     })
+
+    it("respeta un hideDelayMs personalizado de 5000 ms", async () => {
+        const { result } = renderHook(() => usePlayerControlsVisibility({ isPlaying: true, hideDelayMs: 5000 }))
+        await act(async () => {})
+        act(() => vi.advanceTimersByTime(3000))
+        expect(result.current.controlsVisible).toBe(true)
+        act(() => vi.advanceTimersByTime(2000))
+        expect(result.current.controlsVisible).toBe(false)
+    })
+
+    it("con hideDelayMs=0 (Nunca) no programa timers y mantiene visibles los controles", async () => {
+        const { result } = renderHook(() => usePlayerControlsVisibility({ isPlaying: true, hideDelayMs: 0 }))
+        await act(async () => {})
+        expect(vi.getTimerCount()).toBe(0)
+        act(() => vi.advanceTimersByTime(60_000))
+        expect(result.current.controlsVisible).toBe(true)
+    })
+
+    it("cambiar hideDelayMs de 3000 a 0 cancela el timer pendiente y mantiene visibles los controles", async () => {
+        const { result, rerender } = renderHook(
+            ({ hideDelayMs }: { hideDelayMs: number }) => usePlayerControlsVisibility({ isPlaying: true, hideDelayMs }),
+            { initialProps: { hideDelayMs: 3000 } }
+        )
+        await act(async () => {})
+        expect(vi.getTimerCount()).toBe(1)
+        act(() => vi.advanceTimersByTime(2000))
+        rerender({ hideDelayMs: 0 })
+        await act(async () => {})
+        expect(vi.getTimerCount()).toBe(0)
+        act(() => vi.advanceTimersByTime(10_000))
+        expect(result.current.controlsVisible).toBe(true)
+    })
 })

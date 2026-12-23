@@ -3,6 +3,14 @@ import type React from "react"
 
 export const CONTROLS_HIDE_DELAY_MS = 3000
 
+export const CONTROLS_HIDE_DELAY_OPTIONS = [
+    { label: "2 s", value: 2000 },
+    { label: "3 s", value: 3000 },
+    { label: "5 s", value: 5000 },
+    { label: "10 s", value: 10000 },
+    { label: "Nunca", value: 0 },
+] as const
+
 export function hasFocusedPlayerControls() {
     return document.activeElement?.closest(
         ".player-top-bar, .player-bottom-bar"
@@ -13,7 +21,13 @@ export function hasFocusedPlayerControls() {
  * Visibilidad de los controles con auto-ocultado mientras se reproduce, y estado
  * del panel de ajustes (que bloquea el auto-ocultado mientras está abierto).
  */
-export function usePlayerControlsVisibility({ isPlaying }: { isPlaying: boolean }) {
+export function usePlayerControlsVisibility({
+    isPlaying,
+    hideDelayMs = CONTROLS_HIDE_DELAY_MS,
+}: {
+    isPlaying: boolean
+    hideDelayMs?: number
+}) {
     const [controlsVisible, setControlsVisible] = useState(true)
     const [isSettingsOpen, setIsSettingsOpenState] = useState(false)
     // Mirror ref so the auto-hide setTimeout callback always sees the current value
@@ -33,6 +47,10 @@ export function usePlayerControlsVisibility({ isPlaying }: { isPlaying: boolean 
         setControlsVisible(true)
         if (controlsTimeoutRef.current) {
             clearTimeout(controlsTimeoutRef.current)
+            controlsTimeoutRef.current = null
+        }
+        if (hideDelayMs <= 0) {
+            return
         }
         controlsTimeoutRef.current = setTimeout(() => {
             // No retirar controles mientras se usan con teclado o hay un menú abierto.
@@ -40,8 +58,8 @@ export function usePlayerControlsVisibility({ isPlaying }: { isPlaying: boolean 
                 setControlsVisible(false)
                 setIsSettingsOpen(false)
             }
-        }, CONTROLS_HIDE_DELAY_MS)
-    }, [isPlaying, setIsSettingsOpen])
+        }, hideDelayMs)
+    }, [isPlaying, hideDelayMs, setIsSettingsOpen])
 
     // Rearma el temporizador al empezar/pausar la reproducción.
     useEffect(() => {

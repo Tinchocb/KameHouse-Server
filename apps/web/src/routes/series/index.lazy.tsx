@@ -302,6 +302,24 @@ function SeriesFullscreenIndex() {
         }
     }, [effectiveSelectedId, selectedId, isHorizontal, reduceMotion]);
 
+    const activeViewVariants = useMemo(() => {
+        if (reduceMotion) {
+            return {
+                initial: { opacity: 1 },
+                animate: { opacity: 1 },
+                exit: { opacity: 1, transition: { duration: 0 } },
+            };
+        }
+        if (isMinimalist || !allowGlowFx) {
+            return {
+                initial: { opacity: 0 },
+                animate: { opacity: 1, transition: { duration: 0.18, ease: [0.23, 1, 0.32, 1] as const } },
+                exit: { opacity: 0, transition: { duration: 0.09, ease: [0.23, 1, 0.32, 1] as const } },
+            };
+        }
+        return viewSwapVariants;
+    }, [reduceMotion, isMinimalist, allowGlowFx]);
+
     if (isError && !collection) return <LibraryErrorState error={error} onRetry={() => { void refetch(); }} />;
 
     const loadingList = isLoading && allSeries.length === 0;
@@ -337,7 +355,7 @@ function SeriesFullscreenIndex() {
             <AnimatePresence mode="wait" initial={false}>
             {view === 'shelf' && !isMobile ? (
                 /* ═══════════════════════ VISTA VHS SHELF (desktop, mismo stage que Home/Películas) ═══════════════════════ */
-                <PresenceSurface key="shelf" variants={viewSwapVariants} initial="initial" animate="animate" exit="exit" className="relative z-10 w-full">
+                <PresenceSurface key="shelf" variants={activeViewVariants} initial="initial" animate="animate" exit="exit" className="relative z-10 w-full">
                 <div
                     className={cn(
                         "vhs-shelf-stage w-full relative z-10 flex flex-col rounded-hero overflow-hidden flex-none",
@@ -439,7 +457,7 @@ function SeriesFullscreenIndex() {
                 </PresenceSurface>
             ) : (
                 /* ═══════════════════════ VISTA TARJETAS HORIZONTALES (cintas apiladas) ═══════════════════════ */
-                <PresenceSurface key="cards" variants={viewSwapVariants} initial="initial" animate="animate" exit="exit" className="w-full max-w-content-desktop mx-auto pt-2 pb-16 px-2 sm:px-4 lg:px-6">
+                <PresenceSurface key="cards" variants={activeViewVariants} initial="initial" animate="animate" exit="exit" className="w-full max-w-content-desktop mx-auto pt-2 pb-16 px-2 sm:px-4 lg:px-6">
                     {loadingList ? <SpineListPlaceholder /> : !hasList ? (emptyLibrary) : (
                         <ul aria-label="Colección de series" className="flex flex-col gap-3.5 sm:gap-4 lg:gap-5">
                             {displayedList.map((item, i) => (

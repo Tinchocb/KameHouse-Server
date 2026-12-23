@@ -31,6 +31,7 @@ export function getClientCapabilities(): Mediastream_ClientCapabilities {
             eac3: false,
             dts: false,
             matroska: false,
+            nativeAudioTracks: false,
         }
         return cached
     }
@@ -61,6 +62,7 @@ export function getClientCapabilities(): Mediastream_ClientCapabilities {
         eac3: canPlay(video, 'audio/mp4; codecs="ec-3"'),
         dts: canPlay(video, 'audio/mp4; codecs="dtsc"'),
         matroska,
+        nativeAudioTracks: supportsNativeAudioTracks(),
     }
     return cached
 }

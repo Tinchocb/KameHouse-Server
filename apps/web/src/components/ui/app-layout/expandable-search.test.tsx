@@ -14,7 +14,7 @@ describe('búsqueda compacta: selección accesible', () => {
         render(tree())
         const trigger = screen.getByRole('button', { name: 'Buscar' })
         fireEvent.click(trigger)
-        const input = screen.getByRole('combobox')
+        const input = await screen.findByRole('combobox')
         input.focus()
         const results = screen.getByRole('listbox')
         fireEvent.keyDown(input, { key: 'Escape' })
@@ -25,10 +25,10 @@ describe('búsqueda compacta: selección accesible', () => {
         await waitFor(() => expect(screen.getByRole('listbox').closest('[inert]')).toBeNull())
         expect(screen.getByRole('listbox')).toBe(results)
     })
-    it('mantiene foco en el input y expone exactamente la opción que Enter activa', () => {
+    it('mantiene foco en el input y expone exactamente la opción que Enter activa', async () => {
         render(tree())
         fireEvent.click(screen.getByRole('button', { name: 'Buscar' }))
-        const input = screen.getByRole('combobox')
+        const input = await screen.findByRole('combobox')
         input.focus()
         expect(input).toHaveAttribute('aria-expanded', 'true')
         expect(screen.getByRole('listbox').id).toBe(input.getAttribute('aria-controls'))
@@ -41,11 +41,11 @@ describe('búsqueda compacta: selección accesible', () => {
         fireEvent.keyDown(input, { key: 'Enter' })
         expect(mocks.navigate).toHaveBeenCalledWith({ to: '/movies/$movieId', params: { movieId: '2' } })
     })
-    it('resetea selección con resultados nuevos, anuncia carga/vacío y cierra con Escape', () => {
+    it('resetea selección con resultados nuevos, anuncia carga/vacío y cierra con Escape', async () => {
         const original = mocks.search.results
         const view = render(tree())
         fireEvent.click(screen.getByRole('button', { name: 'Buscar' }))
-        const input = screen.getByRole('combobox')
+        const input = await screen.findByRole('combobox')
         fireEvent.keyDown(input, { key: 'ArrowDown' })
         mocks.search.results = [...original].reverse()
         view.rerender(tree())
@@ -62,5 +62,41 @@ describe('búsqueda compacta: selección accesible', () => {
         expect(screen.getByRole('status')).toHaveTextContent('0 resultados')
         fireEvent.keyDown(input, { key: 'Escape' })
         mocks.search.results = original
+    })
+
+    it('sanea entradas corruptas en localStorage y protege removeItem ante errores de almacenamiento', async () => {
+        const prevQuery = mocks.search.query
+        const prevActive = mocks.search.isSearchActive
+        mocks.search.query = ''
+        mocks.search.isSearchActive = false
+        localStorage.setItem(
+            'kamehouse_recent_searches',
+            JSON.stringify([123, null, {}, '   ', 'Broly', ' broly ', 'Bardock']),
+        )
+
+        const removeSpy = vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => {
+            throw new DOMException('Storage disabled', 'SecurityError')
+        })
+
+        try {
+            render(tree())
+            fireEvent.click(screen.getByRole('button', { name: 'Buscar' }))
+            await screen.findByRole('combobox')
+
+            expect(screen.getByRole('button', { name: 'Broly' })).toBeInTheDocument()
+            expect(screen.getByRole('button', { name: 'Bardock' })).toBeInTheDocument()
+            expect(screen.queryByText('123')).toBeNull()
+
+            // "Borrar todo" no debe lanzar aunque localStorage.removeItem falle
+            expect(() => {
+                fireEvent.click(screen.getByRole('button', { name: 'Borrar las búsquedas recientes' }))
+            }).not.toThrow()
+            expect(screen.queryByRole('button', { name: 'Broly' })).toBeNull()
+        } finally {
+            removeSpy.mockRestore()
+            localStorage.removeItem('kamehouse_recent_searches')
+            mocks.search.query = prevQuery
+            mocks.search.isSearchActive = prevActive
+        }
     })
 })

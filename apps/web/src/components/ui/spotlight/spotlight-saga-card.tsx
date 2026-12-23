@@ -137,11 +137,9 @@ export const SpotlightSagaCard = React.memo(function SpotlightSagaCard({
             {...motionProps}
             animate={detectedTier === "off" ? { opacity: 1, y: 0, scale: 1, transition: { duration: 0 } } : undefined}
             onMouseEnter={onHover}
-            className={cn("spotlight-saga-card group relative flex flex-col overflow-hidden border border-[var(--surface-content-border)] bg-[color-mix(in_srgb,var(--surface-content)_82%,transparent)] backdrop-blur-[var(--blur-overlay-sm)] focus-within:ring-2 focus-within:ring-brand-accent cursor-pointer select-none rounded-2xl outline-none shrink-0 w-full", className)}
+            className={cn("spotlight-saga-card group relative flex flex-col overflow-hidden border border-[var(--surface-content-border)] bg-[color-mix(in_srgb,var(--surface-content)_94%,transparent)] focus-within:ring-2 focus-within:ring-brand-accent cursor-pointer select-none rounded-2xl outline-none shrink-0 w-full", className)}
             style={{
                 "--saga-accent": sagaColor.accent,
-                "--saga-border": sagaColor.border,
-                "--saga-glow": sagaColor.glow,
                 "--saga-text": sagaColor.text,
             } as React.CSSProperties}
         >
@@ -164,7 +162,7 @@ export const SpotlightSagaCard = React.memo(function SpotlightSagaCard({
                 {/* Botón Play esquinado en hover (sin degradados oscuros ni chips que tapen el dibujo) */}
                 <div
                     aria-hidden
-                    className="absolute right-3 bottom-3 opacity-0 translate-y-1.5 [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-100 motion-safe:[@media(hover:hover)_and_(pointer:fine)]:group-hover:translate-y-0 group-focus-visible:opacity-100 group-has-[:focus-visible]:opacity-100 motion-safe:group-focus-visible:translate-y-0 motion-safe:group-has-[:focus-visible]:translate-y-0 transition-[opacity,transform] duration-200 z-20 pointer-events-none"
+                    className="absolute right-3 bottom-3 opacity-0 translate-y-1.5 [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-100 motion-safe:[@media(hover:hover)_and_(pointer:fine)]:group-hover:translate-y-0 group-focus-visible:opacity-100 group-has-[:focus-visible]:opacity-100 motion-safe:group-focus-visible:translate-y-0 motion-safe:group-has-[:focus-visible]:translate-y-0 transition-[opacity,transform] duration-quick ease-out-strong z-20 pointer-events-none"
                 >
                     <span
                         className="saga-play-cta w-10 h-10 rounded-full flex items-center justify-center bg-white text-black shadow-[shadow:var(--shadow-play-cta)] transition-transform duration-fast ease-out-strong motion-safe:[@media(hover:hover)_and_(pointer:fine)]:group-hover:scale-[1.02]"

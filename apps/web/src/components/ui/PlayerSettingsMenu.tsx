@@ -14,7 +14,7 @@ import { QualitySettings } from "./player-settings/QualitySettings"
 import { PlaybackSettings } from "./player-settings/PlaybackSettings"
 import { audioTrackName, subtitleTrackName } from "./player-settings/track-labels"
 import { PLAYER_ICON_BTN, PLAYER_ICON_BTN_ACTIVE } from "@/components/video/player-theme"
-import { IconMediaQueue, IconStatusMonitorPlay } from "@/components/ui/icons"
+import { IconMediaQueue, IconNavigationList, IconStatusMonitorPlay } from "@/components/ui/icons"
 
 type SettingsView = "main" | "audio" | "subtitles" | "quality" | "playback" | "image"
 
@@ -30,6 +30,7 @@ export function PlayerSettingsMenu({
     panelContainer,
     variant = "all",
     title,
+    onOpenEpisodes,
     onOpenQueue,
     onOpenInMpv,
     mpvPending = false,
@@ -66,6 +67,8 @@ export function PlayerSettingsMenu({
     onAutoDisableSubtitlesWhenDubbedChange,
     marathonMode = false,
     onMarathonModeChange,
+    controlsHideDelayMs,
+    onControlsHideDelayMsChange,
     mediaId,
     mediaFormat,
 }: PlayerSettingsMenuProps) {
@@ -207,7 +210,8 @@ export function PlayerSettingsMenu({
         autoSkipIntro ? "intro" : null,
         autoSkipOutro ? "créditos" : null,
     ].filter(Boolean).join(" y ")
-    const isMovieFormat = mediaFormat?.toUpperCase() === "MOVIE"
+    const formatUpper = mediaFormat?.toUpperCase()
+    const isMovieFormat = formatUpper === "MOVIE" || formatUpper === "SPECIAL" || formatUpper === "OVA"
     const rateLabel = Math.abs(playbackRate - 1) < 0.001 ? null : `${playbackRate}x`
     const playbackSummary = (!isMovieFormat && marathonMode)
         ? ["Maratón", rateLabel].filter(Boolean).join(" · ")
@@ -216,7 +220,9 @@ export function PlayerSettingsMenu({
     const hasQualityOptions = hlsLevels.length > 0 || sources.length > 0
     const qualityValue = hlsLevels.length > 0
         ? (activeHlsLevel === -1 ? "Automática" : (hlsLevels.find(l => l.index === activeHlsLevel)?.label ?? "Automática"))
-        : (currentSourceType === "transcode" ? "Convertido" : "Original")
+        : (currentSourceType === "transcode"
+            ? (sources.find(s => s.type === "transcode")?.title === "Direct Stream" ? "Direct Stream" : "Convertido")
+            : "Original")
 
     const isMedia = variant === "media"
     const isMore = variant === "more"
@@ -255,8 +261,16 @@ export function PlayerSettingsMenu({
             {/* ── MAIN MENU ───────────────────────────────── */}
             {!isMedia && view === "main" && (
                 <SettingsLayout title={menuTitle} titleId={viewTitleId} onClose={() => setIsOpen(false)}>
-                    {(onOpenQueue || onOpenInMpv) && (
+                    {(onOpenEpisodes || onOpenQueue || onOpenInMpv) && (
                         <div className="mb-1.5 pb-1.5 border-b border-[var(--neutral-separator)]" role="group" aria-label="Acciones de reproducción">
+                            {onOpenEpisodes && (
+                                <MenuButton
+                                    icon={<IconNavigationList className="w-4 h-4" />}
+                                    label="Episodios"
+                                    onClick={() => { setIsOpen(false); onOpenEpisodes() }}
+                                    rightElement={<kbd className="text-xs font-mono text-label-2">E</kbd>}
+                                />
+                            )}
                             {onOpenQueue && (
                                 <MenuButton
                                     icon={<IconMediaQueue className="w-4 h-4" />}
@@ -279,7 +293,7 @@ export function PlayerSettingsMenu({
                     {isMore && (
                         <MenuButton
                             icon={<IconMediaForward className="w-4 h-4" />}
-                            label="Velocidad y maratón"
+                            label={isMovieFormat ? "Reproducción" : "Velocidad y maratón"}
                             value={playbackSummary}
                             onClick={() => setView("playback")}
                         />
@@ -460,7 +474,7 @@ export function PlayerSettingsMenu({
             {/* ── REPRODUCCIÓN ───────────────────────────── */}
             {view === "playback" && (
                 <SettingsLayout
-                    title={isMore ? "Velocidad y maratón" : "Reproducción"}
+                    title={isMore && !isMovieFormat ? "Velocidad y maratón" : "Reproducción"}
                     titleId={viewTitleId}
                     onBack={() => setView("main")}
                     onClose={() => setIsOpen(false)}
@@ -478,6 +492,8 @@ export function PlayerSettingsMenu({
                         onAutoDisableSubtitlesWhenDubbedChange={onAutoDisableSubtitlesWhenDubbedChange ?? (() => {})}
                         marathonMode={marathonMode}
                         onMarathonModeChange={onMarathonModeChange}
+                        controlsHideDelayMs={controlsHideDelayMs}
+                        onControlsHideDelayMsChange={onControlsHideDelayMsChange}
                         mediaFormat={mediaFormat}
                         mediaId={mediaId}
                     />

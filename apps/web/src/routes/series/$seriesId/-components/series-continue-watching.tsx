@@ -30,14 +30,14 @@ export function SeriesContinueWatching({
     return (
         <section
             aria-label={`Continuar viendo episodio ${continueWatching.episodeNumber}: ${continueWatching.title}`}
-            className={cn("w-full relative z-10", className)}
+            className={cn("w-full relative z-10 animate-slide-up [animation-duration:var(--duration-base)] [animation-timing-function:var(--ease-smooth-out)] motion-reduce:animate-none", className)}
         >
             {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- el teclado lo cubre el botón interno */}
             <div
                 onClick={onResume}
                 className={cn(
                     "sectionbar sectionbar-strong rounded-2xl group/continue relative w-full flex items-center gap-3.5 sm:gap-5 p-3 sm:p-4 select-none text-left cursor-pointer",
-                    "transition-[transform,border-color] duration-fast ease-out-strong [@media(hover:hover)_and_(pointer:fine)]:hover:border-white/25 motion-safe:active:scale-[0.985]",
+                    "transition-[transform,border-color,box-shadow] duration-base ease-smooth-out [@media(hover:hover)_and_(pointer:fine)]:hover:border-white/25 [@media(hover:hover)_and_(pointer:fine)]:hover:shadow-elevation-3 motion-safe:active:scale-[0.985]",
                 )}
             >
                 {/* Destino de teclado y lectores de pantalla. Antes la tarjeta era role="button"

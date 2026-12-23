@@ -1,4 +1,9 @@
 import React, { useState, useEffect, useCallback } from "react"
+import {
+    exitPlaybackFullscreen,
+    isPlaybackFullscreen,
+    requestPlaybackFullscreen,
+} from "./playback-fullscreen"
 
 type WebkitVideo = HTMLVideoElement & { webkitEnterFullscreen?: () => void }
 
@@ -22,11 +27,11 @@ export function usePlayerFullscreen({ containerRef, videoRef, setGlobalFullscree
         const video = videoRef.current as WebkitVideo | null
         if (!container) return
 
-        if (!document.fullscreenElement) {
-            if (container.requestFullscreen) {
-                container.requestFullscreen()
-                    .then(() => setIsFullscreen(true))
-                    .catch((err) => console.error("Error entering fullscreen:", err))
+        if (!isPlaybackFullscreen()) {
+            const webkitContainer = container as HTMLElement & { webkitRequestFullscreen?: () => void }
+            if (typeof container.requestFullscreen === "function" || typeof webkitContainer.webkitRequestFullscreen === "function") {
+                requestPlaybackFullscreen(container)
+                setIsFullscreen(true)
             } else if (video?.webkitEnterFullscreen) {
                 try {
                     video.webkitEnterFullscreen()
@@ -36,29 +41,27 @@ export function usePlayerFullscreen({ containerRef, videoRef, setGlobalFullscree
                 }
             }
         } else {
-            if (document.exitFullscreen) {
-                document.exitFullscreen()
-                    .then(() => setIsFullscreen(false))
-            }
+            exitPlaybackFullscreen()
+            setIsFullscreen(false)
         }
     }, [containerRef, videoRef])
 
     useEffect(() => {
         const handleFullscreenChange = () => {
-            const isFs = Boolean(document.fullscreenElement)
+            const isFs = isPlaybackFullscreen()
             setIsFullscreen(isFs)
             setGlobalFullscreen(isFs)
         }
         document.addEventListener("fullscreenchange", handleFullscreenChange)
+        document.addEventListener("webkitfullscreenchange", handleFullscreenChange)
         // VideoPlayer entra a pantalla completa al montar y este hook carga después (lazy):
         // sin sincronizar acá se perdía ese evento y el botón/atajo F quedaba un paso desfasado.
         handleFullscreenChange()
         return () => {
             document.removeEventListener("fullscreenchange", handleFullscreenChange)
+            document.removeEventListener("webkitfullscreenchange", handleFullscreenChange)
             setGlobalFullscreen(false)
-            if (document.fullscreenElement) {
-                document.exitFullscreen().catch(err => console.error("Error exiting fullscreen on unmount:", err))
-            }
+            exitPlaybackFullscreen()
         }
     }, [setGlobalFullscreen])
 

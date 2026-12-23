@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest"
 import { useState } from "react"
-import { render, screen, fireEvent } from "@testing-library/react"
+import { render, screen, fireEvent, act, waitFor } from "@testing-library/react"
 import { LazyMotion, domAnimation } from "framer-motion"
 import { usePerformanceStore } from "@/lib/hardware/performance-store"
 import { SegmentedControl, type SegmentedControlProps } from "./segmented-control"
@@ -194,5 +194,81 @@ describe("SegmentedControl y el perfil de ahorro", () => {
         usePerformanceStore.setState({ performanceProfile: "eco" })
         renderControl()
         expect(pillOf(/Sagas/)?.style.borderRadius).toBe("")
+    })
+})
+
+describe("SegmentedControl: atributos de superficie/tono y tooltip en iconOnly", () => {
+    afterEach(() => {
+        vi.useRealTimers()
+    })
+
+    it("refleja data-surface y data-tone en el contenedor raíz", () => {
+        const { rerender } = render(
+            <LazyMotion features={domAnimation}>
+                <SegmentedControl<Mode>
+                    options={options}
+                    value="sagas"
+                    onChange={vi.fn()}
+                    layoutId="test-attrs"
+                    aria-label="Contenido"
+                />
+            </LazyMotion>,
+        )
+        const group = screen.getByRole("radiogroup", { name: "Contenido" })
+        expect(group).toHaveAttribute("data-surface", "glass")
+        expect(group).toHaveAttribute("data-tone", "neutral")
+
+        rerender(
+            <LazyMotion features={domAnimation}>
+                <SegmentedControl<Mode>
+                    options={options}
+                    value="sagas"
+                    onChange={vi.fn()}
+                    layoutId="test-attrs"
+                    aria-label="Contenido"
+                    surface="inset"
+                    tone="accent"
+                />
+            </LazyMotion>,
+        )
+        expect(group).toHaveAttribute("data-surface", "inset")
+        expect(group).toHaveAttribute("data-tone", "accent")
+    })
+
+    it("muestra el tooltip en iconOnly con puntero mouse tras el retardo de intención y lo oculta al salir", async () => {
+        vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
+        renderControl({ iconOnly: true })
+
+        const sagasOption = screen.getByRole("radio", { name: "Sagas" })
+        expect(screen.queryByText("Sagas")).not.toBeInTheDocument()
+
+        fireEvent.pointerEnter(sagasOption, { pointerType: "mouse" })
+        act(() => {
+            vi.advanceTimersByTime(100)
+        })
+        expect(screen.queryByText("Sagas")).not.toBeInTheDocument()
+
+        act(() => {
+            vi.advanceTimersByTime(100)
+        })
+        expect(screen.getByText("Sagas")).toBeInTheDocument()
+
+        vi.useRealTimers()
+        fireEvent.pointerLeave(sagasOption, { pointerType: "mouse" })
+        await waitFor(() => {
+            expect(screen.queryByText("Sagas")).not.toBeInTheDocument()
+        })
+    })
+
+    it("no muestra el tooltip en iconOnly con puntero táctil", () => {
+        vi.useFakeTimers()
+        renderControl({ iconOnly: true })
+
+        const moviesOption = screen.getByRole("radio", { name: "Películas" })
+        fireEvent.pointerEnter(moviesOption, { pointerType: "touch" })
+        act(() => {
+            vi.advanceTimersByTime(300)
+        })
+        expect(screen.queryByText("Películas")).not.toBeInTheDocument()
     })
 })

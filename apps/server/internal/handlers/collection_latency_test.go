@@ -19,8 +19,6 @@ import (
 	"kamehouse/internal/database/models"
 	"kamehouse/internal/database/models/dto"
 	"kamehouse/internal/library/anime"
-	"kamehouse/internal/platforms/platform"
-	"kamehouse/internal/platforms/simulated_platform"
 )
 
 // Exercises the actual collection handler and response serialization against a
@@ -60,7 +58,6 @@ func TestLibraryCollectionFixtureLatency(t *testing.T) {
 	app := &core.App{}
 	app.Database = database
 	app.Logger = &logger
-	app.Metadata.Platform = platform.NewDynamicPlatform(simulated_platform.NewSimulatedPlatform(&logger))
 	h := &Handler{App: app}
 	e := echo.New()
 	for _, delay := range []time.Duration{0, 300 * time.Millisecond} {

@@ -76,12 +76,15 @@ func run(ctx context.Context) error {
 	}()
 
 	e := core.NewEchoApp(app, &WebFS)
+	if app.Cloud.Enabled {
+		app.Logger.Info().Str("publicURL", app.Cloud.PublicURL).Msg("server: modo nube activo (sin exenciones de loopback, puerto fijo)")
+	}
 
 	if app.Flags.IsDesktopSidecar {
 		app.WSEventManager.ExitIfNoConnsAsDesktopSidecar()
 	}
 
-	bindListener, bindHost, bindPort, err := resolveBindableAddress(hostStr, portStrVal, app.Flags.IsDesktopSidecar, app.Logger)
+	bindListener, bindHost, bindPort, err := resolveBindableAddress(hostStr, portStrVal, app.Flags.IsDesktopSidecar || app.Cloud.Enabled, app.Logger)
 	if err != nil {
 		return err
 	}
@@ -104,21 +107,15 @@ func run(ctx context.Context) error {
 
 	// Add the actual listening address as an allowed origin so that direct-browser
 	// access (without the frontend dev proxy) doesn't get blocked by WebSocket
-	// CheckOrigin or HTTP CORS.
-	app.Config.Server.CorsOrigins = append(app.Config.Server.CorsOrigins, fmt.Sprintf("http://%s:%d", bindHost, bindPort))
-	if bindHost != "localhost" {
-		app.Config.Server.CorsOrigins = append(app.Config.Server.CorsOrigins, fmt.Sprintf("http://localhost:%d", bindPort))
-	}
-	if bindHost != "127.0.0.1" && bindHost != "localhost" {
-		app.Config.Server.CorsOrigins = append(app.Config.Server.CorsOrigins, fmt.Sprintf("http://127.0.0.1:%d", bindPort))
-	}
-
-	if bindHost == "0.0.0.0" || os.Getenv("KAMEHOUSE_ALLOW_LAN") == "1" || strings.EqualFold(os.Getenv("KAMEHOUSE_ALLOW_LAN"), "true") {
-		for _, ip := range util.GetLocalIPv4Addresses() {
-			origin := fmt.Sprintf("http://%s:%d", ip, bindPort)
-			app.Config.Server.CorsOrigins = append(app.Config.Server.CorsOrigins, origin)
-		}
-	}
+	// CheckOrigin or HTTP CORS. In cloud mode only KAMEHOUSE_PUBLIC_URL is allowed.
+	app.Config.Server.CorsOrigins = appendListenCorsOrigins(
+		app.Config.Server.CorsOrigins,
+		app.Cloud.Enabled,
+		bindHost,
+		bindPort,
+		allowLANFromEnv(),
+		util.GetLocalIPv4Addresses,
+	)
 
 	// Initialize routes AFTER CORS origins have been resolved and finalized!
 	handlers.InitRoutes(app, e)
@@ -172,6 +169,49 @@ func run(ctx context.Context) error {
 
 }
 
+func allowLANFromEnv() bool {
+	v := os.Getenv("KAMEHOUSE_ALLOW_LAN")
+	return v == "1" || strings.EqualFold(v, "true")
+}
+
+// appendListenCorsOrigins añade los orígenes locales/LAN asociados a la dirección real de
+// escucha. En modo nube no añade ninguno: solo el origen público (KAMEHOUSE_PUBLIC_URL)
+// resuelto por la configuración tiene permiso para CORS, escrituras y WebSocket.
+func appendListenCorsOrigins(
+	origins []string,
+	cloudEnabled bool,
+	bindHost string,
+	bindPort int,
+	allowLAN bool,
+	localIPv4Fn func() []string,
+) []string {
+	if cloudEnabled {
+		return origins
+	}
+	appendUnique := func(dst []string, candidate string) []string {
+		for _, existing := range dst {
+			if existing == candidate {
+				return dst
+			}
+		}
+		return append(dst, candidate)
+	}
+
+	origins = appendUnique(origins, fmt.Sprintf("http://%s:%d", bindHost, bindPort))
+	if bindHost != "localhost" {
+		origins = appendUnique(origins, fmt.Sprintf("http://localhost:%d", bindPort))
+	}
+	if bindHost != "127.0.0.1" && bindHost != "localhost" {
+		origins = appendUnique(origins, fmt.Sprintf("http://127.0.0.1:%d", bindPort))
+	}
+	if (bindHost == "0.0.0.0" || allowLAN) && localIPv4Fn != nil {
+		for _, ip := range localIPv4Fn() {
+			origins = appendUnique(origins, fmt.Sprintf("http://%s:%d", ip, bindPort))
+		}
+	}
+	return origins
+}
+
 func shutdownHTTPServer(ctx context.Context, srv *http.Server, logger *zerolog.Logger) {
 	if err := srv.Shutdown(ctx); err != nil {
 		logger.Error().Err(err).Msg("server shutdown error; closing remaining HTTP connections")
@@ -181,7 +221,7 @@ func shutdownHTTPServer(ctx context.Context, srv *http.Server, logger *zerolog.L
 	}
 }
 
-func resolveBindableAddress(host string, port int, isDesktopSidecar bool, logger *zerolog.Logger) (net.Listener, string, int, error) {
+func resolveBindableAddress(host string, port int, strictPort bool, logger *zerolog.Logger) (net.Listener, string, int, error) {
 	addr := fmt.Sprintf("%s:%d", host, port)
 
 	// Retry binding to the requested port a few times (helps clear TIME_WAIT from rapid restarts in dev)
@@ -220,8 +260,8 @@ func resolveBindableAddress(host string, port int, isDesktopSidecar bool, logger
 		}
 	}
 
-	if isDesktopSidecar {
-		return nil, "", 0, fmt.Errorf("port %d is busy and fallback is disabled in desktop sidecar mode", port)
+	if strictPort {
+		return nil, "", 0, fmt.Errorf("port %d is busy and fallback is disabled (sidecar de escritorio o modo nube)", port)
 	}
 
 	// If still busy, log a final warning before falling back to ephemeral port (port 0)

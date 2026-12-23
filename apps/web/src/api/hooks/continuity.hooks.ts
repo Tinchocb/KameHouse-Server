@@ -3,7 +3,12 @@ import { useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 import { ApiError, isTransientStatus, useServerMutation, useServerQuery } from "@/api/client/requests"
 import { UpdateContinuityWatchHistoryItem_Variables } from "@/api/generated/endpoint.types"
-import { Continuity_WatchHistory, Continuity_WatchHistoryItemResponse } from "@/api/generated/types"
+import {
+    Continuity_UpdateWatchHistoryItemOptions,
+    Continuity_WatchHistory,
+    Continuity_WatchHistoryItem,
+    Continuity_WatchHistoryItemResponse,
+} from "@/api/generated/types"
 import { API_ENDPOINTS } from "@/api/generated/endpoints"
 import { parseContinuityItemResponse } from "@/api/client/schemas"
 import {
@@ -24,6 +29,26 @@ interface UpdateContinuityOptions {
     background?: boolean
 }
 
+function buildUpdatedWatchHistoryItem(
+    options: Continuity_UpdateWatchHistoryItemOptions,
+    previous?: Continuity_WatchHistoryItem | null,
+    nowIso = new Date().toISOString(),
+): Continuity_WatchHistoryItem {
+    return {
+        kind: options.kind ?? previous?.kind ?? "mediastream",
+        filepath:
+            options.filepath ??
+            (previous?.episodeNumber === options.episodeNumber ? previous.filepath : undefined) ??
+            "",
+        mediaId: options.mediaId,
+        episodeNumber: options.episodeNumber,
+        currentTime: options.currentTime,
+        duration: options.duration,
+        timeAdded: previous?.timeAdded ?? nowIso,
+        timeUpdated: nowIso,
+    }
+}
+
 export function useUpdateContinuityWatchHistoryItem({ background = false }: UpdateContinuityOptions = {}) {
     const queryClient = useQueryClient()
     const mutation = useServerMutation<boolean, UpdateContinuityWatchHistoryItem_Variables>({
@@ -31,14 +56,56 @@ export function useUpdateContinuityWatchHistoryItem({ background = false }: Upda
         method: API_ENDPOINTS.CONTINUITY.UpdateContinuityWatchHistoryItem.methods[0],
         mutationKey: [API_ENDPOINTS.CONTINUITY.UpdateContinuityWatchHistoryItem.key],
         onSuccess: async (_data, variables) => {
-            if (variables?.options) {
-                clearPendingContinuity(variables.options.mediaId)
-                confirmLocalProgress(variables.options)
+            const opts = variables?.options
+            if (opts) {
+                clearPendingContinuity(opts.mediaId)
+                confirmLocalProgress(opts)
+            }
+            if (background) {
+                // El sync periódico corre cada 15 s durante la reproducción: evitar tormenta
+                // de GETs actualizando la caché existente in-place sin disparar refetches activos.
+                if (opts) {
+                    const nowIso = new Date().toISOString()
+                    queryClient.setQueryData<Continuity_WatchHistory>(
+                        continuityQueryKeys.history(),
+                        (prev) => {
+                            if (!prev) return prev
+                            return {
+                                ...prev,
+                                [opts.mediaId]: buildUpdatedWatchHistoryItem(opts, prev[opts.mediaId], nowIso),
+                            }
+                        },
+                    )
+                    if (opts.mediaId != null) {
+                        queryClient.setQueryData<Continuity_WatchHistoryItemResponse>(
+                            continuityQueryKeys.item(opts.mediaId),
+                            (prev) => {
+                                if (!prev) return prev
+                                return {
+                                    ...prev,
+                                    found: true,
+                                    item: buildUpdatedWatchHistoryItem(opts, prev.item, nowIso),
+                                }
+                            },
+                        )
+                    }
+                }
+                await queryClient.invalidateQueries({
+                    queryKey: continuityQueryKeys.history(),
+                    refetchType: "none",
+                })
+                if (opts?.mediaId != null) {
+                    await queryClient.invalidateQueries({
+                        queryKey: continuityQueryKeys.item(opts.mediaId),
+                        refetchType: "none",
+                    })
+                }
+                return
             }
             await queryClient.invalidateQueries({ queryKey: continuityQueryKeys.history() })
-            if (variables?.options?.mediaId != null) {
+            if (opts?.mediaId != null) {
                 await queryClient.invalidateQueries({
-                    queryKey: continuityQueryKeys.item(variables.options.mediaId)
+                    queryKey: continuityQueryKeys.item(opts.mediaId),
                 })
             }
         },

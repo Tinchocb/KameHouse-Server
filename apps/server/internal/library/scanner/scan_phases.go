@@ -7,7 +7,6 @@ import (
 	"kamehouse/internal/database/models/dto"
 	"kamehouse/internal/events"
 	"kamehouse/internal/library/filesystem"
-	"kamehouse/internal/library/summary"
 	"strings"
 	"time"
 
@@ -56,8 +55,6 @@ func (scn *Scanner) scanFinalizePhase(
 	}
 	localFiles = verified
 
-	scn.ScanSummaryLogger.HydrateData(localFiles, mc.NormalizedMedia, nil)
-
 	scn.addRemainingShelvedFiles(skippedLfs, sortedLibraryPaths)
 
 	scn.Logger.Info().Msg("scanner: Scan completed")
@@ -88,10 +85,6 @@ func (scn *Scanner) scanFinalizePhase(
 
 // prepareScanConfig resuelve la configuración de matching del escaneo.
 func (scn *Scanner) prepareScanConfig() {
-	if scn.ScanSummaryLogger == nil {
-		scn.ScanSummaryLogger = summary.NewScanSummaryLogger()
-	}
-
 	if scn.ConfigAsString != "" && scn.Config == nil {
 		scn.Config, _ = ToConfig(scn.ConfigAsString)
 	}
@@ -219,7 +212,6 @@ func (scn *Scanner) fetchAndMatchMedia(ctx context.Context, localFiles []*dto.Lo
 	tmdbProvider, providers := sp.tmdbProvider, sp.providers
 
 	mf, err := NewMediaFetcher(ctx, &MediaFetcherOptions{
-		PlatformRef:            scn.PlatformRef,
 		MetadataProviderRef:    scn.MetadataProviderRef,
 		MetadataProviders:      providers,
 		LocalFiles:             localFiles,
@@ -319,10 +311,8 @@ func (scn *Scanner) hydrateAndPersist(
 		AllMedia:            mc.NormalizedMedia,
 		LocalFiles:          localFiles,
 		MetadataProviderRef: scn.MetadataProviderRef,
-		PlatformRef:         scn.PlatformRef,
 		Logger:              scn.Logger,
 		ScanLogger:          scn.ScanLogger,
-		ScanSummaryLogger:   scn.ScanSummaryLogger,
 		Config:              scn.Config,
 	}
 	hydrator.HydrateMetadata(ctx)
@@ -331,21 +321,6 @@ func (scn *Scanner) hydrateAndPersist(
 	}
 
 	telemetry.Send(events.EventScanProgress, 80)
-
-	// +---------------------+
-	// |  Add missing media  |
-	// +---------------------+
-
-	// Add non-added media entries to platform collection
-	if len(mf.UnknownMediaIds) < 5 && scn.PlatformRef != nil {
-		if scn.WSEventManager != nil {
-			scn.WSEventManager.SendEvent(events.EventScanStatus, "Adding missing media to platform...")
-		}
-
-		if err := scn.PlatformRef.AddMediaToCollection(ctx, mf.UnknownMediaIds); err != nil {
-			scn.Logger.Warn().Msg("scanner: An error occurred while adding media to collection: " + err.Error())
-		}
-	}
 
 	// +---------------------+
 	// |    Merge files      |
@@ -389,18 +364,5 @@ func (scn *Scanner) hydrateAndPersist(
 		}
 	}
 
-	// Add media to platform collection (requires platform ref)
-	if scn.PlatformRef != nil {
-		allIds := make([]int, 0, len(allMatchedIds))
-		for id := range allMatchedIds {
-			allIds = append(allIds, id)
-		}
-		if len(allIds) > 0 {
-			scn.Logger.Debug().Int("count", len(allIds)).Msg("scanner: Adding all matched media to platform collection")
-			if err := scn.PlatformRef.AddMediaToCollection(ctx, allIds); err != nil {
-				scn.Logger.Warn().Msg("scanner: An error occurred while adding TMDB media to collection: " + err.Error())
-			}
-		}
-	}
 	return localFiles, nil
 }

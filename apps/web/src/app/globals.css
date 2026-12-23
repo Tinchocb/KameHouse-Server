@@ -17,8 +17,9 @@
 @import "../styles/themes/neutral.css";
 @import "../styles/themes/era.css";
 @import "../styles/themes/cinematic-controls.css";
-@import "../styles/themes/classic-minimalist.css";
-@import "../styles/themes/liquid-glass.css";
+/* classic-minimalist.css se carga bajo demanda desde src/lib/theme/load-minimalist-theme.ts */
+/* TODO(liquid-glass): desactivado temporalmente hasta desarrollar la refracción Liquid Glass */
+/* @import "../styles/themes/liquid-glass.css"; */
 
 @tailwind base;
 @tailwind components;
@@ -112,14 +113,14 @@ html[data-era-rail="bar"]  [data-scroll-container="true"]::before { content: "";
      :where() deja la especificidad en 0, así cualquier utilidad
      (transition-*, active:scale-*) gana sin pelear. */
   @media (prefers-reduced-motion: no-preference) {
-    :where(button, [role="button"], [role="checkbox"], [role="radio"], [role="combobox"], a[href]):where(:not(:disabled, [aria-disabled="true"], [class*="active:scale"])) {
+    :root:not([data-ui-style="classic-minimalist"]) :where(button, [role="button"], [role="checkbox"], [role="radio"], [role="combobox"], a[href]):where(:not(:disabled, [aria-disabled="true"], [class*="active:scale"])) {
       transition: scale var(--duration-quick) var(--ease-out);
     }
-    :where(button, [role="button"], a[href]):where(:not(:disabled, [aria-disabled="true"], [class*="active:scale"])):active {
+    :root:not([data-ui-style="classic-minimalist"]) :where(button, [role="button"], a[href]):where(:not(:disabled, [aria-disabled="true"], [class*="active:scale"])):active {
       scale: var(--scale-medium);
     }
     /* Controles de formulario: un poco más marcado, son el objetivo del toque. */
-    :where([role="checkbox"], [role="radio"], [role="combobox"]):where(:not(:disabled, [aria-disabled="true"], [class*="active:scale"])):active {
+    :root:not([data-ui-style="classic-minimalist"]) :where([role="checkbox"], [role="radio"], [role="combobox"]):where(:not(:disabled, [aria-disabled="true"], [class*="active:scale"])):active {
       scale: var(--scale-small);
     }
   }
@@ -217,15 +218,15 @@ select:focus-visible,
 /* Anillo de teclado: acento de la era, sigue el border-radius del elemento.
    Se excluyen los
    contenedores con tabindex="-1" (modales/menús que Radix enfoca por código). */
-:root :focus-visible:not(input, textarea, select, [contenteditable="true"], [tabindex="-1"]) {
+:root:not([data-ui-style="classic-minimalist"]) :focus-visible:not(input, textarea, select, [contenteditable="true"], [tabindex="-1"]) {
   outline: 2px solid hsl(var(--focus-ring) / 0.9) !important;
   outline-offset: 2px;
 }
 
 /* Campos: anillo propio y visible para inputs fuera de cmdk y sin data-field-embedded. */
-:root input:not([type="hidden"], [cmdk-input], [data-field-embedded]):focus-visible,
-:root textarea:focus-visible,
-:root select:focus-visible {
+:root:not([data-ui-style="classic-minimalist"]) input:not([type="hidden"], [cmdk-input], [data-field-embedded]):focus-visible,
+:root:not([data-ui-style="classic-minimalist"]) textarea:focus-visible,
+:root:not([data-ui-style="classic-minimalist"]) select:focus-visible {
   outline: 2px solid hsl(var(--focus-ring) / 0.9) !important;
   outline-offset: 1px;
 }

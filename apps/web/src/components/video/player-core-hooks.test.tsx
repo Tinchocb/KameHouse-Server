@@ -42,6 +42,23 @@ describe("usePlayerDuration", () => {
         act(() => { vi.runAllTimers() })
         expect(result.current.duration).toBe(1300)
     })
+
+    it("actualiza la duración cuando cambia metadataDuration entre episodios", () => {
+        const { result, rerender } = renderHook(
+            ({ meta }: { meta: number | undefined }) => usePlayerDuration(meta),
+            { initialProps: { meta: 1420 as number | undefined } }
+        )
+        act(() => { vi.runAllTimers() })
+        expect(result.current.duration).toBe(1420)
+
+        rerender({ meta: undefined })
+        act(() => { vi.runAllTimers() })
+        expect(result.current.duration).toBe(0)
+
+        rerender({ meta: 1360 })
+        act(() => { vi.runAllTimers() })
+        expect(result.current.duration).toBe(1360)
+    })
 })
 
 function fakeVideo(duration = 1000) {

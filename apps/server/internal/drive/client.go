@@ -50,6 +50,10 @@ func (c *Client) Close() {
 
 // NewClient creates an authenticated Google Drive client using a refresh token.
 func NewClient(clientID, clientSecret, refreshToken string, logger *zerolog.Logger) (*Client, error) {
+	return newClientWithTransport(clientID, clientSecret, refreshToken, logger, nil)
+}
+
+func newClientWithTransport(clientID, clientSecret, refreshToken string, logger *zerolog.Logger, customTransport http.RoundTripper) (*Client, error) {
 	if clientID == "" || clientSecret == "" || refreshToken == "" {
 		return nil, fmt.Errorf("clientID, clientSecret and refreshToken are required to initialize Drive client")
 	}
@@ -59,14 +63,19 @@ func NewClient(clientID, clientSecret, refreshToken string, logger *zerolog.Logg
 		RefreshToken: refreshToken,
 	}
 
-	baseTransport := &http.Transport{
-		Proxy:                 http.ProxyFromEnvironment,
-		MaxIdleConns:          50,
-		MaxIdleConnsPerHost:   20,
-		IdleConnTimeout:       90 * time.Second,
-		TLSHandshakeTimeout:   10 * time.Second,
-		ResponseHeaderTimeout: 30 * time.Second,
-		ExpectContinueTimeout: 1 * time.Second,
+	var idleTransport *http.Transport
+	baseRoundTripper := customTransport
+	if baseRoundTripper == nil {
+		idleTransport = &http.Transport{
+			Proxy:                 http.ProxyFromEnvironment,
+			MaxIdleConns:          50,
+			MaxIdleConnsPerHost:   20,
+			IdleConnTimeout:       90 * time.Second,
+			TLSHandshakeTimeout:   10 * time.Second,
+			ResponseHeaderTimeout: 30 * time.Second,
+			ExpectContinueTimeout: 1 * time.Second,
+		}
+		baseRoundTripper = idleTransport
 	}
 
 	// El refresco del token corre fuera del contexto de cada pedido (ReuseTokenSource lo
@@ -74,7 +83,7 @@ func NewClient(clientID, clientSecret, refreshToken string, logger *zerolog.Logg
 	// timeout: un endpoint OAuth que acepta la conexion y no contesta dejaria colgados todos
 	// los pedidos a Drive esperando ese lock. Se le da un cliente acotado.
 	tokenCtx := context.WithValue(context.Background(), oauth2.HTTPClient, &http.Client{
-		Transport: baseTransport,
+		Transport: baseRoundTripper,
 		Timeout:   30 * time.Second,
 	})
 	tokenSource := config.TokenSource(tokenCtx, initialToken)
@@ -82,7 +91,7 @@ func NewClient(clientID, clientSecret, refreshToken string, logger *zerolog.Logg
 
 	oauthTransport := &oauth2.Transport{
 		Source: reusingTokenSource,
-		Base:   baseTransport,
+		Base:   baseRoundTripper,
 	}
 
 	httpClient := &http.Client{
@@ -92,7 +101,7 @@ func NewClient(clientID, clientSecret, refreshToken string, logger *zerolog.Logg
 
 	return &Client{
 		httpClient: httpClient,
-		transport:  baseTransport,
+		transport:  idleTransport,
 		logger:     logger,
 	}, nil
 }
@@ -110,6 +119,7 @@ type apiFileItem struct {
 	MimeType           string              `json:"mimeType"`
 	ModifiedTime       time.Time           `json:"modifiedTime"`
 	MD5Checksum        string              `json:"md5Checksum"`
+	Parents            []string            `json:"parents,omitempty"`
 	VideoMediaMetadata *apiVideoMetadata   `json:"videoMediaMetadata"`
 	ShortcutDetails    *apiShortcutDetails `json:"shortcutDetails"`
 }
@@ -362,7 +372,7 @@ func isRetryableDriveError(status int, body []byte) bool {
 func (c *Client) GetFile(ctx context.Context, fileID string) (*DriveFile, error) {
 	u, _ := url.Parse(c.api("/files/" + fileID))
 	q := u.Query()
-	q.Set("fields", "id, name, size, mimeType, modifiedTime, md5Checksum, videoMediaMetadata, shortcutDetails(targetId, targetMimeType)")
+	q.Set("fields", "id, name, size, mimeType, modifiedTime, md5Checksum, parents, videoMediaMetadata, shortcutDetails(targetId, targetMimeType)")
 	q.Set("supportsAllDrives", "true")
 	u.RawQuery = q.Encode()
 
@@ -379,7 +389,7 @@ func (c *Client) GetFile(ctx context.Context, fileID string) (*DriveFile, error)
 
 	if resp.StatusCode != http.StatusOK {
 		b, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
-		return nil, fmt.Errorf("drive api returned status %d: %s", resp.StatusCode, string(b))
+		return nil, &APIError{Status: resp.StatusCode, Body: string(b)}
 	}
 
 	var item apiFileItem
@@ -406,6 +416,7 @@ func (c *Client) GetFile(ctx context.Context, fileID string) (*DriveFile, error)
 		MimeType:     actualMimeType,
 		ModifiedTime: item.ModifiedTime,
 		MD5Checksum:  item.MD5Checksum,
+		Parents:      item.Parents,
 		RelativePath: item.Name,
 	}
 	if item.VideoMediaMetadata != nil {
@@ -528,6 +539,30 @@ func (e *StreamStatusError) DriveErrorKind() string {
 
 // DriveStatus is the HTTP status Drive answered.
 func (e *StreamStatusError) DriveStatus() int { return e.Status }
+
+// IsDriveAccessDenied reports whether an error from Google Drive indicates missing
+// or revoked permissions (or a non-visible shared folder/file), excluding quota and rate limits.
+func IsDriveAccessDenied(err error) bool {
+	if err == nil {
+		return false
+	}
+	var streamErr *StreamStatusError
+	if errors.As(err, &streamErr) {
+		kind := streamErr.DriveErrorKind()
+		return kind == ErrKindAuth || kind == ErrKindNotFound
+	}
+	var apiErr *APIError
+	if errors.As(err, &apiErr) {
+		if apiErr.Status == http.StatusNotFound {
+			return true
+		}
+		if apiErr.Status == http.StatusForbidden {
+			return !strings.Contains(apiErr.Body, "downloadQuotaExceeded") &&
+				!strings.Contains(apiErr.Body, "ateLimitExceeded")
+		}
+	}
+	return false
+}
 
 // GetUserInfo returns profile information of the authenticated user to verify credentials.
 func (c *Client) GetUserInfo(ctx context.Context) (email string, name string, err error) {

@@ -21,6 +21,7 @@ import (
 	"gorm.io/gorm"
 	"kamehouse/internal/core"
 	"kamehouse/internal/database/db"
+	"kamehouse/internal/drive"
 	util "kamehouse/internal/util/proxies"
 )
 
@@ -67,21 +68,25 @@ func tooManyRequests(c echo.Context) error {
 	return c.JSON(http.StatusTooManyRequests, map[string]string{"error": "rate limit exceeded"})
 }
 
-// rateLimitMiddleware pone techo a toda la API para clientes remotos. La app
-// de escritorio habla por loopback con su propio servidor y queda exenta.
-func rateLimitMiddleware(next echo.HandlerFunc) echo.HandlerFunc {
-	return func(c echo.Context) error {
-		path := c.Request().URL.Path
+// rateLimitFor pone techo a toda la API para clientes remotos; cuando trustLoopback
+// es true, la app de escritorio que habla por loopback con su propio servidor queda exenta.
+// Con trustLoopback en false (modo nube) ninguna conexión de loopback queda exenta: detrás
+// de un proxy local, todas las peticiones parecen de loopback.
+func rateLimitFor(trustLoopback bool) echo.MiddlewareFunc {
+	return func(next echo.HandlerFunc) echo.HandlerFunc {
+		return func(c echo.Context) error {
+			path := c.Request().URL.Path
 
-		// Health se cachea. Los fallos de autenticación tienen un límite separado.
-		if path == "/api/health" || isLoopbackRequest(c) {
+			// Health se cachea. Los fallos de autenticación tienen un límite separado.
+			if path == "/api/health" || (trustLoopback && isLoopbackRequest(c)) {
+				return next(c)
+			}
+
+			if !getLimiter("api:"+c.RealIP(), apiRateLimit, apiRateBurst).Allow() {
+				return tooManyRequests(c)
+			}
 			return next(c)
 		}
-
-		if !getLimiter("api:"+c.RealIP(), apiRateLimit, apiRateBurst).Allow() {
-			return tooManyRequests(c)
-		}
-		return next(c)
 	}
 }
 
@@ -135,10 +140,14 @@ func isGzipSkippedPath(path string) bool {
 }
 
 type Handler struct {
-	App               *core.App
-	driveOAuthMu      sync.Mutex
-	driveOAuthStates  map[string]driveOAuthAttempt
-	driveAutoSyncOnce sync.Once
+	App                     *core.App
+	driveOAuthMu            sync.Mutex
+	driveOAuthStates        map[string]driveOAuthAttempt
+	driveAutoSyncOnce       sync.Once
+	driveBlockCacheOnce     sync.Once
+	driveBlockCacheInst     *drive.BlockCache
+	collectionBuildHook     func(context.Context) error
+	onBeforeDiagnosticsLogs func()
 }
 
 func corsMiddleware(allowedOrigins []string) echo.MiddlewareFunc {
@@ -174,8 +183,8 @@ func InitRoutes(app *core.App, e *echo.Echo) {
 
 	e.Use(corsMiddleware(allowedOrigins))
 
-	e.Use(crossOriginWriteGuard(allowedOrigins))
-	e.Use(rateLimitMiddleware)
+	e.Use(crossOriginWriteGuardFor(allowedOrigins, !app.Cloud.Enabled))
+	e.Use(rateLimitFor(!app.Cloud.Enabled))
 
 	e.HTTPErrorHandler = CustomHTTPErrorHandler
 
@@ -185,9 +194,7 @@ func InitRoutes(app *core.App, e *echo.Echo) {
 	lechoLogger := lecho.From(*app.Logger)
 
 	urisToSkip := []string{
-		"/internal/metrics",
 		"/icons",
-		"/events",
 		"/api/v1/image-proxy",
 		"/api/v1/mediastream/transcode/",
 		"/api/v1/mediastream/direct/play",
@@ -267,6 +274,9 @@ func InitRoutes(app *core.App, e *echo.Echo) {
 		App: app,
 	}
 	app.DriveInputURL = h.driveInputURL
+	// Abre la caché de bloques y lanza el recuento/recorte inicial en segundo plano
+	// antes de la primera reproducción (OpenBlockCache no recorre el disco).
+	h.driveBlockCache()
 
 	app.AddOnRefreshAnimeCollectionFunc("ClearLibraryCollectionCache", func() {
 		ClearLibraryCollectionCache()
@@ -279,6 +289,8 @@ func InitRoutes(app *core.App, e *echo.Echo) {
 	e.OPTIONS("/api/health", h.HandleHealth)
 
 	v1 := e.Group("/api/v1")
+	// La TV empaquetada (KameHouseTV, src/utils/ws.ts) abre /api/v1/events. No quitar este alias:
+	// sin él la TV recibe 404 y reintenta sin fin.
 	v1.GET("/events", h.webSocketEventHandler)
 	v1.GET("/ws", h.webSocketEventHandler)
 
@@ -314,10 +326,10 @@ func InitRoutes(app *core.App, e *echo.Echo) {
 	v1.POST("/system/cache/clear", h.HandleClearSystemCache)
 	v1.POST("/cache/thumbnails/warm", h.HandleWarmThumbnailCache)
 	v1.GET("/notifications", h.HandleGetNotifications)
-	v1.POST("/notifications/read", h.HandleMarkNotificationsRead)
-	v1.DELETE("/notifications", h.HandleClearNotifications)
-	v1.POST("/directory-selector", h.HandleDirectorySelector)
-	v1.POST("/shutdown", h.HandleShutdown)
+	if !app.Cloud.Enabled {
+		v1.POST("/directory-selector", h.HandleDirectorySelector)
+		v1.POST("/shutdown", h.HandleShutdown)
+	}
 	v1.GET("/lore/dragonball", h.HandleGetDragonballLore)
 	v1.GET("/music/scan", h.HandleScanBackgroundMusic)
 	v1.GET("/music/stream", h.HandleStreamBackgroundMusic)

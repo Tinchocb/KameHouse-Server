@@ -95,36 +95,9 @@ export const useAppStore = create<CombinedState>()(
                     migrate: (persisted, version) => {
                         // Desde la v2 el espejo no guarda nada (partialize vacío): lo viejo se descarta (DT-05).
                         if (version < 2) return {} as CombinedState
-                        const p = (persisted ?? {}) as Partial<CombinedState>
-                        if (version < 1) {
-                            // Limpia colas/índices potencialmente obsoletos de versiones sin versionado
-                            if (Array.isArray(p.playlistQueue) && p.playlistQueue.length > 50) {
-                                p.playlistQueue = p.playlistQueue.slice(0, 50)
-                            }
-                            if (typeof p.currentQueueIndex === "number" && Array.isArray(p.playlistQueue) && p.currentQueueIndex >= p.playlistQueue.length) {
-                                p.currentQueueIndex = p.playlistQueue.length === 0 ? -1 : p.playlistQueue.length - 1
-                            }
-                        }
-                        return p as CombinedState
+                        return (persisted ?? {}) as CombinedState
                     },
-                    merge: (persistedState, currentState) => {
-                        const rec = persistedState as Record<string, unknown> | undefined
-                        const p = (rec ?? {}) as Partial<CombinedState>
-                        if (rec) {
-                            delete rec.tvMode
-                            delete rec.tvModePrevPrefs
-                            if ('sidebarOpen' in rec) delete rec.sidebarOpen
-                            if ('globalQueueOpen' in rec) delete rec.globalQueueOpen
-                            if ('activeQueuePlayItem' in rec) delete rec.activeQueuePlayItem
-                            if (Array.isArray(p.playlistQueue)) {
-                                p.playlistQueue = p.playlistQueue.slice(0, 50)
-                                if (typeof p.currentQueueIndex === 'number' && p.currentQueueIndex >= p.playlistQueue.length) {
-                                    p.currentQueueIndex = p.playlistQueue.length === 0 ? -1 : Math.max(0, p.playlistQueue.length - 1)
-                                }
-                            }
-                        }
-                        return { ...currentState, ...p }
-                    },
+                    merge: (_persistedState, currentState) => currentState,
                     // Sin datos propios: cada campo ya lo persiste su sub-store (ui, player o queue).
                     // Un espejo persistido podía pisar al sub-store al hidratar (DT-05).
                     partialize: () => ({}),

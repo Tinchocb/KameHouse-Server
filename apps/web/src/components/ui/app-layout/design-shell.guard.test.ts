@@ -8,8 +8,11 @@ import { describe, it, expect } from "vitest"
 const leer = (ruta: string) => readFileSync(join(__dirname, ruta), "utf8")
 
 const nav = leer("floating-pill-nav.tsx")
+const popover = leer("quick-actions-popover.tsx")
 const random = leer("random-play-button.tsx")
+const randomDialog = leer("random-play-dialog.tsx")
 const search = leer("expandable-search.tsx")
+const searchPanel = leer("expandable-search-panel.tsx")
 const rail = leer("../era-rail/era-rail.tsx")
 const hooks = leer("../kinetics/hooks.ts")
 
@@ -20,8 +23,11 @@ const SOMBRA_LITERAL = /(?<![-\w])shadow-\[[^\]]*(?:rgba?\(|#[0-9a-fA-F]{3,8}\b)
 describe("sombras de los archivos de shell", () => {
     it.each([
         ["floating-pill-nav.tsx", nav],
+        ["quick-actions-popover.tsx", popover],
         ["random-play-button.tsx", random],
+        ["random-play-dialog.tsx", randomDialog],
         ["expandable-search.tsx", search],
+        ["expandable-search-panel.tsx", searchPanel],
         ["era-rail.tsx", rail],
     ])("%s no tiene rgba ni hex dentro de shadow-[...]", (_nombre, fuente) => {
         expect(fuente).not.toMatch(SOMBRA_LITERAL)
@@ -31,7 +37,9 @@ describe("sombras de los archivos de shell", () => {
 describe("springs de la navegación", () => {
     it("no escribe springs inline: todo pasa por useSpringPreset", () => {
         expect(nav).not.toMatch(/type:\s*"spring"/)
+        expect(popover).not.toMatch(/type:\s*"spring"/)
         expect(random).not.toMatch(/type:\s*"spring"/)
+        expect(randomDialog).not.toMatch(/type:\s*"spring"/)
     })
 
     it("las islas superiores comparten el preset island", () => {
@@ -61,13 +69,13 @@ describe("superficies, radios y texto de los archivos de shell", () => {
 
     it("las tarjetas del modal son superficie de contenido, sin cajas glass a mano", () => {
         // Solo las dos tarjetas: el botón de cerrar del encabezado tiene su propio borde (fuera de este guard).
-        expect(random).not.toMatch(/bg-surface-container-lowest\/60/)
-        expect(random).not.toMatch(/border-t-white\/35/)
-        expect(random).not.toMatch(/border border-white\/15 \[@media/)
-        expect(random.match(/surface-content surface-content-row/g)).toHaveLength(2)
+        expect(randomDialog).not.toMatch(/bg-surface-container-lowest\/60/)
+        expect(randomDialog).not.toMatch(/border-t-white\/35/)
+        expect(randomDialog).not.toMatch(/border border-white\/15 \[@media/)
+        expect(randomDialog.match(/surface-content surface-content-row/g)).toHaveLength(2)
     })
 
     it("el popover del buscador usa la sombra de token de elevación", () => {
-        expect(search).toMatch(/shadow-\[shadow:var\(--glass-highlight-md\),var\(--elevation-4\)\]/)
+        expect(searchPanel).toMatch(/shadow-\[shadow:var\(--glass-highlight-md\),var\(--elevation-4\)\]/)
     })
 })

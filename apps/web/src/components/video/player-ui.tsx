@@ -4,11 +4,13 @@ import { useReducedMotion } from "@/hooks/use-reduced-motion"
 import { cn } from "@/components/ui/core/styling"
 import { PlayerTopBar } from "./player-topbar"
 import { PlayerBottomBar } from "./player-bottombar"
-import { LoadingErrorOverlay, CenterPlayFlash, SkipIntroOverlay, NextEpisodeOverlay, AutoSkipToastOverlay, PlayerHudOverlay } from "./player-overlays"
+import { isMovieFormat } from "./skip-windows"
+import { LoadingErrorOverlay, CenterPlayFlash, SkipIntroOverlay, NextEpisodeOverlay, AutoSkipToastOverlay, PlayerHudOverlay, EpisodeTransitionOverlay, PlaybackEntranceOverlay } from "./player-overlays"
+import { usePlaybackEntrance } from "./usePlaybackEntrance"
 import { PlayerShortcutsModal } from "./player-shortcuts-modal"
 import type { EpisodeSource } from "@/api/types/unified.types"
 import type { PlayerCore, PlayerStats } from "./player-core"
-import { useAppStore, useQueueStore, type PlaylistItem } from "@/lib/store"
+import { useAppStore, usePlayerStore, useQueueStore, type PlaylistItem } from "@/lib/store"
 import { useShallow } from "zustand/react/shallow"
 import { PlayerEpisodesSidebar } from "./player-episodes-sidebar"
 import { PlayerQueueSidebar } from "./player-queue-sidebar"
@@ -16,7 +18,8 @@ import { IconMediaPlay, IconMediaVolume2, IconUiStar } from "@/components/ui/ico
 import { PLAYER_GLASS } from "./player-theme"
 import { usePlayerGestures } from "./use-player-gestures"
 import { hasFocusedPlayerControls } from "./usePlayerControlsVisibility"
-import { computeVideoAspectLayout } from "./video-aspect"
+import { useSkipButtonAutoHide } from "./useSkipButtonAutoHide"
+import { computeVideoAspectLayout, type NormalizedBounds } from "./video-aspect"
 import { useVideoContentBounds } from "./useVideoContentBounds"
 
 
@@ -42,6 +45,7 @@ interface PlayerUIProps {
     episodeLabel?: string
     onClose: () => void
     onNextEpisode?: () => void
+    onPreviousEpisode?: () => void
     playableUrl: string
     streamType: "local" | "online" | "direct" | "transcode" | "optimized"
     episodeSources: EpisodeSource[]
@@ -80,7 +84,7 @@ const NOOP_SOURCE_SWITCH = () => {}
 
 export function PlayerUI(props: PlayerUIProps) {
     const {
-        title, episodeLabel, onClose, onNextEpisode, playableUrl,
+        title, episodeLabel, onClose, onNextEpisode, onPreviousEpisode, playableUrl,
         streamType, episodeSources, onSourceSwitch, core,
         mediaId, episodeNumber,
         episodes, onSelectEpisode, mediaFormat,
@@ -131,9 +135,11 @@ export function PlayerUI(props: PlayerUIProps) {
     }, [setIsQueueSidebarOpen])
 
     const handleQueueSelectItem = React.useCallback((item: PlaylistItem, idx: number) => {
-        useQueueStore.getState().setCurrentQueueIndex(idx)
         if (item.mediaId === mediaId && item.episodeNumber !== undefined && onSelectEpisode) {
+            useQueueStore.getState().syncQueueIndex(idx)
             onSelectEpisode(item.episodeNumber)
+        } else {
+            useQueueStore.getState().setCurrentQueueIndex(idx)
         }
         setIsQueueSidebarOpen(false)
     }, [mediaId, onSelectEpisode, setIsQueueSidebarOpen])
@@ -194,10 +200,29 @@ export function PlayerUI(props: PlayerUIProps) {
     }, [isEpisodesSidebarOpen, isQueueSidebarOpen, actions])
 
     // Con el botón del outro ya ofreciendo el siguiente episodio, la tarjeta se oculta para no duplicar la acción.
-    const nextAvailable = state.hasNextEpisode && !!onNextEpisode && mediaFormat?.toUpperCase() !== "MOVIE"
+    const isMovie = isMovieFormat(mediaFormat)
+    const nextAvailable = state.hasNextEpisode && !!onNextEpisode && (!isMovie || Boolean(state.isQueuePlayback))
     const panelsOpen = state.isSettingsOpen || isEpisodesSidebarOpen || isQueueSidebarOpen
+    const isTransitionActive = state.episodeTransition.phase !== "idle"
+    const playbackEntrance = usePlaybackEntrance({
+        status: state.status,
+        episodeTransitionActive: isTransitionActive,
+        videoRef,
+        onBeforeReveal: actions.tryEagerStartSkip,
+    })
+    const isEntranceActive = playbackEntrance.phase !== "done"
+    const isEntranceLoading = playbackEntrance.phase === "loading"
     const outroNextButton = state.skipMode === "outro" && nextAvailable && !panelsOpen
-    const showNextCard = state.showNextEpisode && !outroNextButton
+    const showNextCard = state.showNextEpisode && !outroNextButton && !isTransitionActive && !isEntranceLoading
+    const isSkipButtonEligible = state.skipMode !== null && !state.isSettingsOpen && !isEpisodesSidebarOpen && !isQueueSidebarOpen && !isTransitionActive && !isEntranceLoading
+    const { visible: showSkipButton, interactionHandlers: skipButtonInteractionHandlers } = useSkipButtonAutoHide({
+        skipMode: state.skipMode,
+        eligible: isSkipButtonEligible,
+        controlsVisible,
+        isPlaying: state.isPlaying,
+    })
+    const handleNextTrigger = onNextEpisode ? actions.advanceToNextEpisode : undefined
+    const handlePreviousTrigger = onPreviousEpisode ? (actions.previousEpisode ?? onPreviousEpisode) : undefined
 
     const [containerSize, setContainerSize] = React.useState({ width: 0, height: 0 })
     const [videoNaturalSize, setVideoNaturalSize] = React.useState({ width: 0, height: 0 })
@@ -241,10 +266,23 @@ export function PlayerUI(props: PlayerUIProps) {
         }
     }, [])
 
+    const savedSeriesBounds = usePlayerStore((s) =>
+        mediaId ? s.contentBoundsBySeries[mediaId] : undefined
+    )
+    const setContentBoundsForSeries = usePlayerStore((s) => s.setContentBoundsForSeries)
+    const handleBoundsDetected = React.useCallback((next: NormalizedBounds) => {
+        if (mediaId) {
+            setContentBoundsForSeries(mediaId, next)
+        }
+    }, [mediaId, setContentBoundsForSeries])
+
     const contentBounds = useVideoContentBounds({
         videoRef,
         playableUrl,
         aspectRatio: state.aspectRatio,
+        seriesKey: mediaId,
+        initialBounds: savedSeriesBounds,
+        onBoundsDetected: handleBoundsDetected,
     })
 
     const hasContainerMeasure = containerSize.width > 0 && containerSize.height > 0
@@ -257,24 +295,27 @@ export function PlayerUI(props: PlayerUIProps) {
         contentBounds,
     }), [containerSize.width, containerSize.height, videoNaturalSize.width, videoNaturalSize.height, state.aspectRatio, contentBounds])
 
+    const hideCursor = !controlsVisible && state.isPlaying
+
     return (
         <div
             role="region"
             aria-label="Reproductor de video"
             ref={containerRef}
+            data-cursor-hidden={hideCursor ? "true" : undefined}
             onMouseMove={actions.triggerControlsVisibility}
             onMouseLeave={() => {
                 // Bug 2 fix: do not close the settings panel on mouse leave.
                 // The panel renders inside .player-bottom-bar; closing it here
                 // would dismiss settings whenever the cursor briefly leaves the
                 // player container (e.g. moving to a sub-menu item).
-                if (!state.isSettingsOpen && !hasFocusedPlayerControls()) {
+                if (state.controlsHideDelayMs > 0 && !state.isSettingsOpen && !hasFocusedPlayerControls()) {
                     actions.setControlsVisible(false)
                 }
             }}
             className={cn(
                 "fixed inset-0 z-player w-screen h-dvh bg-black flex flex-col items-center justify-center overflow-hidden font-sans",
-                !controlsVisible && state.isPlaying ? "cursor-none" : "cursor-default"
+                hideCursor ? "cursor-none" : "cursor-default"
             )}
             style={{
                 viewTransitionName: "video-player"
@@ -294,7 +335,6 @@ export function PlayerUI(props: PlayerUIProps) {
             >
                 <video
                     ref={videoRef}
-                    onLoadStart={() => setVideoNaturalSize({ width: 0, height: 0 })}
                     onLoadedMetadata={syncVideoNaturalSize}
                     onResize={syncVideoNaturalSize}
                     onPlay={() => actions.setIsPlaying(true)}
@@ -363,7 +403,7 @@ export function PlayerUI(props: PlayerUIProps) {
                 onDoubleClick={handleDoubleClick}
                 className={cn(
                     "absolute inset-0 z-player select-none",
-                    !controlsVisible && state.isPlaying ? "cursor-none" : "cursor-pointer"
+                    hideCursor ? "cursor-none" : "cursor-pointer"
                 )}
             />
 
@@ -443,10 +483,23 @@ export function PlayerUI(props: PlayerUIProps) {
                 isSeeking={state.isSeeking}
                 isStreamSwitching={state.isStreamSwitching}
                 streamSwitchReason={state.streamSwitchReason}
+                suppressLoading={isTransitionActive || isEntranceActive}
                 onClose={onClose}
                 onRetry={actions.retryStream}
             />
 
+            <PlaybackEntranceOverlay
+                entrance={playbackEntrance}
+                title={title}
+                episodeLabel={episodeLabel}
+                episodeNumber={episodeNumber}
+                mediaFormat={mediaFormat}
+                momentTitle={momentTitle}
+            />
+
+            <EpisodeTransitionOverlay
+                transition={state.episodeTransition}
+            />
 
             <CenterPlayFlash flash={state.flash} />
 
@@ -456,10 +509,11 @@ export function PlayerUI(props: PlayerUIProps) {
             <StatsOverlay show={state.showStats} data={state.statsData} />
 
             <SkipIntroOverlay
-                // Se oculta mientras hay otro panel abierto en esa zona (ajustes, episodios, cola)
-                show={state.skipMode !== null && !state.isSettingsOpen && !isEpisodesSidebarOpen && !isQueueSidebarOpen}
+                // Se oculta mientras hay otro panel abierto en esa zona (ajustes, episodios, cola) o durante la transición
+                show={showSkipButton}
                 onSkip={actions.handleSkipIntro}
                 skipMode={state.skipMode ?? "intro"}
+                includesMergedOpRecap={state.skipIncludesMergedOpRecap}
                 hasNextEpisode={nextAvailable}
                 nextEpisodeTitle={nextEpisodeTitle}
                 // Con cuenta regresiva de autoplay, el botón muestra esos segundos: la tarjeta que los mostraba ya no aparece.
@@ -468,12 +522,14 @@ export function PlayerUI(props: PlayerUIProps) {
                 shortcutKey="S"
                 stackAbove={showNextCard}
                 controlsVisible={controlsVisible}
+                {...skipButtonInteractionHandlers}
             />
 
             <AutoSkipToastOverlay
                 showType={state.showAutoSkipToast}
                 onUndo={actions.undoSkip}
                 controlsVisible={controlsVisible}
+                stackOffsetCount={(showSkipButton ? 1 : 0) + (showNextCard ? 1 : 0)}
             />
 
             <NextEpisodeOverlay
@@ -483,7 +539,7 @@ export function PlayerUI(props: PlayerUIProps) {
                 nextEpisodeTitle={nextEpisodeTitle || "Siguiente Episodio"}
                 nextEpisodeNumber={nextEpisodeNumber}
                 nextEpisodeImage={nextEpisodeImage}
-                onNext={onNextEpisode || (() => { })}
+                onNext={handleNextTrigger || (() => { })}
                 remainingProgress={state.remainingProgress}
                 controlsVisible={controlsVisible}
             />
@@ -505,7 +561,8 @@ export function PlayerUI(props: PlayerUIProps) {
                     "player-top-bar absolute top-0 inset-x-0 z-player-ui pointer-events-none transition-opacity ease-out-strong",
                     controlsVisible
                         ? "opacity-100 duration-fast"
-                        : "opacity-0 pointer-events-none duration-slow"
+                        : "opacity-0 pointer-events-none [&_*]:!pointer-events-none duration-slow",
+                    hideCursor && "cursor-none [&_*]:!cursor-none"
                 )}
             >
                 <PlayerTopBar
@@ -513,9 +570,8 @@ export function PlayerUI(props: PlayerUIProps) {
                     episodeLabel={episodeLabel}
                     episodeNumber={episodeNumber}
                     onClose={onClose}
+                    controlsVisible={controlsVisible}
                     mediaFormat={mediaFormat}
-                    onOpenInMpv={onOpenInMpv}
-                    mpvPending={mpvPending}
                     momentKey={momentKey}
                     momentTitle={momentTitle}
                     mediaElementRef={videoRef}
@@ -531,10 +587,14 @@ export function PlayerUI(props: PlayerUIProps) {
                     "player-bottom-bar absolute bottom-0 inset-x-0 pointer-events-none transition-opacity ease-out-strong",
                     // Con ajustes abiertos la barra sube de capa para que el panel quede sobre los overlays
                     state.isSettingsOpen ? "z-player-settings" : "z-player-ui",
-                    controlsVisible ? "opacity-100 duration-fast" : "opacity-0 pointer-events-none duration-slow"
+                    controlsVisible
+                        ? "opacity-100 duration-fast"
+                        : "opacity-0 pointer-events-none [&_*]:!pointer-events-none duration-slow",
+                    hideCursor && "cursor-none [&_*]:!cursor-none"
                 )}
             >
                 <PlayerBottomBar
+                    controlsVisible={controlsVisible}
                     mediaFormat={mediaFormat}
                     duration={state.duration}
                     progressBarRef={progressBarRef}
@@ -545,7 +605,6 @@ export function PlayerUI(props: PlayerUIProps) {
                     handleSeekEnd={actions.handleSeekEnd}
                     isPlaying={state.isPlaying}
                     togglePlay={actions.togglePlay}
-                    skipTime={actions.skipTime}
                     isMuted={state.isMuted}
                     toggleMute={actions.toggleMute}
                     volume={state.volume}
@@ -585,18 +644,22 @@ export function PlayerUI(props: PlayerUIProps) {
                     onLoopEnabledChange={actions.setLoopEnabled}
                     autoDisableSubtitlesWhenDubbed={state.autoDisableSubtitlesWhenDubbed}
                     onAutoDisableSubtitlesWhenDubbedChange={actions.setAutoDisableSubtitlesWhenDubbed}
-                    marathonMode={state.marathonMode}
-                    onMarathonModeChange={actions.setMarathonMode}
-                    onNextEpisode={onNextEpisode}
+                    marathonMode={isMovie ? false : state.marathonMode}
+                    onMarathonModeChange={isMovie ? undefined : actions.setMarathonMode}
+                    controlsHideDelayMs={state.controlsHideDelayMs}
+                    onControlsHideDelayMsChange={actions.setControlsHideDelayMs}
+                    onNextEpisode={handleNextTrigger}
                     hasNextEpisode={state.hasNextEpisode}
+                    onPreviousEpisode={handlePreviousTrigger}
+                    hasPreviousEpisode={state.hasPreviousEpisode}
                     skipTimesOp={state.skipTimesOp}
                     skipTimesEd={state.skipTimesEd}
+                    skipTimesRecap={state.skipTimesRecap}
+                    skipTimesPreview={state.skipTimesPreview}
                     chapters={state.chapters}
                     activeChapter={state.activeChapter}
-                    isEpisodesSidebarOpen={isEpisodesSidebarOpen}
                     onToggleEpisodesSidebar={handleToggleEpisodesSidebar}
                     hasEpisodes={Boolean(episodes && episodes.length > 0)}
-                    isQueueSidebarOpen={isQueueSidebarOpen}
                     onToggleQueueSidebar={handleToggleQueueSidebar}
                     hasQueue={playlistQueue.length > 0}
                     previewManager={state.previewManager}

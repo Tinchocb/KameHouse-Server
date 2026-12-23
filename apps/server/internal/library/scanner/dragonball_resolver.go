@@ -426,6 +426,7 @@ func CreatePrehydratedDragonBallMedia(id int) *dto.NormalizedMedia {
 		titleEnglish = "Dragon Ball: Mystical Adventure"
 		titleRomaji = "Dragon Ball: Makafushigi Dai-Bouken"
 		description = "En el Imperio Mifan, Goku y Krilin compiten en un gran torneo de artes marciales descubriendo la conspiración de Tsuru y Tao Pai Pai."
+		posterPath = "https://image.tmdb.org/t/p/w500/7f2vIwxEXryqavvgVAcqUe2CG0Q.jpg"
 		year = 1988
 		episodes = 1
 		isMovie = true
@@ -552,6 +553,7 @@ func CreatePrehydratedDragonBallMedia(id int) *dto.NormalizedMedia {
 		titleEnglish = "Dragon Ball Z: Battle of Gods"
 		titleRomaji = "Dragon Ball Z: Kami to Kami"
 		description = "Bills, el Dios de la Destrucción, despierta buscando al Super Saiyajin Dios. Goku alcanza un nuevo estado divino."
+		posterPath = "https://image.tmdb.org/t/p/w500/nxZEdYcHMuD8SSuwusDnK9CD2H1.jpg"
 		year = 2013
 		episodes = 1
 		isMovie = true
@@ -602,6 +604,7 @@ func CreatePrehydratedDragonBallMedia(id int) *dto.NormalizedMedia {
 		titleEnglish = "Dragon Ball: Episode of Bardock"
 		titleRomaji = "Dragon Ball: Episode of Bardock"
 		description = "Bardock sobrevive a la destrucción del Planeta Vegeta viajando al pasado y enfrentándose al antepasado de Freezer, Chilled."
+		posterPath = "https://image.tmdb.org/t/p/w500/pLctvg69kQGVfqSLqeL55sbWNRr.jpg"
 		year = 2011
 		episodes = 1
 		isMovie = true

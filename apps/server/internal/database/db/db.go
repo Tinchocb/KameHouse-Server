@@ -43,6 +43,13 @@ type Database struct {
 	settingsOverride atomic.Pointer[SettingsOverride]
 	effSettings      atomic.Pointer[effectiveSettings]
 
+	// secretKey cifra los secretos de Drive al guardarlos (KAMEHOUSE_SECRET_KEY). Vacía: sin cifrado.
+	// secretMu protege unreadableSecrets cuando una fila contiene texto cifrado que la clave actual
+	// no puede abrir, para no pisarlo con "" al guardar otros ajustes.
+	secretKey         []byte
+	secretMu          sync.Mutex
+	unreadableSecrets unreadableDriveSecrets
+
 	// Migration status tracking
 	migrationMu       sync.RWMutex
 	migrationComplete bool
@@ -60,6 +67,10 @@ func (db *Database) Gorm() *gorm.DB {
 func NewDatabase(ctx context.Context, appDataDir, dbName string, logger *zerolog.Logger) (*Database, error) {
 	if logger == nil {
 		return nil, fmt.Errorf("db: logger is required")
+	}
+	secretKey, err := secretKeyFromEnv()
+	if err != nil {
+		return nil, err
 	}
 	var sqlitePath string
 	if os.Getenv("TEST_ENV") == "true" || appDataDir == "" {
@@ -120,7 +131,7 @@ func NewDatabase(ctx context.Context, appDataDir, dbName string, logger *zerolog
 		}
 	}()
 
-	maxOpenConns := runtime.NumCPU()
+	maxOpenConns := runtime.GOMAXPROCS(0)
 	if maxOpenConns < 4 {
 		maxOpenConns = 4
 	}
@@ -145,6 +156,7 @@ func NewDatabase(ctx context.Context, appDataDir, dbName string, logger *zerolog
 		Logger:           logger,
 		CurrMediaFillers: mo.None[map[int]*MediaFillerItem](),
 		sqlitePath:       sqlitePath,
+		secretKey:        secretKey,
 	}
 
 	database.cleanupManager = NewCleanupManager(database.gormdb, database.Logger)
@@ -241,4 +253,13 @@ func (db *Database) RunDatabaseCleanupContext(ctx context.Context) {
 	db.cleanupManager.RunAllCleanupOperations(ctx)
 	// Cleanup may delete metadata even if a later operation is cancelled.
 	db.invalidateLibraryMediaCache()
+}
+
+// InvalidateMetadataCaches clears in-memory caches for LibraryMedia and MediaFiller
+// after bulk metadata changes (such as importing a metadata bundle).
+func (db *Database) InvalidateMetadataCaches() {
+	db.invalidateLibraryMediaCache()
+	db.mediaFillerMu.Lock()
+	db.CurrMediaFillers = mo.None[map[int]*MediaFillerItem]()
+	db.mediaFillerMu.Unlock()
 }

@@ -53,6 +53,10 @@ func (s *Service) endRun(err error, now time.Time) {
 	defer s.mu.Unlock()
 	s.lastRun.finishedAt = now
 	s.lastRun.failed = err != nil
+	if err == nil {
+		s.folderAccessDenied = false
+		s.folderAccessError = ""
+	}
 }
 
 // autoScanSchedule devuelve cuándo toca el próximo escaneo automático. ok es false cuando no hay

@@ -15,6 +15,7 @@ import type { SpanProgress } from './data/spanProgress';
 import { CHRONOLOGY_INTERLUDES } from './data/interludes';
 import { eraTextChannels, eraTextColor, hexToRgbChannels } from './utils/eraColor';
 import { useMotionTier, useReducedMotion } from '@/components/ui/kinetics/hooks';
+import { MOTION_DURATION, MOTION_EASE } from '@/components/ui/kinetics/tokens';
 import { PresenceSurface } from '@/components/ui/kinetics/presence-surface';
 import { useNearViewport } from './utils/useNearViewport';
 import { useIsClassicMode, useIsMinimalistMode } from '@/lib/theme/use-classic-mode';
@@ -61,6 +62,7 @@ export const AlternatingTimeline: React.FC<AlternatingTimelineProps> = memo(({
   order = 'chronological',
 }) => {
   const isClassic = useIsClassicMode();
+  const isMinimalist = useIsMinimalistMode();
   const reduceMotion = useReducedMotion();
   const [openDetailsId, setOpenDetailsId] = useState<string | null>(null);
   const [volumeDetailTabs, setVolumeDetailTabs] = useState<Record<string, DetailTab>>({});
@@ -190,7 +192,7 @@ export const AlternatingTimeline: React.FC<AlternatingTimelineProps> = memo(({
               {prevAccent && (
                 <div aria-hidden="true" className="relative h-16">
                   <div
-                    className="absolute inset-y-0 left-3 lg:left-1/2 w-0.5 -translate-x-1/2"
+                    className="absolute inset-y-0 left-2.5 sm:left-3 xl:left-1/2 w-0.5 -translate-x-1/2"
                     style={{
                       background: isClassic
                         ? 'var(--neutral-separator)'
@@ -215,10 +217,10 @@ export const AlternatingTimeline: React.FC<AlternatingTimelineProps> = memo(({
 
               {/* Spine Area for this Era */}
               <div className="relative w-full flex flex-col">
-                {/* Central Spine Axis Line on lg+ */}
+                {/* Central Spine Axis Line on xl+ */}
                 <div
                   aria-hidden="true"
-                  className="hidden lg:block absolute left-1/2 -translate-x-1/2 top-0 bottom-0 w-0.5 pointer-events-none"
+                  className="hidden xl:block absolute left-1/2 -translate-x-1/2 top-0 bottom-0 w-0.5 pointer-events-none"
                   style={{
                     background: isClassic
                       ? 'var(--neutral-separator)'
@@ -227,20 +229,22 @@ export const AlternatingTimeline: React.FC<AlternatingTimelineProps> = memo(({
                   }}
                 />
 
-                {/* Left Spine Axis Line on < lg */}
+                {/* Left Spine Axis Line on < xl */}
                 <div
                   aria-hidden="true"
-                  className="lg:hidden absolute left-3 top-0 bottom-0 w-0.5 bg-white/10 pointer-events-none"
+                  className="xl:hidden absolute left-2.5 sm:left-3 top-0 bottom-0 w-0.5 bg-white/10 pointer-events-none"
                 />
 
                 {/* Alternating Spans grouped by Saga */}
                 {eraGroup.sagas.map((saga) => (
                   <div
                     key={`${eraGroup.seriesId}-${saga.sagaId}`}
-                    className="relative z-10 my-4 rounded-2xl border px-3 pb-4 pt-3 sm:px-6 sm:pb-6 sm:pt-4"
+                    className={`relative z-10 my-4 rounded-2xl border px-2.5 pb-3.5 pt-3 sm:px-5 sm:pb-5 sm:pt-4 xl:px-6 xl:pb-6 ${
+                      isMinimalist ? 'bg-[var(--surface-content)]' : ''
+                    }`}
                     style={{
                       borderColor: isClassic ? 'var(--neutral-separator)' : `${eraGroup.accentHex}38`,
-                      backgroundColor: 'color-mix(in srgb, var(--neutral-elev-1) 72%, transparent)',
+                      backgroundColor: isMinimalist ? undefined : 'color-mix(in srgb, var(--neutral-elev-1) 72%, transparent)',
                       backgroundImage: isClassic
                         ? 'none'
                         : `linear-gradient(155deg, ${eraGroup.accentHex}14, transparent 22rem)`,
@@ -330,11 +334,11 @@ const EAGER_ROWS = 1;
 const revealedRows = new Set<string>();
 
 /** Primera entrada: fundido y ascenso corto (--duration-base, --ease-smooth-out). */
-const FIRST_ENTRANCE: Transition = { duration: 0.25, ease: [0.22, 1, 0.36, 1] };
+const FIRST_ENTRANCE: Transition = { duration: MOTION_DURATION.base, ease: MOTION_EASE.smoothOut };
 /** Primera entrada en Minimalista: respuesta contenida sin recorrido largo. */
-const FIRST_ENTRANCE_MINIMAL: Transition = { duration: 0.18, ease: [0.23, 1, 0.32, 1] };
+const FIRST_ENTRANCE_MINIMAL: Transition = { duration: 0.18, ease: MOTION_EASE.out };
 /** Lapso ya visto: solo un fundido corto (--duration-quick, --ease-out) que tapa el cambio de esqueleto a tarjeta. */
-const REPEAT_ENTRANCE: Transition = { duration: 0.15, ease: [0.23, 1, 0.32, 1] };
+const REPEAT_ENTRANCE: Transition = { duration: MOTION_DURATION.quick, ease: MOTION_EASE.out };
 
 interface CardEntranceProps {
   volumeId: string;
@@ -514,15 +518,15 @@ const TimelineRow = memo(function TimelineRow({
         // Color de la sección: en Por era los nodos de la línea central lo toman (themes/era.css).
         style={{ '--era': hexToRgbChannels(accentHex), '--era-text': eraTextChannels(accentHex) } as React.CSSProperties}
         className={`relative w-full flex items-start group scroll-mt-28 transition-[margin] duration-base ease-smooth-out motion-reduce:transition-none ${layoutSettling ? '[content-visibility:visible]' : '[content-visibility:auto]'} ${
-          isFocused ? 'my-3 sm:my-3.5 lg:my-4 [contain-intrinsic-size:auto_340px]' : 'my-2 sm:my-2.5 lg:my-2.5 [contain-intrinsic-size:auto_88px]'
+          isFocused ? 'my-3 sm:my-3.5 xl:my-4 [contain-intrinsic-size:auto_340px]' : 'my-2 sm:my-2.5 xl:my-2.5 [contain-intrinsic-size:auto_88px]'
         }`}
       >
         {mounted ? (
           <>
-            {/* Mobile spine node (< lg) centered on axis line */}
+            {/* Mobile spine node (< xl) centered on axis line */}
             <div
               data-state={isHighlighted || isFocused ? 'active' : isRead ? 'read' : 'idle'}
-              className={`chrono-spine-node lg:hidden absolute left-3 -translate-x-1/2 top-2.5 w-6 h-6 rounded-full border flex items-center justify-center z-10 transition-transform duration-fast ease-out-strong ${
+              className={`chrono-spine-node xl:hidden absolute left-2.5 sm:left-3 -translate-x-1/2 top-2.5 w-5 h-5 sm:w-6 sm:h-6 rounded-full border flex items-center justify-center z-10 transition-transform duration-fast ease-out-strong ${
                 isHighlighted || isFocused
                   ? 'bg-brand-accent border-white text-on-primary font-black scale-110 shadow-elevation-2'
                   : isRead
@@ -531,7 +535,7 @@ const TimelineRow = memo(function TimelineRow({
               }`}
             >
               {isRead && !isFocused ? (
-                <CheckCircle2 className="w-3.5 h-3.5 text-black stroke-[2.5]" />
+                <CheckCircle2 className={`w-3.5 h-3.5 stroke-[2.5] ${isMinimalist ? 'text-label-1' : 'text-black'}`} />
               ) : (
                 <span className="font-kanji font-black text-2xs leading-none text-inherit">
                   {volume.coverArt.symbolGlyph || '亀'}
@@ -539,10 +543,10 @@ const TimelineRow = memo(function TimelineRow({
               )}
             </div>
 
-            {/* Desktop central spine node (lg+) */}
+            {/* Desktop central spine node (xl+) */}
             <div
               data-state={isHighlighted || isFocused ? 'active' : isRead ? 'read' : 'idle'}
-              className={`chrono-spine-node hidden lg:flex absolute left-1/2 -translate-x-1/2 top-6 w-8 h-8 rounded-full border-2 items-center justify-center z-10 transition-[transform,background-color,border-color,box-shadow] duration-base ease-smooth-out shadow-elevation-1 ${
+              className={`chrono-spine-node hidden xl:flex absolute left-1/2 -translate-x-1/2 top-6 w-8 h-8 rounded-full border-2 items-center justify-center z-10 transition-[transform,background-color,border-color,box-shadow] duration-base ease-smooth-out shadow-elevation-1 ${
                 isHighlighted || isFocused
                   ? 'bg-brand-accent border-white text-on-primary font-black scale-110 shadow-elevation-3'
                   : isRead
@@ -551,7 +555,7 @@ const TimelineRow = memo(function TimelineRow({
               }`}
             >
               {isRead && !isFocused ? (
-                <CheckCircle2 className="w-3.5 h-3.5 text-black stroke-[2.5]" />
+                <CheckCircle2 className={`w-3.5 h-3.5 stroke-[2.5] ${isMinimalist ? 'text-label-1' : 'text-black'}`} />
               ) : (
                 <span className="font-kanji font-black text-xs leading-none text-inherit">
                   {volume.coverArt.symbolGlyph || '亀'}
@@ -562,7 +566,7 @@ const TimelineRow = memo(function TimelineRow({
             {/* Desktop horizontal stem connecting central node to card (compacto: w-8) */}
             <div
               aria-hidden="true"
-              className={`hidden lg:block absolute top-10 h-px pointer-events-none transition-[transform,opacity] duration-base ease-smooth-out ${
+              className={`hidden xl:block absolute top-10 h-px pointer-events-none transition-[transform,opacity] duration-base ease-smooth-out ${
                 isFocused ? 'translate-y-0' : '-translate-y-1.5'
               } ${
                 isDetailsOpen || isFocused ? 'opacity-100' : 'opacity-35 [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-85'
@@ -588,14 +592,14 @@ const TimelineRow = memo(function TimelineRow({
                   animate={{
                     opacity: 1,
                     scaleX: 1,
-                    transition: { duration: reduceMotion ? 0.08 : 0.22, ease: [0.16, 1, 0.3, 1] },
+                    transition: { duration: reduceMotion ? MOTION_DURATION.micro : MOTION_DURATION.base, ease: MOTION_EASE.smoothOut },
                   }}
                   exit={{
                     opacity: 0,
                     scaleX: reduceMotion ? 1 : 0,
-                    transition: { duration: reduceMotion ? 0.08 : 0.14, ease: [0.22, 1, 0.36, 1] },
+                    transition: { duration: reduceMotion ? MOTION_DURATION.micro : MOTION_DURATION.quick, ease: MOTION_EASE.smoothOut },
                   }}
-                  className={`hidden lg:block absolute top-10 h-px pointer-events-none ${
+                  className={`hidden xl:block absolute top-10 h-px pointer-events-none ${
                     isFocused ? 'translate-y-0' : '-translate-y-1.5'
                   } ${
                     isLeft ? 'left-1/2 w-8 origin-left' : 'right-1/2 w-8 origin-right'
@@ -611,10 +615,10 @@ const TimelineRow = memo(function TimelineRow({
               )}
             </AnimatePresence>
 
-            {/* Desktop: Columna contralateral (Lado opuesto de la tarjeta) con espaciado optimizado lg:p*-8 */}
+            {/* Desktop: Columna contralateral (Lado opuesto de la tarjeta) con espaciado optimizado xl:p*-8 */}
             <div
-              className={`hidden lg:flex relative flex-col lg:w-1/2 ${
-                isLeft ? 'order-2 lg:pl-8' : 'order-1 lg:pr-8'
+              className={`hidden xl:flex relative flex-col xl:w-1/2 ${
+                isLeft ? 'order-2 xl:pl-8' : 'order-1 xl:pr-8'
               }`}
             >
               <AnimatePresence mode="popLayout" initial={false}>
@@ -626,13 +630,13 @@ const TimelineRow = memo(function TimelineRow({
                       opacity: 1,
                       x: 0,
                       scale: 1,
-                      transition: { duration: reduceMotion ? 0.08 : isMinimalist ? 0.18 : 0.25, ease: [0.16, 1, 0.3, 1] },
+                      transition: { duration: reduceMotion ? MOTION_DURATION.micro : isMinimalist ? 0.18 : MOTION_DURATION.base, ease: MOTION_EASE.smoothOut },
                     }}
                     exit={{
                       opacity: 0,
                       x: reduceMotion ? 0 : isLeft ? 10 : -10,
                       scale: reduceMotion ? 1 : 0.985,
-                      transition: { duration: reduceMotion ? 0.08 : 0.14, ease: [0.22, 1, 0.36, 1] },
+                      transition: { duration: reduceMotion ? MOTION_DURATION.micro : MOTION_DURATION.quick, ease: MOTION_EASE.smoothOut },
                     }}
                     className={`w-full max-w-[660px] ${isLeft ? 'mr-auto' : 'ml-auto'}`}
                   >
@@ -651,11 +655,11 @@ const TimelineRow = memo(function TimelineRow({
                     animate={{
                       opacity: 1,
                       x: 0,
-                      transition: { duration: reduceMotion ? 0.08 : 0.2, ease: [0.22, 1, 0.36, 1] },
+                      transition: { duration: reduceMotion ? MOTION_DURATION.micro : MOTION_DURATION.base, ease: MOTION_EASE.smoothOut },
                     }}
                     exit={{
                       opacity: 0,
-                      transition: { duration: reduceMotion ? 0.08 : 0.11, ease: [0.22, 1, 0.36, 1] },
+                      transition: { duration: reduceMotion ? MOTION_DURATION.micro : MOTION_DURATION.quick, ease: MOTION_EASE.smoothOut },
                     }}
                     className={`sticky top-28 pt-2 ${
                       isFocused
@@ -666,10 +670,12 @@ const TimelineRow = memo(function TimelineRow({
                     }`}
                   >
                     <span
-                      className={`font-display font-black text-4xl lg:text-5xl leading-none tracking-tight tabular-nums bg-clip-text text-transparent transition-transform duration-base ease-smooth-out motion-reduce:transition-none ${
+                      className={`font-display font-black text-4xl lg:text-5xl leading-none tracking-tight tabular-nums ${
+                        isClassic ? 'text-label-1' : 'bg-clip-text text-transparent'
+                      } transition-transform duration-base ease-smooth-out motion-reduce:transition-none ${
                         isLeft ? 'origin-left' : 'origin-right'
                       } ${isFocused ? 'scale-100' : 'scale-[0.65]'}`}
-                      style={{ backgroundImage: isClassic ? 'none' : `linear-gradient(180deg, var(--label-1, #ffffff) 35%, ${accentHex})` }}
+                      style={isClassic ? undefined : { backgroundImage: `linear-gradient(180deg, var(--label-1, #ffffff) 35%, ${accentHex})` }}
                     >
                       {yearMain}
                     </span>
@@ -690,7 +696,7 @@ const TimelineRow = memo(function TimelineRow({
                           initial={reduceMotion ? false : { opacity: 0, y: -4 }}
                           animate={{ opacity: 1, y: 0 }}
                           exit={{ opacity: 0, y: reduceMotion ? 0 : -4 }}
-                          transition={{ duration: reduceMotion ? 0.08 : 0.16, ease: [0.22, 1, 0.36, 1] }}
+                          transition={{ duration: reduceMotion ? MOTION_DURATION.micro : MOTION_DURATION.quick, ease: MOTION_EASE.smoothOut }}
                           style={{ '--tick': hexToRgbChannels(isClassic ? '#FFFFFF' : accentHex) } as React.CSSProperties}
                           className="mt-1.5 w-52 max-w-full"
                         >
@@ -714,18 +720,18 @@ const TimelineRow = memo(function TimelineRow({
               </AnimatePresence>
             </div>
 
-            {/* Card wrapper: alternating left/right on lg, left-aligned on mobile, con gap compacto lg:p*-8 */}
+            {/* Card wrapper: alternating left/right on xl, left-aligned on < xl, con gap compacto xl:p*-8 */}
             <CardEntrance
               volumeId={volume.id}
               delay={entranceDelay}
               reduceMotion={reduceMotion}
               onIntent={() => onVolumeIntent?.(volume)}
-              className={`relative w-full pl-8 sm:pl-10 lg:pl-0 lg:w-1/2 ${
-                isLeft ? 'order-1 lg:pr-8' : 'order-2 lg:pl-8'
+              className={`relative w-full pl-6 sm:pl-9 xl:pl-0 xl:w-1/2 ${
+                isLeft ? 'order-1 xl:pr-8' : 'order-2 xl:pl-8'
               }`}
             >
-              {/* Móvil: año y número de lapso a la altura del nodo, arriba de la tarjeta */}
-              <div className="lg:hidden flex items-baseline gap-2 h-5 mb-1.5 select-none">
+              {/* Móvil y tablet/laptop compacto (< xl): año y número de lapso arriba de la tarjeta */}
+              <div className="xl:hidden flex flex-wrap items-baseline gap-x-2 gap-y-0.5 min-h-5 mb-1.5 select-none">
                 <span className="font-display font-black text-xs tabular-nums leading-5" style={{ color: isClassic ? 'var(--label-1)' : eraTextColor(accentHex) }}>
                   {yearMain}
                 </span>
@@ -734,7 +740,7 @@ const TimelineRow = memo(function TimelineRow({
                 </span>
               </div>
               <TimelineVolumeCard
-                className={isLeft ? 'lg:ml-auto' : 'lg:mr-auto'}
+                className={isLeft ? 'xl:ml-auto' : 'xl:mr-auto'}
                 volume={volume}
                 isRead={isRead}
                 progressPercent={progressPercent}
@@ -758,9 +764,9 @@ const TimelineRow = memo(function TimelineRow({
             </CardEntrance>
           </>
         ) : (
-          <div className={`w-full pl-8 sm:pl-10 lg:pl-0 lg:w-1/2 ${isLeft ? 'lg:pr-8' : 'lg:ml-auto lg:pl-8'}`}>
-            <div aria-hidden="true" className="lg:hidden mb-1.5 h-5" />
-            <TimelineCardSkeleton className={`${isFocused ? 'h-[320px] sm:h-[340px]' : 'h-[84px] sm:h-[92px]'} max-w-[660px] ${isLeft ? 'lg:ml-auto' : 'lg:mr-auto'}`} />
+          <div className={`w-full pl-6 sm:pl-9 xl:pl-0 xl:w-1/2 ${isLeft ? 'xl:pr-8' : 'xl:ml-auto xl:pl-8'}`}>
+            <div aria-hidden="true" className="xl:hidden mb-1.5 h-5" />
+            <TimelineCardSkeleton className={`${isFocused ? 'h-[320px] sm:h-[340px]' : 'h-[84px] sm:h-[92px]'} max-w-3xl xl:max-w-[660px] ${isLeft ? 'xl:ml-auto' : 'xl:mr-auto'}`} />
           </div>
         )}
       </div>

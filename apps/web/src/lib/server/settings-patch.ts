@@ -1,7 +1,7 @@
 import type { SaveSettings_Variables } from "@/api/generated/endpoint.types"
 
 /** Subconjunto recursivo: un parche puede traer solo algunos campos de cada sección. */
-export type DeepPartial<T> = T extends (infer U)[]
+type DeepPartial<T> = T extends (infer U)[]
     ? DeepPartial<U>[]
     : T extends object
       ? { [K in keyof T]?: DeepPartial<T[K]> }
@@ -13,14 +13,14 @@ export type SettingsPatch = DeepPartial<SaveSettings_Variables>
 const SERVER_FIELDS = new Set(["id", "createdAt", "updatedAt", "updated", "lastScanAt"])
 
 /** Only send changed fields; immediate saves and server-owned fields stay intact. */
-export function changedSettings(values: object, baseline: object | undefined): SettingsPatch {
+export function changedSettings(values: object, baseline: object | undefined, depth = 0): SettingsPatch {
     const previous = (baseline ?? {}) as Record<string, unknown>
     const patch: Record<string, unknown> = {}
     for (const [key, value] of Object.entries(values)) {
         if (SERVER_FIELDS.has(key)) continue
         if (value === undefined || JSON.stringify(value) === JSON.stringify(previous[key])) continue
-        if (value !== null && typeof value === "object" && !Array.isArray(value)) {
-            const nested = changedSettings(value, previous[key] as object | undefined)
+        if (depth === 0 && value !== null && typeof value === "object" && !Array.isArray(value)) {
+            const nested = changedSettings(value, previous[key] as object | undefined, depth + 1)
             if (Object.keys(nested).length) patch[key] = nested
         } else {
             patch[key] = value

@@ -59,12 +59,12 @@ export const InterludeDivider: React.FC<InterludeDividerProps> = memo(
     return (
       <div
         id={`interlude-${interlude.id}`}
-        className="relative w-full my-6 z-20 flex flex-col items-start lg:items-center pl-8 lg:pl-0"
+        className="relative w-full my-5 sm:my-6 z-20 flex flex-col items-start xl:items-center pl-6 sm:pl-9 xl:pl-0"
       >
-        {/* Mobile spine node (hidden on lg since the pill is centered on the central spine) */}
+        {/* Mobile spine node (hidden on xl since the pill is centered on the central spine) */}
         <div
           aria-hidden="true"
-          className={`lg:hidden absolute left-3 -translate-x-1/2 top-2.5 w-6 h-6 rounded-full border flex items-center justify-center z-10 shadow-elevation-1 bg-surface-container-lowest transition-colors duration-fast ${
+          className={`xl:hidden absolute left-2.5 sm:left-3 -translate-x-1/2 top-2.5 w-5 h-5 sm:w-6 sm:h-6 rounded-full border flex items-center justify-center z-10 shadow-elevation-1 bg-surface-container-lowest transition-colors duration-fast ${
             !isClassic && isYears
               ? 'border-[rgb(var(--era)/0.6)] text-[rgb(var(--era-text))]'
               : 'border-[var(--neutral-separator)] text-label-2'
@@ -79,9 +79,9 @@ export const InterludeDivider: React.FC<InterludeDividerProps> = memo(
           {KIND_ICON[interlude.kind]}
         </div>
 
-        {/* Centered pill on lg, full width on mobile. Sin blur: hay una por lapso y el vidrio se repetiría en la lista */}
+        {/* Centered pill on xl, full width below. Sin blur: hay una por lapso y el vidrio se repetiría en la lista */}
         <div
-          className={`relative isolate w-full lg:w-auto lg:max-w-2xl rounded-2xl border bg-surface-container-lowest border-t-[var(--glass-border-top)] shadow-[shadow:var(--double-bezel-shadow)] transition-[border-color,background-color,box-shadow] duration-base ease-smooth-out overflow-hidden group/interlude ${
+          className={`relative isolate w-full xl:w-auto xl:max-w-2xl rounded-2xl border bg-surface-container-lowest border-t-[var(--glass-border-top)] shadow-[shadow:var(--double-bezel-shadow)] transition-[border-color,background-color,box-shadow] duration-base ease-smooth-out overflow-hidden group/interlude ${
             !isClassic && isYears ? 'border-[rgb(var(--era)/0.4)]' : 'border-[var(--neutral-separator)]'
           }`}
           style={
@@ -112,7 +112,7 @@ export const InterludeDivider: React.FC<InterludeDividerProps> = memo(
               setHasOpened(true);
               setIsExpanded((v) => !v);
             }}
-            className="w-full flex items-center gap-2.5 px-3.5 py-2 text-left cursor-pointer min-h-[44px] rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent select-none motion-safe:active:scale-[0.97] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-white/[0.04] transition-[transform,background-color] duration-fast ease-smooth-out"
+            className="w-full flex items-center gap-2 sm:gap-2.5 px-3 sm:px-3.5 py-2 text-left cursor-pointer min-h-[44px] rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent select-none motion-safe:active:scale-[0.97] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-white/[0.04] transition-[transform,background-color] duration-fast ease-smooth-out"
           >
             {/* Kind & Gap Badge */}
             <Chip

@@ -41,8 +41,6 @@
   --primary-foreground: 240 10% 4%;
   --md-sys-color-on-primary: #0A0A0B;
   --on-primary-rgb: 10, 10, 11;
-  --md-sys-color-on-secondary: #0A0A0B;
-  --on-secondary-rgb: 10, 10, 11;
 
   /* Selección en controles: tintada con el acento de la saga sobre la superficie */
   --control-selected-bg: color-mix(in srgb, var(--brand-accent-hex) 14%, var(--neutral-elev-2));
@@ -55,7 +53,6 @@
   --brand-accent-hex: #F97316;
   --brand-secondary: 214 68.2% 56.9%;
   --brand-secondary-hex: #4687DC;
-  --brand-tertiary: 152.3 48.1% 42.4%;
   --brand-tertiary-hex: #38A070;
   --era-tint: #BA6826;
 }
@@ -66,7 +63,6 @@
   --brand-accent-hex: #FBBF24;
   --brand-secondary: 219.6 75.4% 61.8%;
   --brand-secondary-hex: #5486E7;
-  --brand-tertiary: 0 84.2% 60.2%;
   --brand-tertiary-hex: #EF4444;
   --era-tint: #2589BF;
 }
@@ -77,7 +73,6 @@
   --brand-accent-hex: #F43F5E;
   --brand-secondary: 257.2 68% 66.9%;
   --brand-secondary-hex: #9271E4;
-  --brand-tertiary: 41.8 60% 55.9%;
   --brand-tertiary-hex: #D2A94B;
   --era-tint: #C5586A;
 }
@@ -88,7 +83,6 @@
   --brand-accent-hex: #10B981;
   --brand-secondary: 25.5 79.1% 56.9%;
   --brand-secondary-hex: #E8843A;
-  --brand-tertiary: 198.6 88.7% 48.4%;
   --brand-tertiary-hex: #0EA5E9;
   --era-tint: #19966E;
 }
@@ -99,7 +93,6 @@
   --brand-accent-hex: #3D84F8;
   --brand-secondary: 258.4 100% 70.6%;
   --brand-secondary-hex: #9769FF;
-  --brand-tertiary: 200.4 98% 39.4%;
   --brand-tertiary-hex: #0284C7;
   --era-tint: #6277D9;
 }
@@ -110,7 +103,6 @@
   --brand-accent-hex: #AE5CFE;
   --brand-secondary: 35.4 63.2% 55.3%;
   --brand-secondary-hex: #D59A45;
-  --brand-tertiary: 160.1 84.1% 39.4%;
   --brand-tertiary-hex: #10B981;
   --era-tint: #B659A2;
 }
@@ -121,7 +113,6 @@
   --brand-accent-hex: #9872DD;
   --brand-secondary: 333.9 52.4% 59.6%;
   --brand-secondary-hex: #CE6291;
-  --brand-tertiary: 174.2 51.5% 39.6%;
   --brand-tertiary-hex: #31998F;
   --era-tint: #896FBE;
 }
@@ -216,10 +207,6 @@
 }
 
 /* ─── 4. Fondo Ambiental y Capa Universo DB ───────────────────────── */
-:root[data-mode="era"]:not([data-flat="true"]) {
-  --page-arc: none;
-}
-
 [data-mode="era"] body::before {
   content: "";
   position: fixed;
@@ -260,36 +247,10 @@
   transition-property: --bg-primary, --bg-secondary, --bg-tertiary, --bg-quaternary, --era-tint,
     --brand-accent-hex, --brand-secondary-hex, --brand-tertiary-hex;
   transition-duration: var(--duration-quick);
-  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  transition-timing-function: var(--ease-smooth-out);
 }
 
 /* ─── 5. Guiños de Dragon Ball (Discretos · Foco, Hover y Marca de Agua) ──── */
-[data-theme="era-universe"] { --era-kanji: "龍"; }
-[data-theme="era-db"] { --era-kanji: "亀"; }
-[data-theme="era-dbz"] { --era-kanji: "悟"; }
-[data-theme="era-dbgt"] { --era-kanji: "星"; }
-[data-theme="era-dbkai"] { --era-kanji: "改"; }
-[data-theme="era-dbs"] { --era-kanji: "超"; }
-[data-theme="era-daima"] { --era-kanji: "魔"; }
-
-@property --ink-top {
-  syntax: "<number>";
-  inherits: false;
-  initial-value: 0;
-}
-
-@property --ink-middle {
-  syntax: "<number>";
-  inherits: false;
-  initial-value: 0;
-}
-
-@property --ink-bottom {
-  syntax: "<number>";
-  inherits: false;
-  initial-value: 0;
-}
-
 /* Sello central de dos planos por era (Opción 5 — Doble Plano Arquitectónico, escala 85 %) */
 .era-kanji-watermark__stage {
   opacity: 0;
@@ -336,6 +297,7 @@
 @media (prefers-reduced-motion: reduce) {
   .era-kanji-watermark__stage {
     transition: none;
+    transform: none;
   }
   .era-kanji-watermark__echo,
   .era-kanji-watermark__glyph {
@@ -345,32 +307,19 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .era-kanji-watermark__stage {
-    opacity: 1;
-    --ink-top: 0;
-    --ink-middle: 0;
-    --ink-bottom: 0;
-    --top-delay: 0ms;
-    --bottom-delay: var(--duration-base);
-    mask-image: linear-gradient(to bottom,
-      rgb(0 0 0 / var(--ink-top)) 15%,
-      rgb(0 0 0 / var(--ink-middle)) 50%,
-      rgb(0 0 0 / var(--ink-bottom)) 85%);
-    mask-origin: view-box;
-    mask-clip: view-box;
-    transition: --ink-top var(--duration-medium) ease-in-out var(--top-delay),
-                --ink-middle var(--duration-medium) ease-in-out var(--duration-quick),
-                --ink-bottom var(--duration-medium) ease-in-out var(--bottom-delay);
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+    transition: opacity var(--duration-medium) var(--ease-smooth-out),
+                transform var(--duration-medium) var(--ease-smooth-out);
   }
 
   .era-kanji-watermark[data-direction="up"] .era-kanji-watermark__stage {
-    --top-delay: var(--duration-base);
-    --bottom-delay: 0ms;
+    transform: translate3d(0, -8px, 0);
   }
 
   .era-kanji-watermark__stage[data-active="true"] {
-    --ink-top: 1;
-    --ink-middle: 1;
-    --ink-bottom: 1;
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
   }
 
   /* Aura de ki en foco de teclado */
@@ -537,7 +486,6 @@
   box-shadow: none;
 }
 
-
 /* Negro es una paleta fija de Por era, con el mismo material y sin atmósfera cromática. */
 [data-theme="era-black"] {
   --era-black-accent: #F5F5F7;
@@ -545,7 +493,6 @@
   --brand-accent-hex: var(--era-black-accent);
   --brand-secondary: 240 5% 65%;
   --brand-secondary-hex: #A1A1AA;
-  --brand-tertiary: 240 5% 65%;
   --brand-tertiary-hex: #A1A1AA;
   --era-tint: #101014;
   --era-badge-text: var(--era-black-accent);
@@ -556,7 +503,6 @@
   --bg-primary: #000000;
   --background: 0 0% 0%;
   --page-gradient: none;
-  --page-arc: none;
 }
 
 :root[data-mode="era"][data-theme="era-black"] .era-kanji-watermark {

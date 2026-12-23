@@ -6,8 +6,6 @@ import (
 	"fmt"
 	"kamehouse/internal/api/metadata_provider"
 	"kamehouse/internal/library/fillermanager"
-	"kamehouse/internal/platforms/platform"
-	"kamehouse/internal/platforms/simulated_platform"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -133,7 +131,6 @@ func TestManualProgressPersistsAfterReopen(t *testing.T) {
 	// providers or background enrichment participating in the result.
 	app.Database = reopened
 	app.Logger = &logger
-	app.Metadata.Platform = platform.NewDynamicPlatform(simulated_platform.NewSimulatedPlatform(&logger))
 	app.Metadata.Provider = metadata_provider.NewDynamicProvider(nil)
 	app.FillerManager = fillermanager.New(&fillermanager.NewFillerManagerOptions{DB: reopened, Logger: &logger})
 	publicID := 77 + constants.MovieIDOffset

@@ -43,7 +43,7 @@ func (h *Handler) addDriveEmbeddedSubtitles(ctx context.Context, out *mediastrea
 	// Lectura por ventanas: las pistas de texto de un MKV con Cues se leen de la franja
 	// que se está viendo, sin bajar el archivo entero. El resto (PGS, archivos sin
 	// índice) queda pendiente de la extracción completa, que el usuario dispara.
-	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, driveSubtitleOpenWait)
 	defer cancel()
 	info := h.App.MediastreamRepository.DriveWindowSupportInfo(ctx, drivePath, embedded)
 	windowed := info.Tracks
@@ -72,6 +72,13 @@ func (h *Handler) addDriveEmbeddedSubtitles(ctx context.Context, out *mediastrea
 		out.MediaInfo.Fonts = append([]string(nil), src.Fonts...)
 	}
 }
+
+// driveSubtitleOpenWait es cuánto espera la petición de reproducción a que se abra el archivo
+// para clasificar sus subtítulos. Con muchas fuentes adjuntas, abrirlo tardó hasta 17 s en los
+// logs con el video ya listo. Pasado este tiempo, las pistas de texto salen como progresivas
+// (igual que cuando Drive falla) y la apertura sigue en segundo plano: el reproductor las lee
+// por ventanas y el pedido de cada fuente espera a que termine (ensureDriveAttachments).
+var driveSubtitleOpenWait = 3 * time.Second
 
 // extractableSubtitles son las pistas que la extracción sabe volcar a la caché:
 // texto (srt/ass/ssa/vtt) y PGS (.sup).

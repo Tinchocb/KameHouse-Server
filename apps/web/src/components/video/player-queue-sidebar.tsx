@@ -3,7 +3,7 @@ import { m, AnimatePresence, useIsPresent, type HTMLMotionProps } from "framer-m
 import { IconUiClose, IconMediaPlay } from "@/components/ui/icons"
 import { cn } from "@/components/ui/core/styling"
 import { IconButton } from "@/components/ui/button"
-import { DeferredImage } from "@/components/shared/deferred-image"
+import { QueueItemThumbnail } from "@/components/shared/queue-item-thumbnail"
 import { useQueueStore, type PlaylistItem } from "@/lib/store"
 import { PlayerPanelReveal } from "./player-panel-reveal"
 import { ElasticCounter } from "@/components/ui/kinetics/elastic-counter"
@@ -60,6 +60,12 @@ export const PlayerQueueSidebar = React.memo(function PlayerQueueSidebar({
     const prefersReducedMotion = useReducedMotion()
     const listRef = React.useRef<HTMLDivElement>(null)
 
+    React.useEffect(() => {
+        if (!isOpen) return
+        const activeBtn = listRef.current?.querySelector<HTMLElement>('[aria-current="true"]')
+        activeBtn?.scrollIntoView?.({ block: "nearest" })
+    }, [isOpen, currentQueueIndex])
+
     return (
         <PlayerPanelReveal
             isOpen={isOpen}
@@ -96,8 +102,12 @@ export const PlayerQueueSidebar = React.memo(function PlayerQueueSidebar({
                                 <button
                                     type="button"
                                     onClick={() => {
-                                        useQueueStore.getState().setCurrentQueueIndex(idx)
-                                        onSelectItem?.(item, idx)
+                                        if (onSelectItem) {
+                                            onSelectItem(item, idx)
+                                        } else {
+                                            useQueueStore.getState().setCurrentQueueIndex(idx)
+                                            onClose()
+                                        }
                                     }}
                                     aria-label={`Reproducir ${item.title}`}
                                     aria-current={isCurrent ? "true" : undefined}
@@ -105,14 +115,11 @@ export const PlayerQueueSidebar = React.memo(function PlayerQueueSidebar({
                                 >
                                     {/* Thumbnail */}
                                     <div className="relative w-24 aspect-video rounded-sm overflow-hidden shrink-0 bg-[var(--neutral-elev-2)]">
-                                        {item.thumbnail && (
-                                            <DeferredImage
-                                                src={item.thumbnail}
-                                                alt=""
-                                                className="w-full h-full object-cover"
-                                                showSkeleton={false}
-                                            />
-                                        )}
+                                        <QueueItemThumbnail
+                                            item={item}
+                                            alt=""
+                                            className="w-full h-full object-cover"
+                                        />
                                         {isCurrent && (
                                             <div className="absolute inset-0 flex items-center justify-center bg-black/50">
                                                 <IconMediaPlay className="w-4 h-4 text-brand-accent fill-current" />

@@ -15,23 +15,12 @@
   --font-sans:      "Google Sans Flex", "Google Sans", "Product Sans", "Outfit Variable", "Outfit", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-display:   "Google Sans Flex", "Google Sans", "Product Sans", "Outfit Variable", "Outfit", ui-sans-serif, system-ui, sans-serif;
   --font-mono:      "Space Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
-  --font-serif:     "Cormorant Garamond", Georgia, Cambria, "Times New Roman", serif;
-  --font-numeric:   "Google Sans Flex", "Google Sans", "Product Sans", "Outfit Variable", "Tabular Numbers", var(--font-mono);
 
   /* ─── Escala Tipográfica (clamp para responsive fluido) ─────────────── */
   --text-xs:     clamp(0.70rem, 0.65rem + 0.25vw, 0.75rem);    /* ~11-12px */
-  --text-sm:     clamp(0.80rem, 0.75rem + 0.25vw, 0.875rem);   /* ~13-14px */
   --text-base:   clamp(0.95rem, 0.875rem + 0.375vw, 1rem);     /* ~15-16px */
   --text-lg:     clamp(1.05rem, 0.95rem + 0.5vw, 1.125rem);    /* ~17-18px */
   --text-xl:     clamp(1.2rem, 1.1rem + 0.5vw, 1.25rem);       /* ~19-20px */
-  --text-2xl:    clamp(1.4rem, 1.25rem + 0.75vw, 1.5rem);      /* ~22-24px */
-  --text-3xl:    clamp(1.7rem, 1.5rem + 1vw, 1.875rem);        /* ~27-30px */
-  --text-4xl:    clamp(2rem, 1.75rem + 1.25vw, 2.25rem);       /* ~32-36px */
-  --text-5xl:    clamp(2.5rem, 2rem + 1.5vw, 3rem);            /* ~40-48px */
-  --text-6xl:    clamp(3rem, 2.5rem + 2vw, 3.75rem);           /* ~48-60px */
-  --text-7xl:    clamp(3.75rem, 3rem + 2.5vw, 4.5rem);         /* ~60-72px */
-  --text-8xl:    clamp(5rem, 4rem + 3vw, 6rem);                /* ~80-96px */
-  --text-9xl:    clamp(6.5rem, 5rem + 4vw, 8rem);              /* ~104-128px */
 
   /* ─── Line Heights ──────────────────────────────────────────────────── */
   --leading-none:      1;
@@ -39,77 +28,43 @@
   --leading-snug:      1.375;
   --leading-normal:    1.5;
   --leading-relaxed:   1.625;
-  --leading-loose:     2;
 
   /* ─── Hero Title Typography ─────────────────────────────────────────── */
   --hero-title-size:    clamp(1.6rem, 4.2vw, 3.25rem);
   --hero-title-leading: 1.05;
 
   /* ─── Font Weights ──────────────────────────────────────────────────── */
-  --weight-thin:       100;
-  --weight-extralight: 200;
-  --weight-light:      300;
   --weight-normal:     400;
   --weight-medium:     500;
   --weight-semibold:   600;
   --weight-bold:       700;
   --weight-extrabold:  800;
-  --weight-black:      900;
 
   /* ─── Letter Spacing ────────────────────────────────────────────────── */
-  --tracking-tighter:  -0.05em;
   --tracking-tight:    -0.025em;   /* Para headings elegantes */
   --tracking-normal:   0;
-  --tracking-wide:     0.025em;
-  --tracking-wider:    0.05em;
-  --tracking-widest:   0.1em;
   --tracking-ultra:    0.2em;
   /* ─── Cinematic display — mayúsculas muy espaciadas (player, heroes, overlays) ─── */
   --tracking-cinema:     0.25em;  /* chrome del player, badges cinematic */
   --tracking-cinema-md:  0.3em;   /* overlays/heroes del player */
 
   /* ─── Estilos de Display (Hero, logos grandes) ──────────────────────── */
-  --display-xl:   var(--weight-normal) var(--text-9xl) / var(--leading-none) var(--font-display);
-  --display-lg:   var(--weight-normal) var(--text-8xl) / var(--leading-none) var(--font-display);
-  --display-md:   var(--weight-normal) var(--text-7xl) / var(--leading-tight) var(--font-display);
-  --display-sm:   var(--weight-normal) var(--text-6xl) / var(--leading-tight) var(--font-display);
-  --display-xs:   var(--weight-normal) var(--text-5xl) / var(--leading-tight) var(--font-display);
 
   /* ─── Estilos de Heading (look premium) ─────────── */
-  --h1:  var(--weight-medium) var(--text-5xl) / var(--leading-tight) var(--font-display);
-  --h2:  var(--weight-medium) var(--text-4xl) / var(--leading-tight) var(--font-display);
-  --h3:  var(--weight-medium) var(--text-3xl) / var(--leading-snug) var(--font-display);
-  --h4:  var(--weight-normal) var(--text-2xl) / var(--leading-snug) var(--font-sans);
-  --h5:  var(--weight-normal) var(--text-xl)  / var(--leading-normal) var(--font-sans);
-  --h6:  var(--weight-normal) var(--text-lg)  / var(--leading-normal) var(--font-sans);
 
   /* ─── Body Styles ───────────────────────────────────────────────────── */
-  --body-lg:   var(--weight-normal) var(--text-lg)   / var(--leading-relaxed) var(--font-sans);
   --body-md:   var(--weight-normal) var(--text-base) / var(--leading-relaxed) var(--font-sans);
-  --body-sm:   var(--weight-normal) var(--text-sm)   / var(--leading-normal) var(--font-sans);
-  --body-xs:   var(--weight-medium) var(--text-xs)   / var(--leading-normal) var(--font-sans);
 
   /* ─── UI Styles (botones, labels, badges) ───────────────────────────── */
-  --button-lg:  var(--weight-semibold) var(--text-base) / var(--leading-none) var(--font-sans);
-  --button-md:  var(--weight-semibold) var(--text-sm)   / var(--leading-none) var(--font-sans);
-  --button-sm:  var(--weight-bold) var(--text-xs)   / var(--leading-none) var(--font-sans);
-  --button-xs:  var(--weight-black) var(--text-xs)   / var(--leading-none) var(--font-sans);
 
-  --label-lg:   var(--weight-semibold) var(--text-sm)   / var(--leading-normal) var(--font-sans);
-  --label-md:   var(--weight-medium) var(--text-xs)   / var(--leading-normal) var(--font-sans);
   --label-sm:   var(--weight-bold) var(--text-xs)   / var(--leading-none) var(--font-sans);
 
-  --badge:      var(--weight-bold) var(--text-xs)   / var(--leading-none) var(--font-sans);
   --caption:    var(--weight-medium) var(--text-xs)   / var(--leading-normal) var(--font-sans);
-  --overline:   var(--weight-black) var(--text-xs)   / var(--leading-none) var(--font-sans);
 
   /* ─── Escala semántica (A-9) — 6 roles; los pasos de arriba se conservan ─────
      Display 36–52/800 · Title 24/700 · Headline 16/600 · Body 14/400 ·
      Label 12/600 · Caption 11/500 (mínimo). Mayúscula espaciada: solo
      sobreetiquetas cortas y hero; mono: solo datos. Utilidades: .type-*  */
-  --type-display-size:     clamp(2.25rem, 1.6rem + 2vw, 3.25rem);   /* 36–52px */
-  --type-display-weight:   var(--weight-extrabold);
-  --type-display-leading:  var(--leading-tight);
   --type-title-size:       1.5rem;                                   /* 24px */
   --type-title-weight:     var(--weight-bold);
   --type-title-leading:    var(--leading-snug);
@@ -131,8 +86,6 @@
   --page-title: var(--page-title-weight) var(--page-title-size) / var(--leading-tight) var(--font-display);
 
   /* ─── Numeric / Tabular ─────────────────────────────────────────────── */
-  --numeric:    var(--text-base) / var(--leading-none) var(--font-numeric) var(--weight-medium) var(--tracking-normal);
-  --numeric-lg: var(--text-xl)   / var(--leading-none) var(--font-numeric) var(--weight-bold) var(--tracking-tight);
 }
 
 /* ─── Clases utilitarias (solo las usadas en tsx; las variables --* se conservan) ─── */

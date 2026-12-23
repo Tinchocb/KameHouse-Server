@@ -8,7 +8,7 @@ vi.mock("@/api/client/requests", async () => {
 })
 
 import { ApiError } from "@/api/client/requests"
-import { prefetchDriveTitleCard, useDriveTitleCard } from "./useDriveTitleCard"
+import { clearDriveTitleCardCache, prefetchDriveTitleCard, useDriveTitleCard } from "./useDriveTitleCard"
 
 const PATH = "gdrive://abc123/Serie/ep01.mkv"
 const CARD = { titleStart: 171.46, songEnd: 98.81 }
@@ -24,6 +24,7 @@ describe("useDriveTitleCard", () => {
     beforeEach(() => {
         vi.useFakeTimers()
         buildApiQuery.mockReset()
+        clearDriveTitleCardCache()
     })
     afterEach(() => {
         vi.useRealTimers()
@@ -87,6 +88,17 @@ describe("useDriveTitleCard", () => {
         expect(result.current).toBeUndefined()
     })
 
+    it("un 403 u otro 4xx definitivo no se reintenta", async () => {
+        buildApiQuery.mockRejectedValue(new ApiError("ENDPOINT_RESTRICTED_TO_LOCALHOST", 403))
+        const { result } = renderHook(() => useDriveTitleCard({ path: PATH, from: 0, enabled: true }))
+        await flush()
+        await act(async () => {
+            await vi.advanceTimersByTimeAsync(20000)
+        })
+        expect(buildApiQuery).toHaveBeenCalledTimes(1)
+        expect(result.current).toBeUndefined()
+    })
+
     it("al cambiar de episodio deja de devolver la placa anterior de inmediato", async () => {
         buildApiQuery.mockResolvedValueOnce(CARD)
         const { result, rerender } = renderHook(
@@ -137,6 +149,64 @@ describe("useDriveTitleCard", () => {
             expect(buildApiQuery).toHaveBeenCalledTimes(1)
             await Promise.resolve()
             await Promise.resolve()
+            expect(buildApiQuery).toHaveBeenCalledTimes(1)
+        })
+
+        it("almacena en caché el resultado para que useDriveTitleCard desde opEnd responda sin segunda petición", async () => {
+            buildApiQuery.mockResolvedValue(CARD)
+            prefetchDriveTitleCard(PATH)
+            expect(buildApiQuery).toHaveBeenCalledTimes(1)
+            await flush()
+
+            const { result } = renderHook(() => useDriveTitleCard({ path: PATH, from: 110, enabled: true }))
+            expect(result.current).toEqual(CARD)
+            expect(buildApiQuery).toHaveBeenCalledTimes(1)
+        })
+
+        it("reutiliza una petición prefetch en vuelo sin disparar una segunda consulta", async () => {
+            let resolvePrefetch!: (card: typeof CARD) => void
+            buildApiQuery.mockImplementationOnce(
+                () =>
+                    new Promise((resolve) => {
+                        resolvePrefetch = resolve
+                    })
+            )
+
+            prefetchDriveTitleCard(PATH)
+            const { result } = renderHook(() => useDriveTitleCard({ path: PATH, from: 110, enabled: true }))
+            expect(buildApiQuery).toHaveBeenCalledTimes(1)
+            expect(result.current).toBeUndefined()
+
+            resolvePrefetch(CARD)
+            await flush()
+            expect(result.current).toEqual(CARD)
+            expect(buildApiQuery).toHaveBeenCalledTimes(1)
+        })
+
+        it("acepta un hint de from (fin del OP) y lo reutiliza desde caché y en vuelo para from >= hint", async () => {
+            let resolvePrefetch!: (card: typeof CARD) => void
+            buildApiQuery.mockImplementationOnce(
+                () =>
+                    new Promise((resolve) => {
+                        resolvePrefetch = resolve
+                    }),
+            )
+
+            prefetchDriveTitleCard(PATH, 80.7)
+            expect(buildApiQuery).toHaveBeenCalledTimes(1)
+            expect(buildApiQuery.mock.calls[0][0].data).toEqual({ path: PATH, from: 80 })
+
+            // Mientras está en vuelo, useDriveTitleCard desde 83 reutiliza la misma petición
+            const { result } = renderHook(() => useDriveTitleCard({ path: PATH, from: 83, enabled: true }))
+            expect(buildApiQuery).toHaveBeenCalledTimes(1)
+
+            resolvePrefetch(CARD)
+            await flush()
+            expect(result.current).toEqual(CARD)
+
+            // Nuevo montaje desde 85 responde desde caché sin otra llamada
+            const { result: second } = renderHook(() => useDriveTitleCard({ path: PATH, from: 85, enabled: true }))
+            expect(second.current).toEqual(CARD)
             expect(buildApiQuery).toHaveBeenCalledTimes(1)
         })
     })

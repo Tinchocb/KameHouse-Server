@@ -160,7 +160,6 @@ func (fh *FileHydrator) applyHydrationRule(lf *dto.LocalFile) bool {
 				Str("filename", lf.Name).
 				Msg("Panic occurred when applying matching rule")
 		}
-		fh.ScanSummaryLogger.LogPanic(lf, stackTrace)
 	})
 
 	for _, rule := range fh.hydrationRules {

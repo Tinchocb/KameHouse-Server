@@ -13,6 +13,8 @@ import { cn } from "@/components/ui/core/styling"
 import { Button, IconButton } from "@/components/ui/button"
 import { Modal } from "@/components/ui/modal"
 import { useCardMotionProps } from "@/components/ui/kinetics/hooks"
+import { useIsMinimalistMode } from "@/lib/theme/use-classic-mode"
+import { getLocalPosterSrcSet } from "@/lib/config/series-posters"
 import type { SettingsFormInput } from "../index"
 
 import {
@@ -41,6 +43,7 @@ export function DragonBallScannerLive() {
     }
     // Hover y tap de las portadas según el tier: en subtle y off no se mueven.
     const cardMotion = useCardMotionProps()
+    const isMinimalist = useIsMinimalistMode()
     const { data: driveStatus } = useDriveStatus()
     const { mutate: scanDrive, isPending: isDrivePending } = useTriggerDriveScan()
 
@@ -220,7 +223,8 @@ export function DragonBallScannerLive() {
                         const seriesMovies = series.movies || []
                         const detectedMoviesInSeries = seriesMovies.filter(m => detectedMovieIds.has(m.tmdbId)).length
                         const count = series.type === "MOVIES" ? detectedMoviesInSeries : colData?.count || 0
-                        const poster = colData?.poster || series.officialPoster
+                        const poster = series.type === "SERIES" ? series.officialPoster : (colData?.poster || series.officialPoster)
+                        const posterSrcSet = getLocalPosterSrcSet(poster)
                         const isComplete = count >= series.totalEpisodes
                         const isPartial = count > 0 && !isComplete
                         const percentage = Math.min(100, Math.round((count / series.totalEpisodes) * 100))
@@ -235,7 +239,10 @@ export function DragonBallScannerLive() {
                                 className={cn(
                                     "group relative flex flex-col text-left rounded-xl overflow-hidden cursor-pointer border border-t-[var(--glass-border-top)] shadow-[shadow:var(--double-bezel-ring)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent transition-[border-color,box-shadow,opacity] duration-fast ease-smooth-out bg-[var(--neutral-elev-2)]",
                                     (count > 0 || detectedMoviesInSeries > 0)
-                                        ? "border-[var(--neutral-separator)] [@media(hover:hover)_and_(pointer:fine)]:hover:border-brand-accent/60 [@media(hover:hover)_and_(pointer:fine)]:hover:shadow-elevation-3"
+                                        ? cn(
+                                            "border-[var(--neutral-separator)] [@media(hover:hover)_and_(pointer:fine)]:hover:border-brand-accent/60",
+                                            !isMinimalist && "[@media(hover:hover)_and_(pointer:fine)]:hover:shadow-elevation-3"
+                                        )
                                         : "border-[var(--neutral-separator)] opacity-75 [@media(hover:hover)_and_(pointer:fine)]:hover:opacity-100 [@media(hover:hover)_and_(pointer:fine)]:hover:border-[var(--neutral-separator)]"
                                 )}
                             >
@@ -243,6 +250,8 @@ export function DragonBallScannerLive() {
                                 <div className="relative aspect-[2/3] w-full overflow-hidden bg-surface-container-lowest">
                                     <img
                                         src={poster}
+                                        srcSet={posterSrcSet}
+                                        sizes={posterSrcSet ? "(max-width: 640px) 33vw, 180px" : undefined}
                                         alt={series.title}
                                         onError={(e) => {
                                             if (e.currentTarget.src !== series.officialPoster) {
@@ -265,7 +274,7 @@ export function DragonBallScannerLive() {
                                             className={cn(
                                                 "absolute top-2 right-2 z-10 inline-flex items-center justify-center rounded-full font-bold font-mono shadow-elevation-1",
                                                 isComplete
-                                                    ? "size-5 bg-status-success text-black"
+                                                    ? cn("size-5 bg-status-success", isMinimalist ? "text-label-1" : "text-black")
                                                     : "px-1.5 py-0.5 text-xs bg-[var(--neutral-elev-2)] text-status-warning border border-status-warning/40 shadow-[shadow:var(--double-bezel-ring)]",
                                             )}
                                             aria-label={isComplete ? "Completa" : `${percentage}% detectado`}
@@ -344,6 +353,8 @@ export function DragonBallScannerLive() {
                                 <div className="flex items-center gap-4">
                                     <img
                                         src={selectedSeries.officialPoster}
+                                        srcSet={getLocalPosterSrcSet(selectedSeries.officialPoster)}
+                                        sizes={getLocalPosterSrcSet(selectedSeries.officialPoster) ? "180px" : undefined}
                                         alt={selectedSeries.title}
                                         className="w-14 h-20 object-cover rounded-xl shadow-elevation-2 border border-[var(--neutral-separator)] shrink-0"
                                     />

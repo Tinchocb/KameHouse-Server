@@ -259,6 +259,18 @@ export const API_ENDPOINTS = {
             endpoint: "/api/v1/drive/folder",
         },
     },
+    DRIVE_SHARE: {
+        DriveExportShare: {
+            key: "DRIVE-SHARE-drive-export-share",
+            methods: ["GET"],
+            endpoint: "/api/v1/drive/export-share",
+        },
+        DriveImportShare: {
+            key: "DRIVE-SHARE-drive-import-share",
+            methods: ["POST"],
+            endpoint: "/api/v1/drive/import-share",
+        },
+    },
     DRIVE_SUBTITLES: {
         DriveSubtitlesStatus: {
             key: "DRIVE-SUBTITLES-drive-subtitles-status",
@@ -338,16 +350,6 @@ export const API_ENDPOINTS = {
             methods: ["GET"],
             endpoint: "/api/v1/library/anime-entry/{id}/source",
         },
-        /**
-         *  @description
-         *  Route sets the playback source of a series.
-         *  "auto" plays local first and falls back to the cloud; "local" and "cloud" show only that source.
-         */
-        SetAnimeEntrySource: {
-            key: "MEDIA-SOURCE-set-anime-entry-source",
-            methods: ["POST"],
-            endpoint: "/api/v1/library/anime-entry/source",
-        },
     },
     MEDIASTREAM: {
         /**
@@ -424,6 +426,16 @@ export const API_ENDPOINTS = {
         },
         /**
          *  @description
+         *  Route diagnose skip times from subtitles.
+         *  Analyzes subtitles (external, cached, or MKV cue windows) for OP, Recap, ED, and Preview without modifying the database.
+         */
+        DiagnoseSkipTimes: {
+            key: "MEDIASTREAM-diagnose-skip-times",
+            methods: ["GET"],
+            endpoint: "/api/v1/mediastream/skip-times/diagnose",
+        },
+        /**
+         *  @description
          *  Route resolve MAL ID.
          *  Looks up MAL ID on Jikan.
          */
@@ -468,6 +480,18 @@ export const API_ENDPOINTS = {
             endpoint: "/api/v1/metadata/cache",
         },
     },
+    METADATA_BUNDLE: {
+        ExportMetadataBundle: {
+            key: "METADATA-BUNDLE-export-metadata-bundle",
+            methods: ["GET"],
+            endpoint: "/api/v1/metadata/export",
+        },
+        ImportMetadataBundle: {
+            key: "METADATA-BUNDLE-import-metadata-bundle",
+            methods: ["POST"],
+            endpoint: "/api/v1/metadata/import",
+        },
+    },
     MUSIC: {
         ScanBackgroundMusic: {
             key: "MUSIC-scan-background-music",
@@ -489,16 +513,6 @@ export const API_ENDPOINTS = {
         GetNotifications: {
             key: "NOTIFICATIONS-get-notifications",
             methods: ["GET"],
-            endpoint: "/api/v1/notifications",
-        },
-        MarkNotificationsRead: {
-            key: "NOTIFICATIONS-mark-notifications-read",
-            methods: ["POST"],
-            endpoint: "/api/v1/notifications/read",
-        },
-        ClearNotifications: {
-            key: "NOTIFICATIONS-clear-notifications",
-            methods: ["DELETE"],
             endpoint: "/api/v1/notifications",
         },
     },

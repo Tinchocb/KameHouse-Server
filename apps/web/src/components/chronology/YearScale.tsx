@@ -30,6 +30,19 @@ function bandColor(band: EraBand, accentByEra: YearScaleProps['accentByEra'], is
   return accentByEra[band.era] ?? ERA_COLOR_VAR[band.era] ?? 'var(--label-2)';
 }
 
+function pct(x: number): string {
+  return `${(x * 100).toFixed(3)}%`;
+}
+
+function spanStyle(x0: number, x1: number): React.CSSProperties {
+  return {
+    left: 0,
+    width: '100%',
+    transformOrigin: 'left center',
+    transform: `translateX(${pct(x0)}) scaleX(${Math.max(0.001, x1 - x0).toFixed(5)})`,
+  };
+}
+
 /**
  * Eje de años con escala real: cada año ocupa el mismo ancho, así se notan los huecos entre eras.
  * Las bandas llevan el color de su era; los puntos son los lapsos; las líneas finas de abajo, los
@@ -52,7 +65,6 @@ export const YearScale: React.FC<YearScaleProps> = memo(({ volumes, accentByEra,
     onJumpToVolume(mark.id);
   };
 
-  const pct = (x: number) => `${(x * 100).toFixed(3)}%`;
   const summary = `Escala de años ${model.minYear} a ${model.maxYear}: ${volumes.length} lapsos${
     model.gaps.length > 0 ? `, con ${model.gaps.length} ${model.gaps.length === 1 ? 'hueco' : 'huecos'} de varios años entre eras` : ''
   }.`;
@@ -94,8 +106,8 @@ export const YearScale: React.FC<YearScaleProps> = memo(({ volumes, accentByEra,
             key={`${band.era}-${i}`}
             aria-hidden="true"
             data-era-band={band.era ?? 'sin-era'}
-            className="absolute top-[18px] h-1.5 rounded-full opacity-80 transition-[left,width,background-color] duration-base ease-smooth-out motion-reduce:transition-none"
-            style={{ left: pct(band.x0), width: pct(band.x1 - band.x0), background: bandColor(band, accentByEra, isClassic) }}
+            className="absolute top-[18px] h-1.5 rounded-full opacity-80 transition-[transform,background-color] duration-base ease-smooth-out motion-reduce:transition-none"
+            style={{ ...spanStyle(band.x0, band.x1), background: bandColor(band, accentByEra, isClassic) }}
           />
         ))}
 
@@ -105,7 +117,7 @@ export const YearScale: React.FC<YearScaleProps> = memo(({ volumes, accentByEra,
             key={gap.fromYear}
             aria-hidden="true"
             data-year-gap={gap.years}
-            className="absolute top-0 flex h-5 items-center justify-center overflow-hidden text-2xs text-label-2 tabular-nums transition-[left,width] duration-base ease-smooth-out motion-reduce:transition-none"
+            className="absolute top-0 flex h-5 items-center justify-center overflow-hidden text-2xs text-label-2 tabular-nums transition-opacity duration-base ease-smooth-out motion-reduce:transition-none"
             style={{ left: pct(gap.x0), width: pct(gap.x1 - gap.x0) }}
           >
             <span className="truncate">{gap.years} años</span>
@@ -117,17 +129,21 @@ export const YearScale: React.FC<YearScaleProps> = memo(({ volumes, accentByEra,
           <span
             key={mark.id}
             aria-hidden="true"
-            className={cn(
-              'absolute top-[17px] size-2 -translate-x-1/2 rounded-full border border-[var(--neutral-elev-0)] transition-[left,transform,background-color] duration-base ease-smooth-out motion-reduce:transition-none',
-              mark.id === pickedId && 'scale-150 ring-2 ring-[var(--label-1)]',
-            )}
-            style={{
-              left: pct(mark.x),
-              background: isClassic
-                ? 'var(--label-1)'
-                : (mark.era ? (accentByEra[mark.era] ?? ERA_COLOR_VAR[mark.era]) : 'var(--label-2)'),
-            }}
-          />
+            className="absolute inset-x-0 top-[17px] pointer-events-none transition-transform duration-base ease-smooth-out motion-reduce:transition-none"
+            style={{ transform: `translateX(${pct(mark.x)})` }}
+          >
+            <span
+              className={cn(
+                'block size-2 -translate-x-1/2 rounded-full border border-[var(--neutral-elev-0)] transition-[transform,background-color] duration-base ease-smooth-out motion-reduce:transition-none',
+                mark.id === pickedId && 'scale-150 ring-2 ring-[var(--label-1)]',
+              )}
+              style={{
+                background: isClassic
+                  ? 'var(--label-1)'
+                  : (mark.era ? (accentByEra[mark.era] ?? ERA_COLOR_VAR[mark.era]) : 'var(--label-2)'),
+              }}
+            />
+          </span>
         ))}
 
         {/* Interludios anclados a su rango de años */}
@@ -136,8 +152,8 @@ export const YearScale: React.FC<YearScaleProps> = memo(({ volumes, accentByEra,
             key={il.id}
             aria-hidden="true"
             data-interlude-bar={il.id}
-            className="absolute top-[33px] h-px bg-[color-mix(in_srgb,var(--label-1)_28%,transparent)] transition-[left,width] duration-base ease-smooth-out motion-reduce:transition-none"
-            style={{ left: pct(il.x0), width: pct(il.x1 - il.x0) }}
+            className="absolute top-[33px] h-px bg-[color-mix(in_srgb,var(--label-1)_28%,transparent)] transition-transform duration-base ease-smooth-out motion-reduce:transition-none"
+            style={spanStyle(il.x0, il.x1)}
           />
         ))}
 
@@ -146,10 +162,12 @@ export const YearScale: React.FC<YearScaleProps> = memo(({ volumes, accentByEra,
           <span
             key={tick.year}
             aria-hidden="true"
-            className="absolute top-9 -translate-x-1/2 text-2xs leading-none text-label-2 tabular-nums transition-[left] duration-base ease-smooth-out motion-reduce:transition-none"
-            style={{ left: pct(tick.x) }}
+            className="absolute inset-x-0 top-9 pointer-events-none transition-transform duration-base ease-smooth-out motion-reduce:transition-none"
+            style={{ transform: `translateX(${pct(tick.x)})` }}
           >
-            {tick.year}
+            <span className="block w-fit -translate-x-1/2 text-2xs leading-none text-label-2 tabular-nums">
+              {tick.year}
+            </span>
           </span>
         ))}
       </div>

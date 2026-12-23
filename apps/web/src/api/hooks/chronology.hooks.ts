@@ -15,6 +15,7 @@ interface SaveChronologySpanOverridesVariables {
 }
 
 const PROGRESS_QUERY_KEY = [API_ENDPOINTS.CHRONOLOGY_PROGRESS.GetChronologyProgress.key]
+const MOMENT_TIMES_QUERY_KEY = [API_ENDPOINTS.CHRONOLOGY_MOMENTS.GetChronologyMomentTimes.key]
 
 export const fetchChronologyProgress = async () => {
     return buildApiQuery<ChronologyProgressResponse>({
@@ -69,11 +70,47 @@ export function useSaveChronologySpanOverrides() {
 }
 
 /**
+ * Tiempos de inicio calibrados manualmente por el usuario para momentos de la cronología.
+ */
+export function useGetChronologyMomentTimes(options?: { enabled?: boolean }) {
+    return useServerQuery<Record<string, number>>({
+        endpoint: API_ENDPOINTS.CHRONOLOGY_MOMENTS.GetChronologyMomentTimes.endpoint,
+        method: API_ENDPOINTS.CHRONOLOGY_MOMENTS.GetChronologyMomentTimes.methods[0],
+        queryKey: MOMENT_TIMES_QUERY_KEY,
+        enabled: options?.enabled ?? true,
+        staleTime: 60 * 1000,
+    })
+}
+
+/**
  * Hook to save or delete a custom calibrated moment start time.
  */
 export function useSaveChronologyMomentTime() {
-    return useServerMutation<boolean, SaveChronologyMomentTimeVariables>({
+    const queryClient = useQueryClient()
+    return useServerMutation<boolean, SaveChronologyMomentTimeVariables, { previous?: Record<string, number> }>({
         endpoint: API_ENDPOINTS.CHRONOLOGY_MOMENTS.SaveChronologyMomentTime.endpoint,
         method: API_ENDPOINTS.CHRONOLOGY_MOMENTS.SaveChronologyMomentTime.methods[0],
+        onMutate: async ({ momentKey, seconds }) => {
+            await queryClient.cancelQueries({ queryKey: MOMENT_TIMES_QUERY_KEY })
+            const previous = queryClient.getQueryData<Record<string, number>>(MOMENT_TIMES_QUERY_KEY)
+            queryClient.setQueryData<Record<string, number>>(MOMENT_TIMES_QUERY_KEY, (old) => {
+                const next = { ...old }
+                if (seconds == null || seconds < 0) {
+                    delete next[momentKey]
+                } else {
+                    next[momentKey] = seconds
+                }
+                return next
+            })
+            return { previous }
+        },
+        onError: (_error, _variables, context) => {
+            if (context?.previous) {
+                queryClient.setQueryData(MOMENT_TIMES_QUERY_KEY, context.previous)
+            }
+        },
+        onSettled: () => {
+            queryClient.invalidateQueries({ queryKey: MOMENT_TIMES_QUERY_KEY })
+        },
     })
 }

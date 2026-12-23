@@ -8,6 +8,7 @@ import { cn } from '@/components/ui/core/styling';
 import type { TimelineOrder } from './data/releaseOrder';
 import { useIsClassicMode } from '@/lib/theme/use-classic-mode';
 import { useReducedMotion } from '@/components/ui/kinetics/hooks';
+import { MOTION_DURATION, MOTION_EASE } from '@/components/ui/kinetics/tokens';
 
 interface HeaderProps {
   currentEraFilter: EraFilter;
@@ -117,7 +118,7 @@ export const Header: React.FC<HeaderProps> = ({
                 initial={reduceMotion ? false : { opacity: 0, scale: 0.85 }}
                 animate={{ opacity: 1, scale: 1 }}
                 exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.85 }}
-                transition={{ duration: reduceMotion ? 0.08 : 0.16, ease: [0.22, 1, 0.36, 1] }}
+                transition={{ duration: reduceMotion ? MOTION_DURATION.micro : 0.16, ease: MOTION_EASE.smoothOut }}
                 className={cn(
                   "chrono-era-kanji-glyph font-kanji font-black text-xl leading-none",
                   isClassic ? "text-[var(--label-1)]" : meta.badgeText

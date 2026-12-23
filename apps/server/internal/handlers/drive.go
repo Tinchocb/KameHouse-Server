@@ -44,13 +44,7 @@ func (h *Handler) HandleDriveAuthURL(c echo.Context) error {
 	}
 	clientID, clientSecret = configured.GoogleDrive.ClientID, configured.GoogleDrive.ClientSecret
 
-	if redirectURI == "" {
-		proto := "http"
-		if c.IsTLS() || c.Request().Header.Get("X-Forwarded-Proto") == "https" {
-			proto = "https"
-		}
-		redirectURI = fmt.Sprintf("%s://%s/api/v1/drive/callback", proto, c.Request().Host)
-	}
+	redirectURI = h.driveRedirectURI(c, redirectURI)
 
 	if clientID == "" || clientSecret == "" {
 		return h.RespondWithCodeError(c, http.StatusBadRequest, errors.New("clientId and clientSecret are required to generate auth url"))
@@ -125,6 +119,17 @@ func (h *Handler) HandleDriveCallback(c echo.Context) error {
 		return c.HTML(http.StatusBadRequest, fmt.Sprintf("<html><body><h3>Error al intercambiar código: %s</h3></body></html>", html.EscapeString(err.Error())))
 	}
 
+	grantedScopes := c.QueryParam("scope")
+	if grantedScopes == "" {
+		if extraScope, ok := token.Extra("scope").(string); ok {
+			grantedScopes = extraScope
+		}
+	}
+	if grantedScopes != "" && !drive.HasDriveScope(grantedScopes) {
+		h.App.Logger.Warn().Str("grantedScopes", grantedScopes).Msg("drive: OAuth completed without drive.readonly scope")
+		return c.HTML(http.StatusBadRequest, `<!DOCTYPE html><html><head><title>Permiso incompleto</title></head><body style="font-family:sans-serif;background:#121212;color:#fff;padding:2.5rem;max-width:560px;margin:10vh auto;line-height:1.5;"><h2 style="color:#f59e0b;">Faltó marcar la casilla de Google Drive</h2><p>Google vinculó tu correo pero <strong>no otorgó permiso para leer tus archivos de Google Drive</strong>.</p><p>Cerrá esta ventana, volvé a pulsar <strong>Conectar Google Drive</strong> en KameHouse y asegurate de <strong>tildar la casilla &laquo;Ver y descargar todos tus archivos de Google Drive&raquo;</strong> antes de pulsar Continuar.</p></body></html>`)
+	}
+
 	// Update Settings in DB
 	cached, err := h.App.Database.GetStoredSettings()
 	if err != nil {
@@ -147,7 +152,64 @@ func (h *Handler) HandleDriveCallback(c echo.Context) error {
 	h.applyDriveConfig()
 
 	h.invalidateSettingsCache()
-	h.App.WSEventManager.SendEvent("settings", settings.Redacted())
+	if h.App.WSEventManager != nil {
+		h.App.WSEventManager.SendEvent("settings", settings.Redacted())
+	}
+
+	// Si ya hay una carpeta configurada (por ejemplo desde un paquete de acceso),
+	// comprobar permiso de lectura y lanzar el escaneo automáticamente.
+	if h.App.DriveService != nil && h.App.DriveService.GetFolderID() != "" {
+		folderID := h.App.DriveService.GetFolderID()
+		if client, clientErr := h.App.DriveService.GetClient(); clientErr == nil {
+			verifyCtx, cancel := context.WithTimeout(c.Request().Context(), 8*time.Second)
+			folder, getErr := client.GetFolder(verifyCtx, folderID)
+			cancel()
+			if getErr == nil {
+				h.App.DriveService.SetFolderAccessError(false, "")
+				if folder.Name != "" && folder.Name != settings.GoogleDrive.FolderName {
+					h.updateDriveFolderName(folder.Name)
+				}
+				_ = h.startDriveScan(false)
+				return c.HTML(http.StatusOK, `
+					<!DOCTYPE html>
+					<html>
+					<head><title>KameHouse - Google Drive Conectado</title></head>
+					<body style="font-family: sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 90vh; background: #121212; color: #fff;">
+						<h2 style="color: #4ade80;">¡Google Drive conectado exitosamente!</h2>
+						<p>La cuenta quedó vinculada y ya estamos cargando tu carpeta. Puedes cerrar esta pestaña.</p>
+						<script>
+							if (window.opener) {
+								window.opener.postMessage({ type: 'KAMEHOUSE_DRIVE_CONNECTED' }, '*');
+								setTimeout(function() { window.close(); }, 1200);
+							}
+						</script>
+					</body>
+					</html>
+				`)
+			} else if drive.IsDriveAccessDenied(getErr) {
+				msg := "Tu cuenta se conectó, pero todavía no tiene permiso para acceder a esta carpeta. Pide al dueño que la comparta contigo en Google Drive y pulsa «Sincronizar ahora»."
+				h.App.DriveService.SetFolderAccessError(true, msg)
+				return c.HTML(http.StatusOK, `
+					<!DOCTYPE html>
+					<html>
+					<head><title>KameHouse - Permiso pendiente</title></head>
+					<body style="font-family: sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 90vh; background: #121212; color: #fff; text-align: center; padding: 2rem;">
+						<h2 style="color: #f59e0b;">Cuenta conectada, falta permiso en la carpeta</h2>
+						<p>Tu cuenta de Google quedó vinculada, pero todavía no tiene permiso para leer la carpeta compartida.</p>
+						<p>Pide al dueño que la comparta con tu correo en Google Drive y luego pulsa <strong>Reintentar</strong> en KameHouse.</p>
+						<script>
+							if (window.opener) {
+								window.opener.postMessage({ type: 'KAMEHOUSE_DRIVE_CONNECTED' }, '*');
+							}
+						</script>
+					</body>
+					</html>
+				`)
+			} else {
+				_ = h.startDriveScan(false)
+			}
+		}
+	}
 
 	return c.HTML(http.StatusOK, `
 			<!DOCTYPE html>
@@ -217,6 +279,7 @@ func (h *Handler) HandleDriveDisconnect(c echo.Context) error {
 
 	settings.GoogleDrive.Enabled = false
 	settings.GoogleDrive.RefreshToken = ""
+	h.App.Database.ClearUnreadableDriveRefreshToken()
 	_, err = h.App.Database.UpsertSettings(settings)
 	if err != nil {
 		return h.RespondWithError(c, err)
@@ -266,6 +329,9 @@ func (h *Handler) HandleDrivePlay(c echo.Context) error {
 
 	revision, revisionErr := h.refreshDriveRevision(c.Request().Context(), fileID)
 	if revisionErr != nil {
+		if drive.IsDriveAccessDenied(revisionErr) {
+			return h.RespondWithCodeError(c, http.StatusForbidden, errors.New("Tu cuenta de Google ya no tiene permiso para acceder a este archivo en Drive. Pide al dueño que comparta la carpeta nuevamente."))
+		}
 		return h.RespondWithCodeError(c, http.StatusBadGateway, errors.New("could not verify the current Drive file revision"))
 	}
 	if expected := c.QueryParam("revision"); expected != "" && expected != revision {
@@ -303,15 +369,16 @@ func (h *Handler) HandleDrivePlay(c echo.Context) error {
 	}
 	// Caché de bloques en disco: cada byte se baja de Drive una sola vez
 	// (reanudar, volver atrás, el transcoder y los Cues leen del disco).
+	var (
+		cr  *drive.ChunkedRange
+		err error
+	)
 	if cache := h.driveBlockCache(); cache != nil {
 		h.validateDriveCache(cache, fileID)
-		if c.QueryParam("preview") == "1" {
-			fetch = cache.FetcherWithoutReadAhead(fileID, fetch)
-		} else {
-			fetch = cache.Fetcher(fileID, fetch)
-		}
+		cr, err = drive.OpenCachedRange(ctx, cache, fileID, fetch, start, end, c.QueryParam("preview") == "1")
+	} else {
+		cr, err = drive.OpenChunkedRange(ctx, fetch, start, end, drive.MediaChunkSize)
 	}
-	cr, err := drive.OpenChunkedRange(ctx, fetch, start, end, drive.MediaChunkSize)
 	if errors.Is(err, drive.ErrRangeNotSatisfiable) {
 		return h.RespondWithCodeError(c, http.StatusRequestedRangeNotSatisfiable, err)
 	}
@@ -323,8 +390,7 @@ func (h *Handler) HandleDrivePlay(c echo.Context) error {
 			errors.New("Google Drive limitó por hoy las descargas de este archivo (cuota agotada). Suele liberarse en unas horas"))
 	}
 	if err != nil {
-		h.App.Logger.Error().Err(err).Str("fileId", fileID).Msg("drive: Failed to stream media from Drive")
-		return h.RespondWithCodeError(c, http.StatusBadGateway, err)
+		return h.driveStreamFailure(c, err, fileID)
 	}
 	defer cr.Body.Close()
 
@@ -354,27 +420,29 @@ func (h *Handler) HandleDrivePlay(c echo.Context) error {
 	return nil
 }
 
-var (
-	driveBlockCacheOnce sync.Once
-	driveBlockCacheInst *drive.BlockCache
-)
-
-// driveBlockCache abre (una vez) la caché de bloques en <cache>/drive-blocks.
+// driveBlockCache abre (una vez) la caché de bloques en <cache>/drive-blocks sin
+// recorrer el disco de forma síncrona; el recuento y recorte inicial corren en segundo
+// plano para no frenar nunca la primera reproducción.
 func (h *Handler) driveBlockCache() *drive.BlockCache {
-	driveBlockCacheOnce.Do(func() {
-		if h.App.Config == nil || h.App.Config.Cache.Dir == "" {
+	h.driveBlockCacheOnce.Do(func() {
+		if h.App == nil || h.App.Config == nil || h.App.Config.Cache.Dir == "" {
 			return
 		}
-		// DiskMaxSizeMB llega en MB; 0 deja el valor por defecto de NewBlockCache.
+		// DiskMaxSizeMB llega en MB; 0 deja el valor por defecto de OpenBlockCache.
 		maxBytes := h.App.Config.Cache.Drive.DiskMaxSizeMB << 20
-		c, err := drive.NewBlockCache(filepath.Join(h.App.Config.Cache.Dir, "drive-blocks"), 0, maxBytes)
+		c, err := drive.OpenBlockCache(filepath.Join(h.App.Config.Cache.Dir, "drive-blocks"), 0, maxBytes)
 		if err != nil {
-			h.App.Logger.Warn().Err(err).Msg("drive: Block cache disabled")
+			if h.App.Logger != nil {
+				h.App.Logger.Warn().Err(err).Msg("drive: Block cache disabled")
+			}
 			return
 		}
-		driveBlockCacheInst = c
+		h.driveBlockCacheInst = c
+		h.App.StartBackground(func() {
+			c.SyncUsage(h.App.ShutdownCtx())
+		})
 	})
-	return driveBlockCacheInst
+	return h.driveBlockCacheInst
 }
 
 // validateDriveCache refreshes the immutable block namespace before a reader
@@ -417,8 +485,7 @@ func parseSingleByteRange(h string) (start, end int64, hasRange, simple bool) {
 func (h *Handler) forwardDriveRange(c echo.Context, fileID, rangeHeader string) error {
 	resp, err := h.App.DriveService.StreamMedia(c.Request().Context(), fileID, rangeHeader)
 	if err != nil {
-		h.App.Logger.Error().Err(err).Str("fileId", fileID).Msg("drive: Failed to stream media from Drive")
-		return h.RespondWithCodeError(c, http.StatusBadGateway, err)
+		return h.driveStreamFailure(c, err, fileID)
 	}
 	defer resp.Body.Close()
 
@@ -443,6 +510,18 @@ func (h *Handler) forwardDriveRange(c echo.Context, fileID, rangeHeader string) 
 		h.App.Logger.Trace().Err(err).Msg("drive: Stream closed by client")
 	}
 	return nil
+}
+
+// driveStreamFailure responde cuando no se pudo abrir la lectura en Drive. Si quien pidió ya se
+// fue (el reproductor saltó a otro punto o se cerró, ffmpeg terminó), no es una falla de Drive:
+// antes quedaba en el log como error ("context canceled") con un 502 que nadie iba a leer.
+func (h *Handler) driveStreamFailure(c echo.Context, err error, fileID string) error {
+	if c.Request().Context().Err() != nil {
+		h.App.Logger.Debug().Err(err).Str("fileId", fileID).Msg("drive: el cliente cortó la lectura")
+		return nil
+	}
+	h.App.Logger.Error().Err(err).Str("fileId", fileID).Msg("drive: Failed to stream media from Drive")
+	return h.RespondWithCodeError(c, http.StatusBadGateway, err)
 }
 
 // HandleDriveScan triggers an on-demand scan of Google Drive files.

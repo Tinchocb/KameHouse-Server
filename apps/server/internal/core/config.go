@@ -19,13 +19,12 @@ import (
 type Config struct {
 	Version string `mapstructure:"version"`
 	Server  struct {
-		Host          string   `mapstructure:"host"`
-		Port          int      `mapstructure:"port"`
-		UseBinaryPath bool     `mapstructure:"useBinaryPath"`
-		Password      string   `mapstructure:"password"`
-		CorsOrigins   []string `mapstructure:"corsOrigins"`
-		AuthTokenTTL  string   `mapstructure:"authTokenTTL"` // e.g. "24h", "1h", "30m" (min 5m)
-		TLS           struct {
+		Host         string   `mapstructure:"host"`
+		Port         int      `mapstructure:"port"`
+		Password     string   `mapstructure:"password"`
+		CorsOrigins  []string `mapstructure:"corsOrigins"`
+		AuthTokenTTL string   `mapstructure:"authTokenTTL"` // e.g. "24h", "1h", "30m" (min 5m)
+		TLS          struct {
 			Enabled  bool   `mapstructure:"enabled"`
 			CertPath string `mapstructure:"certPath"`
 			KeyPath  string `mapstructure:"keyPath"`
@@ -56,7 +55,6 @@ type Config struct {
 	} `mapstructure:"cache"`
 	Data struct {
 		AppDataDir string
-		WorkingDir string
 	} `mapstructure:"-"`
 	Metadata struct {
 		Provider     string `mapstructure:"provider"` // "jikan" (default) or "tmdb"
@@ -137,13 +135,6 @@ func NewConfig(options *ConfigOptions, logger *zerolog.Logger) (*Config, *viper.
 	resolveCorsOrigins(&cfg)
 	cfg.Data.AppDataDir = dataDir
 
-	wd, err := getWorkingDir(cfg.Server.UseBinaryPath)
-	if err != nil {
-		return nil, nil, err
-	}
-	cfg.Data.WorkingDir = filepath.FromSlash(wd)
-	_ = os.Setenv("KAMEHOUSE_WORKING_DIR", cfg.Data.WorkingDir)
-
 	if cfg.Server.TLS.Enabled && (cfg.Server.TLS.CertPath == "" || cfg.Server.TLS.KeyPath == "") {
 		cfg.Server.TLS.CertPath = filepath.FromSlash(filepath.Join(dataDir, "certs", "cert.pem"))
 		cfg.Server.TLS.KeyPath = filepath.FromSlash(filepath.Join(dataDir, "certs", "key.pem"))
@@ -182,7 +173,6 @@ func setDefaults(v *viper.Viper) {
 	v.SetDefault("version", constants.Version)
 	v.SetDefault("server.host", "127.0.0.1")
 	v.SetDefault("server.port", 43211)
-	v.SetDefault("server.useBinaryPath", true)
 	v.SetDefault("database.name", "kamehouse")
 	v.SetDefault("web.assetDir", "$KAMEHOUSE_DATA_DIR/assets")
 	v.SetDefault("cache.dir", "$KAMEHOUSE_DATA_DIR/cache")
@@ -308,25 +298,6 @@ func expandPath(p string) string {
 	return filepath.FromSlash(os.ExpandEnv(p))
 }
 
-func getWorkingDir(useBinaryPath bool) (string, error) {
-	wd, err := os.Getwd()
-	if err != nil {
-		return "", err
-	}
-	if useBinaryPath {
-		if exe, err := os.Executable(); err == nil {
-			if p, err := filepath.EvalSymlinks(exe); err == nil {
-				// Detect if we are running via 'go run' (which puts the executable in a temp go-build dir)
-				if strings.Contains(p, "go-build") || strings.Contains(p, "T:") {
-					return wd, nil
-				}
-				return filepath.Dir(p), nil
-			}
-		}
-	}
-	return wd, nil
-}
-
 func createConfigFile(path string) error {
 	if _, err := os.Stat(path); os.IsNotExist(err) {
 		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
@@ -356,7 +327,6 @@ version = "%s"
 [server]
 host = "127.0.0.1"
 port = 43211
-useBinaryPath = true
 password = ""
 
 [server.tls]
@@ -399,6 +369,9 @@ func resolveCorsOrigins(cfg *Config) {
 		for _, o := range strings.Split(devOrigins, ",") {
 			origins = append(origins, strings.TrimSpace(o))
 		}
+	} else if cloudModeRequested() {
+		// Modo nube: sin orígenes de desarrollo; el origen público se añade más abajo.
+		origins = nil
 	} else if os.Getenv("KAMEHOUSE_ENV") != "production" {
 		origins = []string{
 			"http://localhost:43210",
@@ -416,7 +389,8 @@ func resolveCorsOrigins(cfg *Config) {
 
 	// Orígenes extra (gstatic/LAN) solo opt-in para no ampliar superficie con credenciales.
 	// KAMEHOUSE_ALLOW_LAN=1 habilita IPs LAN locales (solo puerto del server, no dev ports).
-	if os.Getenv("KAMEHOUSE_ALLOW_LAN") == "1" || strings.EqualFold(os.Getenv("KAMEHOUSE_ALLOW_LAN"), "true") {
+	// En modo nube nunca se exponen orígenes LAN: todo pasa por KAMEHOUSE_PUBLIC_URL.
+	if !cloudModeRequested() && (os.Getenv("KAMEHOUSE_ALLOW_LAN") == "1" || strings.EqualFold(os.Getenv("KAMEHOUSE_ALLOW_LAN"), "true")) {
 		localIPs := util.GetLocalIPv4Addresses()
 		for _, ip := range localIPs {
 			ipOrigins := []string{}
@@ -436,7 +410,7 @@ func resolveCorsOrigins(cfg *Config) {
 	// Always add the server's own address (with port) so that direct-browser access
 	// (without a frontend dev proxy) is accepted by both the CORS middleware and
 	// the WebSocket CheckOrigin.
-	if cfg.Server.Port > 0 {
+	if cfg.Server.Port > 0 && !cloudModeRequested() {
 		selfOrigins := []string{
 			fmt.Sprintf("http://localhost:%d", cfg.Server.Port),
 			fmt.Sprintf("http://127.0.0.1:%d", cfg.Server.Port),
@@ -448,15 +422,22 @@ func resolveCorsOrigins(cfg *Config) {
 		}
 	}
 
+	// Modo nube: el origen público es el único origen web propio.
+	if o := cloudPublicOrigin(); o != "" && !containsString(origins, o) {
+		origins = append(origins, o)
+	}
+
 	// Tauri and packaged TV origins. An opaque origin (null/file://) does not
 	// identify an application: sandboxed web pages can send it too. It is only
-	// usable when the API and WebSocket require the configured password.
+	// usable outside cloud mode when the API and WebSocket require the configured
+	// password; in cloud mode opaque origins are always excluded so sandboxed web
+	// pages cannot pass origin checks or spend the client's auth failure budget.
 	for _, o := range desktopWebviewOrigins {
 		if !containsString(origins, o) {
 			origins = append(origins, o)
 		}
 	}
-	if cfg.Server.Password == "" {
+	if cfg.Server.Password == "" || cloudModeRequested() {
 		filtered := make([]string, 0, len(origins))
 		for _, origin := range origins {
 			if !IsOpaqueOrigin(origin) {

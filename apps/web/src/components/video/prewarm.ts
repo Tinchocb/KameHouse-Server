@@ -14,6 +14,20 @@ import { queueIdlePreload } from "@/lib/idle-preload-queue"
 let prewarmed = false
 let disposed = false
 
+type PlayerModule = typeof import("./player")
+type OrchestratorModule = typeof import("./player-orchestrator")
+let playerModule: PlayerModule | null = null
+let orchestratorModule: OrchestratorModule | null = null
+
+/** Componente ya descargado por el precalentamiento: renderizarlo directo evita la suspensión
+ *  de React.lazy (que suspende un cuadro aunque el módulo esté en memoria y mostraba el spinner). */
+export function getPrewarmedVideoPlayer(): PlayerModule["VideoPlayer"] | null {
+    return playerModule?.VideoPlayer ?? null
+}
+export function getPrewarmedOrchestrator(): OrchestratorModule["VideoPlayerOrchestrator"] | null {
+    return orchestratorModule?.VideoPlayerOrchestrator ?? null
+}
+
 if (import.meta.webpackHot) {
     import.meta.webpackHot.dispose(() => {
         disposed = true
@@ -26,10 +40,10 @@ export function prewarmVideoPlayer() {
 
     queueIdlePreload("player:shell", async () => {
         if (disposed || isDataSavingEnabled()) return
-        await import("./player")
+        playerModule = await import("./player")
         queueIdlePreload("player:orchestrator", async () => {
             if (disposed || isDataSavingEnabled()) return
-            await import("./player-orchestrator")
+            orchestratorModule = await import("./player-orchestrator")
         }, 1)
     }, 1)
 }

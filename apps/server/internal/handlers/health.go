@@ -109,7 +109,7 @@ func (h *Handler) computeHealth() *healthCacheEntry {
 	}
 
 	// TMDB check
-	tmdbResult := checkTMDB(ctx, h.App.Metadata.GetTMDBClient())
+	tmdbResult := checkTMDBCached(ctx, h.App.Metadata.GetTMDBClient())
 	checks["tmdb"] = tmdbResult
 	if tmdbResult.Status == "down" {
 		overallStatus = "down"
@@ -244,6 +244,35 @@ func checkCache(ctx context.Context, cacher *filecache.Cacher, cacheDir string) 
 	result.LatencyMs = time.Since(start).Milliseconds()
 	result.Message = "cache directory writable"
 	result.Details = map[string]string{"path": dir}
+	return result
+}
+
+// La respuesta de TMDB no cambia en segundos: si respondió, el resultado se reutiliza 5 minutos; si no,
+// se reintenta cada 30 s para recuperarse rápido. Antes cada recálculo de la salud (cada 30 s) esperaba
+// la red: unos 0,5 s por llamada en la medición.
+const (
+	tmdbReachableTTL   = 5 * time.Minute
+	tmdbUnreachableTTL = 30 * time.Second
+)
+
+type tmdbReachEntry struct {
+	result    HealthCheckResult
+	expiresAt time.Time
+}
+
+var tmdbReachCache atomic.Pointer[tmdbReachEntry]
+
+// checkTMDBCached devuelve el último resultado de checkTMDB mientras no venza su TTL.
+func checkTMDBCached(ctx context.Context, client *tmdb.Client) HealthCheckResult {
+	if e := tmdbReachCache.Load(); e != nil && time.Now().Before(e.expiresAt) {
+		return e.result
+	}
+	result := checkTMDB(ctx, client)
+	ttl := tmdbUnreachableTTL
+	if result.Status == "ok" {
+		ttl = tmdbReachableTTL
+	}
+	tmdbReachCache.Store(&tmdbReachEntry{result: result, expiresAt: time.Now().Add(ttl)})
 	return result
 }
 

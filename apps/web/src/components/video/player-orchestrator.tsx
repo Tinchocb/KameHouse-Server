@@ -1,6 +1,8 @@
 import React, { useMemo, useState, useEffect, useCallback } from "react"
 import { authorizeResourceUrl } from "@/api/client/auth"
 import { useRequestMediastreamMediaContainer, usePreloadMediastreamMediaContainer } from "@/api/hooks/mediastream.hooks"
+import { useGetSettings } from "@/api/hooks/settings.hooks"
+import { useMediaAudioProfiles } from "@/api/hooks/media_audio.hooks"
 import { usePlayerCore } from "./player-core"
 import { PlayerUI } from "./player-ui"
 import { useMpvPlayer } from "./use-mpv-player"
@@ -12,12 +14,26 @@ import { STREAM_FILE_MISSING_MSG, STREAM_DRIVE_AUTH_MSG } from "./player-overlay
 import type { EpisodeSource } from "@/api/types/unified.types"
 import type { Mediastream_StreamType, Audio, Subtitle } from "@/api/generated/types"
 import type { VideoPlayerProps } from "./player"
-import { useAppStore } from "@/lib/store"
+import { useAppStore, usePlayerStore, useQueueStore } from "@/lib/store"
 import { toast } from "sonner"
 import { withClientId } from "./stream-client-id"
+import { isMovieFormat } from "./skip-windows"
+import { effectiveAudioProfile, matchPreferredAudioTrack } from "./track-selection"
+import { resolveMpvAudioTrackIndex, resolveMpvPlayTarget } from "./mpv-target"
+import { useNextEpisodePrestage, type StandbyMediaReady } from "./useNextEpisodePrestage"
 
 interface OrchestratorProps extends VideoPlayerProps {
     playableUrl?: string
+}
+
+function makeClientId(): string {
+    return Math.random().toString(36).substring(2, 11)
+}
+
+function withPreferredHlsAudio(url: string, audioIndex: number): string {
+    if (!url || audioIndex < 0 || !url.includes("master.m3u8")) return url
+    const sep = url.includes("?") ? "&" : "?"
+    return `${url}${sep}audio=${encodeURIComponent(String(audioIndex))}`
 }
 
 export function VideoPlayerOrchestrator(props: OrchestratorProps) {
@@ -26,7 +42,14 @@ export function VideoPlayerOrchestrator(props: OrchestratorProps) {
     // direct play) para que el backend inicialice el transcoder aunque el toggle global
     // esté apagado. Se resetea en cualquier otra transición de stream.
     const [forceTranscode, setForceTranscode] = useState(false)
-    const [clientId] = useState(() => Math.random().toString(36).substring(2, 11))
+    const [clientId, setClientId] = useState<string>(() => makeClientId())
+    const [adoptedContainer, setAdoptedContainer] = useState<StandbyMediaReady | null>(null)
+    const [prestageStreamKey, setPrestageStreamKey] = useState<string | null>(null)
+    const [mpvPlayedStreamKey, setMpvPlayedStreamKey] = useState<string | null>(null)
+    const [isOpeningMpv, setIsOpeningMpv] = React.useState(false)
+    const externalMpvSessionRef = React.useRef(false)
+    const { data: serverSettings } = useGetSettings()
+    const autoPlayNextEpisode = serverSettings?.library?.autoPlayNextEpisode ?? true
 
     // Wrapper que resetea force por defecto: solo las llamadas que pasan {force:true}
     // (cambio manual de audio) lo activan.
@@ -36,23 +59,133 @@ export function VideoPlayerOrchestrator(props: OrchestratorProps) {
     }, [])
 
     const currentStreamKey = `${props.streamUrl}_${props.episodeNumber}_${props.streamType}`
+    const mpvStreamKey = `${currentStreamKey}_${props.replayNonce ?? 0}`
+    const isLocal = Boolean(props.streamUrl) && (props.streamType || "direct") !== "online"
+    const baseClientCapabilities = useMemo(() => getClientCapabilities(), [])
+    const audioProfilesQuery = useMediaAudioProfiles()
+    const seriesAudioProfile = props.mediaId
+        ? audioProfilesQuery.data?.find(p => p.mediaId === props.mediaId)?.audioProfile
+        : undefined
+    const storePreferredAudioProfile = usePlayerStore((state) => state.preferredAudioProfile)
+    const storePreferredAudioLang = usePlayerStore((state) => state.preferredAudioLang)
+    const storeRememberedTrackIndex = usePlayerStore((state) => (
+        props.mediaId ? (state.preferredAudioTrackIndex[props.mediaId] ?? -1) : -1
+    ))
+
+    // Snapshot de preferencia de audio por apertura de episodio: evita que un cambio
+    // manual de pista en mitad de la reproducción altere `clientCapabilities` o
+    // `playableUrl` y dispare una recarga innecesaria del stream. Si los perfiles por
+    // serie todavía están cargando, omitimos el perfil para que el servidor lo resuelva
+    // directo desde SQLite sin carrera.
+    const profilesPending = Boolean(props.mediaId) && audioProfilesQuery.isPending
+    const liveAudioPref = {
+        profile: profilesPending
+            ? ""
+            : effectiveAudioProfile({
+                globalProfile: storePreferredAudioProfile,
+                seriesProfile: seriesAudioProfile,
+                rememberedTrackIndex: storeRememberedTrackIndex,
+            }),
+        lang: profilesPending ? "" : storePreferredAudioLang,
+        trackIndex: storeRememberedTrackIndex,
+    }
+    const [audioPrefSnapshot, setAudioPrefSnapshot] = useState(() => liveAudioPref)
+
+    const clientCapabilities = useMemo(() => ({
+        ...baseClientCapabilities,
+        ...(audioPrefSnapshot.profile ? { preferredAudioProfile: audioPrefSnapshot.profile } : {}),
+        ...(audioPrefSnapshot.lang ? { preferredAudioLang: audioPrefSnapshot.lang } : {}),
+    }), [baseClientCapabilities, audioPrefSnapshot.profile, audioPrefSnapshot.lang])
+
+    const activeQueuePlayItem = useQueueStore((s) => s.activeQueuePlayItem)
+    const playlistQueue = useQueueStore((s) => s.playlistQueue)
+    const currentQueueIndex = useQueueStore((s) => s.currentQueueIndex)
+    const queueRepeatMode = useQueueStore((s) => s.queueRepeatMode)
+
+    const isQueuePlayback = Boolean(
+        activeQueuePlayItem ||
+        (currentQueueIndex >= 0 &&
+            playlistQueue[currentQueueIndex] &&
+            playlistQueue[currentQueueIndex].playableUrl === props.streamUrl)
+    )
+
+    const queueNextItem = useMemo(() => {
+        if (!isQueuePlayback || playlistQueue.length === 0) return null
+        if (activeQueuePlayItem && queueRepeatMode === "one") {
+            return activeQueuePlayItem
+        }
+        if (currentQueueIndex >= 0) {
+            if (currentQueueIndex + 1 < playlistQueue.length) {
+                return playlistQueue[currentQueueIndex + 1]
+            }
+            if (queueRepeatMode === "all") {
+                return playlistQueue[0]
+            }
+        }
+        if (props.nextStreamUrl) {
+            return playlistQueue.find((i) => i.playableUrl === props.nextStreamUrl) ?? null
+        }
+        return null
+    }, [isQueuePlayback, activeQueuePlayItem, playlistQueue, currentQueueIndex, queueRepeatMode, props.nextStreamUrl])
+
+    const resolvedNextMalId = props.nextMalId !== undefined ? props.nextMalId : (queueNextItem ? queueNextItem.malId : props.malId)
+    const resolvedNextMediaId = props.nextMediaId ?? queueNextItem?.mediaId ?? props.mediaId
+    const resolvedNextEpisodeNumber = props.nextEpisodeNumber ?? queueNextItem?.episodeNumber ?? (props.episodeNumber != null ? props.episodeNumber + 1 : undefined)
+    const resolvedNextMediaFormat = props.nextMediaFormat ?? queueNextItem?.mediaFormat ?? props.mediaFormat
+
+    const autoSkipOpeningEnabled = usePlayerStore((state) => !isMovieFormat(resolvedNextMediaFormat) && (state.marathonMode || state.autoSkipIntro))
+
+    const { standbyReady, markStandbyAdopted, consumeStandby } = useNextEpisodePrestage({
+        currentStreamUrl: props.streamUrl,
+        nextStreamUrl: props.nextStreamUrl,
+        baseStreamType: props.streamType || "direct",
+        isLocal,
+        shouldPrestage: prestageStreamKey === currentStreamKey,
+        clientCapabilities,
+        nextMalId: resolvedNextMalId,
+        nextMediaId: resolvedNextMediaId,
+        nextEpisodeNumber: resolvedNextEpisodeNumber,
+        autoSkipOpeningEnabled,
+        mediaFormat: props.mediaFormat,
+        nextMediaFormat: resolvedNextMediaFormat,
+    })
+
     const [prevStreamKey, setPrevStreamKey] = useState(currentStreamKey)
     if (currentStreamKey !== prevStreamKey) {
         setPrevStreamKey(currentStreamKey)
+        setAudioPrefSnapshot(liveAudioPref)
         setForceTranscode(false)
         setStreamType(props.streamType || "direct")
+        setPrestageStreamKey(null)
+        const expectedType = props.streamType || "direct"
+        if (
+            standbyReady &&
+            props.streamUrl &&
+            standbyReady.path === props.streamUrl &&
+            standbyReady.streamType === expectedType
+        ) {
+            markStandbyAdopted(standbyReady.clientId)
+            setClientId(standbyReady.clientId)
+            setAdoptedContainer(standbyReady)
+        } else {
+            setAdoptedContainer(null)
+        }
     }
 
-    const isLocal = Boolean(props.streamUrl) && streamType !== "online"
+    useEffect(() => {
+        if (adoptedContainer) {
+            consumeStandby(adoptedContainer.clientId)
+        }
+    }, [adoptedContainer, consumeStandby])
 
-    // Let the backend decide the stream type based on codec compatibility.
-    // The backend evaluates video/audio codec support and decides whether to transcode
-    // or use direct play. We send the requested type and the backend responds with
-    // data.streamType indicating what it actually decided.
-    // Real decoding capabilities of this browser so the backend decides
-    // direct-vs-transcode against the actual client (HEVC/AC3/MKV support varies
-    // between Chromium, Firefox and hardware).
-    const clientCapabilities = useMemo(() => getClientCapabilities(), [])
+    const isLocalActive = Boolean(props.streamUrl) && streamType !== "online"
+    const hasValidAdopted = Boolean(
+        adoptedContainer &&
+        adoptedContainer.path === props.streamUrl &&
+        adoptedContainer.clientId === clientId &&
+        adoptedContainer.streamType === streamType &&
+        !forceTranscode
+    )
 
     const requestVariables = useMemo(() => ({
         path: props.streamUrl,
@@ -62,7 +195,11 @@ export function VideoPlayerOrchestrator(props: OrchestratorProps) {
         clientCapabilities,
     }), [props.streamUrl, streamType, clientId, forceTranscode, clientCapabilities])
 
-    const { data, error: streamRequestFailure } = useRequestMediastreamMediaContainer(requestVariables, isLocal)
+    const { data: queriedData, error: streamRequestFailure } = useRequestMediastreamMediaContainer(
+        requestVariables,
+        isLocalActive && !hasValidAdopted
+    )
+    const data = hasValidAdopted && adoptedContainer ? adoptedContainer.data : queriedData
 
     // Traduce el rechazo del servidor a un mensaje claro para el overlay de error.
     const streamRequestError = useMemo(() => {
@@ -101,11 +238,43 @@ export function VideoPlayerOrchestrator(props: OrchestratorProps) {
     }, [streamRequestFailure])
 
     const playableUrl = useMemo(() => {
-        if (!isLocal) return props.playableUrl || props.streamUrl
+        if (!isLocalActive) return props.playableUrl || props.streamUrl
         // El id del reproductor viaja en la URL: el servidor lo usa para no mezclar streams.
         const streamUrl = data?.streamUrl
-        return streamUrl ? withClientId(streamUrl, clientId) : ""
-    }, [isLocal, props.playableUrl, props.streamUrl, data?.streamUrl, clientId])
+        if (!streamUrl) return ""
+        const withId = withClientId(streamUrl, clientId)
+        if (forceTranscode || !streamUrl.includes("master.m3u8")) return withId
+        const audios = data?.mediaInfo?.audios
+        if (!audios || audios.length < 2) return withId
+        // En fallback HLS: avisar de entrada al servidor qué pista de audio coincide con
+        // la preferencia del usuario para que master.m3u8 la marque DEFAULT=YES y evitar
+        // arrancar un ffmpeg en la pista equivocada (ej. AC-3) antes de cambiar a la real.
+        const preferred = matchPreferredAudioTrack({
+            tracks: audios.map((a: Audio, i: number) => ({
+                index: a.index ?? i,
+                language: a.language ?? "und",
+                title: a.title || a.language || `Audio ${i + 1}`,
+                codec: a.codec,
+                channels: a.channels,
+                default: a.isDefault,
+            })),
+            preferredAudioProfile: audioPrefSnapshot.profile,
+            preferredAudioLang: audioPrefSnapshot.lang,
+            preferredAudioTrackIndex: audioPrefSnapshot.trackIndex,
+        })
+        return preferred ? withPreferredHlsAudio(withId, preferred.index) : withId
+    }, [
+        isLocalActive,
+        props.playableUrl,
+        props.streamUrl,
+        data?.streamUrl,
+        data?.mediaInfo?.audios,
+        clientId,
+        forceTranscode,
+        audioPrefSnapshot.profile,
+        audioPrefSnapshot.lang,
+        audioPrefSnapshot.trackIndex,
+    ])
 
     // Subtítulos embebidos de un archivo de Drive: el servidor los lista como pendientes
     // (needsExtraction) hasta que el usuario los extrae desde el panel.
@@ -223,6 +392,11 @@ export function VideoPlayerOrchestrator(props: OrchestratorProps) {
 
     const core = usePlayerCore({
         ...props,
+        nextEpisodeNumber: resolvedNextEpisodeNumber,
+        nextMediaId: resolvedNextMediaId,
+        nextMalId: resolvedNextMalId,
+        nextMediaFormat: resolvedNextMediaFormat,
+        isQueuePlayback,
         streamType: activeStreamType,
         playableUrl,
         backendTracks,
@@ -234,12 +408,23 @@ export function VideoPlayerOrchestrator(props: OrchestratorProps) {
         metadataDuration: data?.mediaInfo?.duration,
         onToggleEpisodesSidebar: handleToggleEpisodesSidebar,
         onToggleQueueSidebar: handleToggleQueueSidebar,
+        externalPlaybackActive: isOpeningMpv || mpvPlayedStreamKey === mpvStreamKey,
         onEscape: () => handleEscapeRef.current?.(),
     })
 
+    const shouldPrestageNext = core.state.shouldPrestageNext
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            setPrestageStreamKey(shouldPrestageNext ? currentStreamKey : null)
+        }, 0)
+        return () => clearTimeout(timer)
+    }, [shouldPrestageNext, currentStreamKey])
+
     useEffect(() => {
         handleEscapeRef.current = () => {
-            if (isEpisodesSidebarOpen) {
+            if (core.state.episodeTransition.phase === "exiting") {
+                core.actions.cancelEpisodeTransition()
+            } else if (isEpisodesSidebarOpen) {
                 setIsEpisodesSidebarOpen(false)
             } else if (isQueueSidebarOpen) {
                 setIsQueueSidebarOpen(false)
@@ -255,20 +440,45 @@ export function VideoPlayerOrchestrator(props: OrchestratorProps) {
         }
     }, [isEpisodesSidebarOpen, isQueueSidebarOpen, core, props])
 
-    // External mpv playback (desktop app only): hands the local file off to an
-    // mpv window while progress keeps syncing through the IPC bridge.
+    // External mpv playback (desktop app only): hands local files or the local
+    // HTTP proxy URL for Google Drive off to an mpv window while progress keeps
+    // syncing through the IPC bridge under the canonical library filepath.
+    const mpvPlayTarget = useMemo(() => (
+        isLocal
+            ? resolveMpvPlayTarget({
+                streamUrl: props.streamUrl,
+                containerStreamUrl: data?.streamUrl,
+            })
+            : undefined
+    ), [isLocal, props.streamUrl, data?.streamUrl])
+
     const mpv = useMpvPlayer({
-        path: isLocal ? props.streamUrl : undefined,
+        path: mpvPlayTarget,
+        filepath: isLocal ? props.streamUrl : undefined,
         title: props.episodeLabel || props.title,
         mediaId: props.mediaId,
         episodeNumber: props.episodeNumber,
-        onExited: () => props.onClose(),
+        onExited: (_finalTime, _duration, meta) => {
+            const canAdvanceInMpv =
+                meta.reachedEnd &&
+                !meta.stopRequested &&
+                Boolean(props.hasNextEpisode) &&
+                Boolean(props.onNextEpisode) &&
+                (!isMovieFormat(props.mediaFormat) || isQueuePlayback) &&
+                (usePlayerStore.getState().marathonMode || autoPlayNextEpisode)
+            if (canAdvanceInMpv) {
+                externalMpvSessionRef.current = true
+                props.onNextEpisode?.()
+                return
+            }
+            externalMpvSessionRef.current = false
+            props.onClose()
+        },
     })
 
     // mpv.play espera a que mpv arranque y conecte su IPC (hasta 10 s) y recién entonces
     // isActive quita el botón: mientras tanto se ignoran más clics, que abrían otra ventana.
     const isOpeningMpvRef = React.useRef(false)
-    const [isOpeningMpv, setIsOpeningMpv] = React.useState(false)
     const handleOpenInMpv = useCallback(async () => {
         if (isOpeningMpvRef.current) return
         isOpeningMpvRef.current = true
@@ -277,25 +487,90 @@ export function VideoPlayerOrchestrator(props: OrchestratorProps) {
             const current = core.state.currentTime > 5
                 ? core.state.currentTime
                 : (props.initialProgressSeconds || 0)
+            const mpvAudioTrack = resolveMpvAudioTrackIndex(
+                backendTracks?.audioTracks,
+                core.state.activeAudioIndex,
+            )
             core.domElements.videoElement.current?.pause()
-            const success = await mpv.play(current)
-            if (!success) {
+            const success = await mpv.play(current, mpvAudioTrack)
+            if (success) {
+                externalMpvSessionRef.current = true
+                setMpvPlayedStreamKey(mpvStreamKey)
+            } else {
+                externalMpvSessionRef.current = false
                 toast.error("No se pudo abrir el episodio en mpv")
             }
         } catch (err) {
+            externalMpvSessionRef.current = false
             console.error("[MPV] Error opening external player:", err)
             toast.error("No se pudo abrir el episodio en mpv")
         } finally {
             isOpeningMpvRef.current = false
             setIsOpeningMpv(false)
         }
-    }, [mpv, core, props.initialProgressSeconds])
+    }, [mpv, core, backendTracks, props.initialProgressSeconds, mpvStreamKey])
 
-    const canUseMpv = mpv.isDesktop && mpv.isAvailable && isLocal
+    const canUseMpv = mpv.isDesktop && mpv.isAvailable && isLocal && Boolean(mpvPlayTarget)
+
+    // Si el episodio anterior terminó en mpv con maratón/autoplay activo, abrir el siguiente en mpv al estar listo.
+    useEffect(() => {
+        if (!externalMpvSessionRef.current) return
+        if (props.isInitialProgressPending) return
+        if (mpv.isActive || isOpeningMpvRef.current || !canUseMpv) return
+        if (mpvPlayedStreamKey === mpvStreamKey) return
+        if (isLocal && !data?.streamUrl) return
+
+        let cancelled = false
+        const timer = setTimeout(async () => {
+            if (cancelled || !externalMpvSessionRef.current || isOpeningMpvRef.current) return
+            isOpeningMpvRef.current = true
+            setIsOpeningMpv(true)
+            try {
+                const startAt =
+                    props.initialProgressSeconds && props.initialProgressSeconds > 0
+                        ? props.initialProgressSeconds
+                        : (core.state.autoStartOffset ?? 0)
+                const mpvAudioTrack = resolveMpvAudioTrackIndex(
+                    backendTracks?.audioTracks,
+                    core.state.activeAudioIndex,
+                )
+                core.domElements.videoElement.current?.pause()
+                const success = await mpv.play(startAt, mpvAudioTrack)
+                if (!cancelled && success) {
+                    setMpvPlayedStreamKey(mpvStreamKey)
+                } else if (!cancelled && !success) {
+                    externalMpvSessionRef.current = false
+                    toast.error("No se pudo continuar en mpv")
+                }
+            } finally {
+                isOpeningMpvRef.current = false
+                setIsOpeningMpv(false)
+            }
+        }, 50)
+        return () => {
+            cancelled = true
+            clearTimeout(timer)
+        }
+    }, [
+        canUseMpv,
+        mpvStreamKey,
+        data?.streamUrl,
+        isLocal,
+        mpv,
+        mpvPlayedStreamKey,
+        props.isInitialProgressPending,
+        props.initialProgressSeconds,
+        core.state.autoStartOffset,
+        core.state.activeAudioIndex,
+        core.domElements.videoElement,
+        backendTracks?.audioTracks,
+    ])
 
     const isDrive = useMemo(() => {
         return Boolean(props.streamUrl?.includes("/api/v1/drive/play"))
     }, [props.streamUrl])
+
+    const isVideoCopy = activeStreamType === "transcode" && Boolean(data?.videoCopy)
 
     const episodeSources = useMemo<EpisodeSource[]>(() => {
         if (isDrive) {
@@ -320,15 +595,16 @@ export function VideoPlayerOrchestrator(props: OrchestratorProps) {
                 priority: 1,
             },
             {
-                title: "Transcodificado",
-                quality: "Auto HLS",
+                title: isVideoCopy ? "Direct Stream" : "Transcodificado",
+                description: isVideoCopy ? "Video original, solo audio convertido" : "Convertido, con calidad adaptativa",
+                quality: isVideoCopy ? "Video original" : "Auto HLS",
                 url: props.streamUrl,
                 type: "transcode",
                 path: props.streamUrl,
                 priority: 2,
             }
         ]
-    }, [props.streamUrl, isDrive])
+    }, [props.streamUrl, isDrive, isVideoCopy])
 
     const switchSource = core.actions.switchSource
     const handleSourceSwitch = useCallback((source: EpisodeSource) => {
@@ -337,7 +613,10 @@ export function VideoPlayerOrchestrator(props: OrchestratorProps) {
         }
     }, [switchSource])
 
-    const handleMpvStop = useCallback(() => mpv.stop(), [mpv])
+    const handleMpvStop = useCallback(() => {
+        externalMpvSessionRef.current = false
+        return mpv.stop()
+    }, [mpv])
 
     return (
         <>
@@ -355,6 +634,7 @@ export function VideoPlayerOrchestrator(props: OrchestratorProps) {
             onOpenInMpv={canUseMpv && !mpv.isActive ? handleOpenInMpv : undefined}
             mpvPending={isOpeningMpv}
             onNextEpisode={props.onNextEpisode}
+            onPreviousEpisode={props.onPreviousEpisode}
             playableUrl={playableUrl}
             streamType={activeStreamType as "local" | "online" | "direct" | "transcode" | "optimized"}
             episodeSources={episodeSources}

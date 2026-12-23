@@ -4,6 +4,7 @@ import { cn } from '@/components/ui/core/styling';
 import { Button } from '@/components/ui/button';
 import { getSpineConfig } from '@/lib/helpers/goku-panorama';
 import { getMediumResImage, getHighResImage, localImage } from '@/lib/helpers/images';
+import { getLocalPosterSrcSet } from '@/lib/config/series-posters';
 import { getSeriesEraAccent, DRAGON_BALL_SERIES_INFO } from '@/lib/helpers/series';
 import { usePrefetchAnimeEntry } from '@/hooks/use-prefetch-anime-entry';
 import { getVhsColor } from './-SeriesCard';
@@ -45,6 +46,7 @@ export const SeriesSpineRow = memo(function SeriesSpineRow({
     // Compartir las URLs del proxy con la precarga y la estantería: quedan en disco
     // entre sesiones y evitan otra descarga de TMDB al abrir la tarjeta.
     const posterSrc = localImage(getMediumResImage(item.poster || item.img));
+    const posterSrcSet = getLocalPosterSrcSet(posterSrc);
     const artSrc = localImage(getHighResImage(item.img || item.poster));
 
     const isComplete = item.progress >= 100;
@@ -86,6 +88,7 @@ export const SeriesSpineRow = memo(function SeriesSpineRow({
             id={`series-card-${item.id}`}
             className={cn(
                 'group relative rounded-2xl border bg-[var(--surface-content)] transition-[border-color,box-shadow,background-color] duration-base ease-smooth-out select-none',
+                'animate-slide-up [animation-duration:var(--duration-base)] [animation-timing-function:var(--ease-smooth-out)] motion-reduce:animate-none',
                 isOpen
                     ? 'border-white/30 shadow-elevation-3'
                     : 'border-[var(--surface-content-border)] [@media(hover:hover)_and_(pointer:fine)]:hover:border-white/25 [@media(hover:hover)_and_(pointer:fine)]:hover:shadow-elevation-2 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-white/[0.02]'
@@ -94,6 +97,7 @@ export const SeriesSpineRow = memo(function SeriesSpineRow({
                 borderColor: isOpen && !isMinimalist
                     ? `color-mix(in srgb, ${accent} 45%, rgba(255, 255, 255, 0.25))`
                     : undefined,
+                animationDelay: `${Math.min(index, 6) * 40}ms`,
             }}
         >
             {/* Botón principal de la fila */}
@@ -121,7 +125,10 @@ export const SeriesSpineRow = memo(function SeriesSpineRow({
                 {/* Marca de agua artística con Kanji de la era */}
                 <span
                     aria-hidden
-                    className="absolute right-14 sm:right-24 lg:right-36 top-1/2 -translate-y-1/2 font-kanji font-black text-6xl sm:text-7xl lg:text-8xl leading-none select-none pointer-events-none transition-opacity duration-base"
+                    className={cn(
+                        'absolute right-14 sm:right-24 lg:right-36 top-1/2 -translate-y-1/2 font-kanji font-black text-6xl sm:text-7xl lg:text-8xl leading-none select-none pointer-events-none transition-[opacity,transform] duration-medium ease-smooth-out motion-reduce:transition-none motion-safe:[@media(hover:hover)_and_(pointer:fine)]:group-hover:scale-105',
+                        isOpen && 'motion-safe:scale-105',
+                    )}
                     style={{
                         color: isMinimalist ? 'var(--label-1)' : accent,
                         opacity: isOpen ? 0.3 : 0.14,
@@ -136,6 +143,8 @@ export const SeriesSpineRow = memo(function SeriesSpineRow({
                     {posterSrc ? (
                         <img
                             src={posterSrc}
+                            srcSet={posterSrcSet}
+                            sizes={posterSrcSet ? '(max-width: 640px) 72px, (max-width: 1024px) 96px, 112px' : undefined}
                             crossOrigin={posterSrc.includes('/api/v1/image-proxy?') ? 'anonymous' : undefined}
                             alt=""
                             aria-hidden
@@ -234,7 +243,7 @@ export const SeriesSpineRow = memo(function SeriesSpineRow({
                             aria-label={`Reproducir ${item.title} episodio ${nextEpisode}`}
                             onClick={handleQuickPlay}
                             leftIcon={<IconMediaPlay className="size-3.5 sm:size-4 fill-current" aria-hidden />}
-                            className="pointer-events-auto hidden [@media(hover:hover)_and_(pointer:fine)]:flex opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+                            className="pointer-events-auto hidden [@media(hover:hover)_and_(pointer:fine)]:flex opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-[opacity,transform] duration-base ease-smooth-out motion-reduce:transition-none motion-safe:translate-x-1.5 motion-safe:group-hover:translate-x-0 motion-safe:focus-visible:translate-x-0"
                         >
                             <span>{watched > 0 ? `Episodio ${nextEpisode}` : 'Reproducir'}</span>
                         </Button>
@@ -267,13 +276,16 @@ export const SeriesSpineRow = memo(function SeriesSpineRow({
                 inert={!isOpen}
                 aria-hidden={!isOpen}
                 className={cn(
-                    'grid transition-[grid-template-rows] duration-base ease-smooth-out motion-reduce:transition-none',
+                    'grid transition-[grid-template-rows] duration-medium ease-smooth-out motion-reduce:transition-none',
                     isOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'
                 )}
             >
                 <div className="min-h-0 overflow-hidden rounded-b-2xl">
                     {hasOpened && (
-                        <div className="relative px-5 sm:px-8 pt-4 sm:pt-6 pb-5 sm:pb-7 flex flex-col gap-4 border-t border-white/[0.08]">
+                        <div className={cn(
+                            'relative px-5 sm:px-8 pt-4 sm:pt-6 pb-5 sm:pb-7 flex flex-col gap-4 border-t border-white/[0.08] transition-[opacity,transform] duration-medium ease-smooth-out motion-reduce:transition-none',
+                            isOpen ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-1.5',
+                        )}>
                             {/* Arte de fondo con degradados */}
                             {artSrc && (
                                 <img
@@ -281,9 +293,13 @@ export const SeriesSpineRow = memo(function SeriesSpineRow({
                                     crossOrigin={artSrc.includes('/api/v1/image-proxy?') ? 'anonymous' : undefined}
                                     alt=""
                                     aria-hidden
+                                    loading="lazy"
                                     decoding="async"
                                     draggable={false}
-                                    className="absolute inset-0 w-full h-full object-cover object-[center_30%] opacity-25 pointer-events-none"
+                                    className={cn(
+                                        'absolute inset-0 w-full h-full object-cover object-[center_30%] pointer-events-none transition-[opacity,transform] duration-slow ease-smooth-out motion-reduce:transition-none',
+                                        isOpen ? 'opacity-25 scale-100' : 'opacity-0 scale-105',
+                                    )}
                                 />
                             )}
                             <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-[var(--bg-primary)] via-[color-mix(in_srgb,var(--bg-primary)_85%,transparent)] to-[color-mix(in_srgb,var(--bg-primary)_50%,transparent)] pointer-events-none" />

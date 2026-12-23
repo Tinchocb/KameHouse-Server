@@ -27,17 +27,18 @@ type telemetryKey struct {
 
 // TelemetryManager orchestrates high-speed, thread-safe playback progress buffering.
 type TelemetryManager struct {
-	mu         sync.RWMutex
-	flushMu    sync.Mutex
-	stopped    bool
-	buffer     map[telemetryKey]telemetryEntry
-	manager    *Manager
-	repository *db.WatchHistoryRepository
-	ticker     *time.Ticker
-	quit       chan struct{}
-	wg         sync.WaitGroup
-	stopOnce   sync.Once
-	logger     *zerolog.Logger
+	mu                sync.RWMutex
+	flushMu           sync.Mutex
+	stopped           bool
+	buffer            map[telemetryKey]telemetryEntry
+	completedCooldown map[telemetryKey]time.Time
+	manager           *Manager
+	repository        *db.WatchHistoryRepository
+	ticker            *time.Ticker
+	quit              chan struct{}
+	wg                sync.WaitGroup
+	stopOnce          sync.Once
+	logger            *zerolog.Logger
 }
 
 // NewTelemetryManager initializes the TelemetryManager
@@ -62,6 +63,18 @@ func (tm *TelemetryManager) UpdateProgress(accountID uint, mediaID, episodeNumbe
 		return
 	}
 	key := telemetryKey{AccountID: accountID, MediaID: mediaID, EpisodeNumber: episodeNumber}
+	if tm.completedCooldown == nil {
+		tm.completedCooldown = make(map[telemetryKey]time.Time)
+	}
+	now := time.Now()
+	if isFullCompletionBeat(currentTime, duration) {
+		tm.completedCooldown[key] = now.Add(completionCooldownTTL)
+	} else if until, ok := tm.completedCooldown[key]; ok {
+		if now.Before(until) {
+			return
+		}
+		delete(tm.completedCooldown, key)
+	}
 	tm.buffer[key] = telemetryEntry{
 		AccountID:     accountID,
 		MediaID:       mediaID,

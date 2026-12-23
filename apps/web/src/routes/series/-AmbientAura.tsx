@@ -1,5 +1,7 @@
 import { memo } from 'react';
 import { AnimatePresence, m } from 'framer-motion';
+import { MOTION_DURATION, MOTION_EASE } from '@/components/ui/kinetics/tokens';
+import { localImage } from '@/lib/helpers/images';
 
 interface AmbientAuraProps {
     src: string | null;
@@ -14,12 +16,13 @@ export const AmbientAura = memo(function AmbientAura({
     seriesKey,
     allowGlowFx,
 }: AmbientAuraProps) {
+    const resolvedSrc = localImage(src);
     const targetOpacity = allowGlowFx ? 0.28 : 0.18;
-    const auraKey = seriesKey != null ? String(seriesKey) : (src || accent || 'aura-empty');
+    const auraKey = seriesKey != null ? String(seriesKey) : (resolvedSrc || accent || 'aura-empty');
 
     return (
         <div
-            className="absolute -inset-16 pointer-events-none overflow-hidden transform-gpu will-change-[opacity]"
+            className="absolute -inset-16 pointer-events-none overflow-hidden transform-gpu"
             style={{
                 filter: "blur(54px) saturate(135%)",
                 maskImage: "radial-gradient(ellipse 105% 85% at 50% 30%, black 15%, transparent 85%)",
@@ -32,15 +35,16 @@ export const AmbientAura = memo(function AmbientAura({
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
-                    transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
+                    transition={{ duration: MOTION_DURATION.verySlow, ease: MOTION_EASE.smoothOut }}
                     className="absolute inset-0 w-full h-full pointer-events-none transform-gpu"
                 >
-                    {src && (
+                    {resolvedSrc && (
                         <img
-                            src={src}
+                            src={resolvedSrc}
                             alt=""
                             aria-hidden="true"
                             draggable={false}
+                            loading="lazy"
                             decoding="async"
                             className="w-full h-full object-cover object-[center_20%] pointer-events-none"
                             style={{

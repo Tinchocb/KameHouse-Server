@@ -6,23 +6,25 @@ import { createRootRouteWithContext, Outlet, redirect, useRouter, useRouterState
 import { __isTauriDesktop__ } from "@/types/constants"
 import React from "react"
 import { API_ENDPOINTS } from "@/api/generated/endpoints"
+import type { Anime_LibraryCollection } from "@/api/generated/types"
 import { AppLayout, AppLayoutContent } from "@/components/ui/app-layout/app-layout"
 import { FloatingPillNav } from "@/components/ui/app-layout/floating-pill-nav"
 import { ScrollEdgeBlur } from "@/components/ui/kinetics"
-import { LiquidGlassDefs } from "@/components/shared/liquid-glass-defs"
+// TODO(liquid-glass): desactivado temporalmente hasta desarrollar la refracción Liquid Glass.
+// import { LiquidGlassDefs } from "@/components/shared/liquid-glass-defs"
 
 const CommandPalette = React.lazy(() =>
     import("@/components/ui/search/command-palette").then((m) => ({ default: m.CommandPalette }))
-)
-const VideoPlayer = React.lazy(() =>
-    import("@/components/video/player").then((m) => ({ default: m.VideoPlayer }))
 )
 const PerformanceMonitor = React.lazy(() =>
     import("@/components/shared/performance-monitor").then((m) => ({ default: m.PerformanceMonitor }))
 )
 import { PageTransition } from "@/components/shared/page-transition"
 
-import { useAppStore, useQueueStore, useUIStore } from "@/lib/store"
+import { useAppStore } from "@/lib/stores"
+import { useQueueStore } from "@/lib/stores/queue-store"
+import { useUIStore } from "@/lib/stores/ui-store"
+import { getSafeCollectionEntries } from "@/lib/helpers/collection"
 import { DynamicBackdrop } from "@/components/shared/dynamic-backdrop"
 import { EraKanjiWatermark } from "@/components/shared/era-kanji-watermark"
 import { useGetStatus } from "@/api/hooks/settings.hooks"
@@ -32,73 +34,40 @@ const GlobalQueueSidebar = React.lazy(() =>
 const GettingStarted = React.lazy(() =>
     import("@/components/shared/getting-started").then((m) => ({ default: m.GettingStarted }))
 )
-import { startViewTransition } from "@/lib/helpers/transitions"
+import { BundleImportHost } from "@/components/shared/bundle-import-host"
+import { GlobalQueuePlayerOverlay } from "@/components/video/global-queue-player-overlay"
 import { useApplyCustomTheme, CustomThemeStyles } from "@/lib/theme/apply-custom-theme"
 import { usePerformanceGovernor } from "@/lib/hardware/performance-governor"
 import { useMotionFeaturesReady } from "@/lib/motion-features-loader"
+import { useMinimalistThemeReady } from "@/lib/theme/load-minimalist-theme"
 import { queueIdlePreload } from "@/lib/idle-preload-queue"
 
-const GlobalQueuePlayerOverlay = React.memo(function GlobalQueuePlayerOverlay() {
-    const activeQueuePlayItem = useAppStore(state => state.activeQueuePlayItem)
-    const playlistQueue = useAppStore(state => state.playlistQueue)
-    const currentQueueIndex = useAppStore(state => state.currentQueueIndex)
-    const queueRepeatMode = useAppStore(state => state.queueRepeatMode)
-    const [replayNonce, setReplayNonce] = React.useState(0)
+function subscribeSplashClosed(onSplashClosed: () => void): () => void {
+    let disposed = false
+    let splashClosedSeen = false
+    let unlistenSplashClosed: (() => void) | undefined
 
-    if (!activeQueuePlayItem) return null
+    import("@tauri-apps/api/event")
+        .then(({ listen }) =>
+            listen("splash-closed", () => {
+                splashClosedSeen = true
+                onSplashClosed()
+                // Una sola vez: el escucha ya no hace falta después.
+                unlistenSplashClosed?.()
+                unlistenSplashClosed = undefined
+            }),
+        )
+        .then((unlisten) => {
+            if (disposed || splashClosedSeen) unlisten()
+            else unlistenSplashClosed = unlisten
+        })
+        .catch(() => {})
 
-    let nextItem = null
-    if (queueRepeatMode === "one") {
-        nextItem = activeQueuePlayItem
-    } else if (currentQueueIndex + 1 < playlistQueue.length) {
-        nextItem = playlistQueue[currentQueueIndex + 1]
-    } else if (queueRepeatMode === "all" && playlistQueue.length > 0) {
-        nextItem = playlistQueue[0]
+    return () => {
+        disposed = true
+        unlistenSplashClosed?.()
     }
-
-    const hasNext = queueRepeatMode === "one" || currentQueueIndex + 1 < playlistQueue.length || (queueRepeatMode === "all" && playlistQueue.length > 0)
-
-    return (
-        <React.Suspense fallback={null}>
-            <VideoPlayer
-                key={`${String(activeQueuePlayItem.id)}_${String(activeQueuePlayItem.episodeNumber ?? '')}_${String(activeQueuePlayItem.mediaId)}_${replayNonce}`}
-                streamUrl={activeQueuePlayItem.playableUrl}
-                streamType="direct"
-                title={activeQueuePlayItem.title}
-                episodeLabel={activeQueuePlayItem.subtitle}
-                episodeNumber={activeQueuePlayItem.episodeNumber}
-                mediaId={activeQueuePlayItem.mediaId}
-                malId={activeQueuePlayItem.malId}
-                mediaFormat={activeQueuePlayItem.mediaFormat}
-                nextStreamUrl={nextItem?.playableUrl}
-                nextEpisodeTitle={nextItem?.subtitle || nextItem?.title}
-                nextEpisodeNumber={nextItem?.episodeNumber}
-                nextEpisodeImage={nextItem?.thumbnail}
-                onNextEpisode={() => {
-                    const { playlistQueue: q, currentQueueIndex: idx, setCurrentQueueIndex: setIdx, clearQueue: clear, queueRepeatMode: mode } = useQueueStore.getState()
-                    if (mode === "one") {
-                        setReplayNonce(n => n + 1)
-                        return
-                    }
-                    const nextIdx = idx + 1
-                    if (nextIdx < q.length) {
-                        setIdx(nextIdx)
-                    } else if (mode === "all" && q.length > 0) {
-                        setIdx(0)
-                    } else {
-                        clear()
-                    }
-                }}
-                hasNextEpisode={hasNext}
-                onClose={() => {
-                    startViewTransition(() => {
-                        useQueueStore.getState().setActiveQueuePlayItem(null)
-                    })
-                }}
-            />
-        </React.Suspense>
-    )
-})
+}
 
 /**
  * Aplica el tema (y la era en pantalla de Universo DB) en una hoja que no pinta nada. Así el
@@ -107,6 +76,37 @@ const GlobalQueuePlayerOverlay = React.memo(function GlobalQueuePlayerOverlay() 
  */
 function ThemeSync() {
     useApplyCustomTheme()
+    return null
+}
+
+/**
+ * Reconcilia PKs internas obsoletas persistidas en Mi Lista en cuanto la colección
+ * de biblioteca está disponible en caché (antes de abrir el reproductor o el sidebar).
+ */
+function QueueMediaIdSync() {
+    const queryClient = useQueryClient()
+
+    React.useEffect(() => {
+        const collectionKey = API_ENDPOINTS.ANIME_COLLECTION.GetLibraryCollection.key
+        const reconcile = (data: unknown) => {
+            if (!data) return
+            const state = useQueueStore.getState()
+            if (state.playlistQueue.length === 0 && !state.activeQueuePlayItem) return
+            const entries = getSafeCollectionEntries(data as Anime_LibraryCollection)
+            if (entries.length > 0) {
+                state.reconcileMediaIds(entries)
+            }
+        }
+
+        reconcile(queryClient.getQueryData([collectionKey]))
+
+        return queryClient.getQueryCache().subscribe((event) => {
+            if (event.type !== "updated") return
+            if (event.query.queryKey[0] !== collectionKey) return
+            reconcile(event.query.state.data)
+        })
+    }, [queryClient])
+
     return null
 }
 
@@ -134,8 +134,11 @@ function BootReadySync({
     const isCollectionFetching = useIsFetching({ queryKey: [API_ENDPOINTS.ANIME_COLLECTION.GetLibraryCollection.key] }) > 0
     const routerIsLoading = useRouterState({ select: (s) => s.isLoading })
     const motionReady = useMotionFeaturesReady()
+    const minimalistThemeReady = useMinimalistThemeReady()
+    const needsMinimalistCss =
+        typeof document !== "undefined" && document.documentElement.dataset.uiStyle === "classic-minimalist"
 
-    const isReadyNow = motionReady && !isLoading && !!status && (
+    const isReadyNow = motionReady && (!needsMinimalistCss || minimalistThemeReady) && !isLoading && !!status && (
         status.setupRequired ||
         showInitialSetup ||
         (!routerIsLoading && (!isCollectionFetching || !!queryClient.getQueryData([API_ENDPOINTS.ANIME_COLLECTION.GetLibraryCollection.key])))
@@ -194,28 +197,22 @@ function RootShell() {
         }
     }, [isLoading, status, isInterfaceReady])
 
-    // Once interface is ready, reveal the interface and remove the HTML loader.
+    // Once interface is ready, reveal the interface and remove the HTML loader
+    // after two painted frames so layout/composition settle before lifting the splash.
     React.useEffect(() => {
         if (!isInterfaceReady) return
 
-        // Avisar inmediatamente a Tauri para destruir el splash nativo y revelar la ventana main
         const desktopApi = typeof window !== "undefined" ? window.desktop : undefined
-        if (desktopApi?.startup?.ready) {
-            desktopApi.startup.ready()
-        }
-
         const loader = document.getElementById("global-loader")
-        if (!loader) return
 
-        // La interfaz permanece estable detrás del loader durante el fundido.
-        const startDelay = 60
+        let raf1 = 0
+        let raf2 = 0
         let removeTimer: ReturnType<typeof setTimeout> | undefined
+        let revealed = false
         let exitStarted = false
-        let disposed = false
-        let splashClosedSeen = false
-        let unlistenSplashClosed: (() => void) | undefined
 
         const removeLoader = () => {
+            if (!loader) return
             loader.removeEventListener("transitionend", onLoaderExit)
             if (removeTimer) clearTimeout(removeTimer)
             loader.remove()
@@ -224,10 +221,10 @@ function RootShell() {
             if (event.target === loader && event.propertyName === "opacity") removeLoader()
         }
 
-        // La salida arranca una sola vez: con el evento "splash-closed" de Tauri
-        // o tras el breve margen de 60 ms para que la barra complete el 100 %.
+        // La salida arranca una sola vez: tras dos cuadros pintados (o respaldo de 500 ms
+        // si la pestaña está oculta) o antes si Tauri avisa "splash-closed".
         const beginExit = () => {
-            if (exitStarted) return
+            if (!loader || exitStarted) return
             exitStarted = true
             loader.addEventListener("transitionend", onLoaderExit)
             loader.classList.add("is-exiting")
@@ -235,33 +232,43 @@ function RootShell() {
             removeTimer = setTimeout(removeLoader, 450)
         }
 
-        const startTimer = setTimeout(beginExit, startDelay)
-
-        if (__isTauriDesktop__) {
-            import("@tauri-apps/api/event")
-                .then(({ listen }) =>
-                    listen("splash-closed", () => {
-                        splashClosedSeen = true
-                        clearTimeout(startTimer)
-                        beginExit()
-                        // Una sola vez: el escucha ya no hace falta después.
-                        unlistenSplashClosed?.()
-                        unlistenSplashClosed = undefined
-                    }),
-                )
-                .then((unlisten) => {
-                    if (disposed || splashClosedSeen) unlisten()
-                    else unlistenSplashClosed = unlisten
-                })
-                .catch(() => {})
+        const revealInterface = () => {
+            if (revealed) return
+            revealed = true
+            if (raf1) window.cancelAnimationFrame(raf1)
+            if (raf2) window.cancelAnimationFrame(raf2)
+            if (fallbackTimer !== undefined) clearTimeout(fallbackTimer)
+            if (desktopApi?.startup?.ready) {
+                desktopApi.startup.ready()
+            }
+            beginExit()
         }
 
+        const fallbackTimer = typeof window !== "undefined" && typeof window.requestAnimationFrame === "function"
+            ? setTimeout(revealInterface, 500)
+            : undefined
+
+        if (typeof window !== "undefined" && typeof window.requestAnimationFrame === "function") {
+            raf1 = window.requestAnimationFrame(() => {
+                raf2 = window.requestAnimationFrame(revealInterface)
+            })
+        } else {
+            revealInterface()
+        }
+
+        const stopSplashListener = __isTauriDesktop__
+            ? subscribeSplashClosed(() => {
+                beginExit()
+            })
+            : undefined
+
         return () => {
-            disposed = true
-            clearTimeout(startTimer)
+            if (raf1) window.cancelAnimationFrame(raf1)
+            if (raf2) window.cancelAnimationFrame(raf2)
+            if (fallbackTimer) clearTimeout(fallbackTimer)
             if (removeTimer) clearTimeout(removeTimer)
-            loader.removeEventListener("transitionend", onLoaderExit)
-            unlistenSplashClosed?.()
+            loader?.removeEventListener("transitionend", onLoaderExit)
+            stopSplashListener?.()
         }
     }, [isInterfaceReady])
 
@@ -294,68 +301,71 @@ function RootShell() {
         return null
     }
 
-    if (status.setupRequired || showInitialSetup) {
-        return (
-            <AppLayout>
-                {!isInterfaceReady && (
-                    <BootReadySync
-                        status={status}
-                        isLoading={isLoading}
-                        showInitialSetup={showInitialSetup}
-                        onReady={markInterfaceReady}
-                    />
-                )}
-                <React.Suspense fallback={null}>
-                    <GettingStarted status={status} onClose={() => setShowInitialSetup(false)} />
-                </React.Suspense>
-            </AppLayout>
-        )
-    }
-
     return (
-        <AppLayout>
-            {!isInterfaceReady && (
-                <BootReadySync
-                    status={status}
-                    isLoading={isLoading}
-                    showInitialSetup={showInitialSetup}
-                    onReady={markInterfaceReady}
-                />
-            )}
-            <SkipToContent />
-            <CustomThemeStyles />
-            <LiquidGlassDefs />
-            <DynamicBackdrop />
-            <EraKanjiWatermark />
-            {import.meta.env.DEV && (
-                <React.Suspense fallback={null}>
-                    <PerformanceMonitor />
-                </React.Suspense>
-            )}
-            <FloatingPillNav />
-            <React.Suspense fallback={null}>
-                <CommandPalette />
-            </React.Suspense>
-            <React.Suspense fallback={null}>
-                <GlobalQueueSidebar />
-            </React.Suspense>
-            <AppLayoutContent
-                className="w-full"
-            >
-                <ScrollEdgeBlur />
+        <>
+            <BundleImportHost />
+            {status.setupRequired || showInitialSetup ? (
+                <AppLayout>
+                    {!isInterfaceReady && (
+                        <BootReadySync
+                            status={status}
+                            isLoading={isLoading}
+                            showInitialSetup={showInitialSetup}
+                            onReady={markInterfaceReady}
+                        />
+                    )}
+                    <React.Suspense fallback={null}>
+                        <GettingStarted status={status} onClose={() => setShowInitialSetup(false)} />
+                    </React.Suspense>
+                </AppLayout>
+            ) : (
+                <AppLayout>
+                    {!isInterfaceReady && (
+                        <BootReadySync
+                            status={status}
+                            isLoading={isLoading}
+                            showInitialSetup={showInitialSetup}
+                            onReady={markInterfaceReady}
+                        />
+                    )}
+                    <SkipToContent />
+                    <CustomThemeStyles />
+                    {/* TODO(liquid-glass): desactivado temporalmente hasta desarrollar la refracción Liquid Glass */}
+                    {/* <LiquidGlassDefs /> */}
+                    <DynamicBackdrop />
+                    <EraKanjiWatermark />
+                    {import.meta.env.DEV && (
+                        <React.Suspense fallback={null}>
+                            <PerformanceMonitor />
+                        </React.Suspense>
+                    )}
+                    <FloatingPillNav />
+                    <React.Suspense fallback={null}>
+                        <CommandPalette />
+                    </React.Suspense>
+                    <React.Suspense fallback={null}>
+                        <GlobalQueueSidebar />
+                    </React.Suspense>
+                    <AppLayoutContent
+                        className="w-full"
+                    >
+                        <ScrollEdgeBlur />
 
-                <PageTransition
-                    id={MAIN_CONTENT_ID}
-                    tabIndex={-1}
-                    data-scroll-container="true"
-                    className="flex-1 w-full overflow-y-auto outline-none pt-0 pb-[var(--chrome-bottom,0px)]"
-                >
-                    <Outlet />
-                </PageTransition>
-            </AppLayoutContent>
+                        <PageTransition
+                            id={MAIN_CONTENT_ID}
+                            tabIndex={-1}
+                            data-scroll-container="true"
+                            className="flex-1 w-full overflow-y-auto outline-none pt-0 pb-[var(--chrome-bottom,0px)]"
+                        >
+                            <Outlet />
+                        </PageTransition>
+                    </AppLayoutContent>
 
-            <GlobalQueuePlayerOverlay />
-        </AppLayout>
+                    <QueueMediaIdSync />
+                    <GlobalQueuePlayerOverlay />
+                </AppLayout>
+            )}
+        </>
     )
 }
 

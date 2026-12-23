@@ -3,7 +3,7 @@ import { cn } from "@/components/ui/core/styling"
 import { PlayerSeekPreview } from "./player-seek-preview"
 import type { PlayerPreviewManager } from "./player-preview"
 import { formatPlaybackTime } from "./format-playback-time"
-import { isValidOpeningWindow, type Chapter } from "./skip-windows"
+import { extendOutroSkip, isPreviewChapter, resolveUnifiedOpeningWindow, type Chapter } from "./skip-windows"
 
 /** Teclas con las que el range nativo mueve la posición. Cualquier otra (Tab,
  * Espacio, F…) no es un seek: antes dejaba `isSeekingRef` trabado o provocaba
@@ -21,6 +21,8 @@ interface SeekBarProps {
     handleSeekEnd?: (e: React.MouseEvent<HTMLInputElement> | React.TouchEvent<HTMLInputElement> | React.KeyboardEvent<HTMLInputElement>) => void
     skipTimesOp?: { startTime: number; endTime: number; source?: string }
     skipTimesEd?: { startTime: number; endTime: number; source?: string }
+    skipTimesRecap?: { startTime: number; endTime: number; source?: string }
+    skipTimesPreview?: { startTime: number; endTime: number; source?: string }
     chapters?: Chapter[]
     isMovie?: boolean
     previewManager?: PlayerPreviewManager | null
@@ -39,15 +41,91 @@ export const SeekBar = React.memo(function SeekBar({
     handleSeekEnd,
     skipTimesOp,
     skipTimesEd,
+    skipTimesRecap,
+    skipTimesPreview,
     chapters = [],
     isMovie = false,
     previewManager,
     className,
     disabled = false,
 }: SeekBarProps) {
-    skipTimesOp = skipTimesOp && isValidOpeningWindow(skipTimesOp, duration) ? skipTimesOp : undefined
-    skipTimesEd = skipTimesEd && Number.isFinite(skipTimesEd.startTime) && Number.isFinite(skipTimesEd.endTime) &&
-        skipTimesEd.startTime >= 0 && skipTimesEd.endTime > skipTimesEd.startTime && skipTimesEd.endTime <= duration ? skipTimesEd : undefined
+    const effectiveChapters = React.useMemo(
+        () => (!isMovie && Array.isArray(chapters) ? chapters : []),
+        [isMovie, chapters]
+    )
+    const unifiedOpening = React.useMemo(() => {
+        if (duration <= 0) return undefined
+        return resolveUnifiedOpeningWindow({
+            skipTimesOp: skipTimesOp ? { ...skipTimesOp, source: skipTimesOp.source ?? "aniskip" } : undefined,
+            skipTimesRecap: !isMovie && skipTimesRecap ? { ...skipTimesRecap, source: skipTimesRecap.source ?? "aniskip" } : undefined,
+            chapters: effectiveChapters,
+            total: duration,
+            mediaFormat: isMovie ? "MOVIE" : undefined,
+            allowHeuristicFallback: false,
+        })
+    }, [duration, skipTimesOp, skipTimesRecap, isMovie, effectiveChapters])
+
+    const opMarker = React.useMemo(
+        () =>
+            unifiedOpening && unifiedOpening.includesOp
+                ? {
+                    startTime: unifiedOpening.startTime,
+                    endTime: unifiedOpening.endTime,
+                    source: unifiedOpening.source,
+                    includesMergedOpRecap: unifiedOpening.includesMergedOpRecap,
+                }
+                : undefined,
+        [unifiedOpening]
+    )
+    const recapMarker = React.useMemo(
+        () =>
+            unifiedOpening && !unifiedOpening.includesOp && unifiedOpening.includesRecap
+                ? { startTime: unifiedOpening.startTime, endTime: unifiedOpening.endTime, source: unifiedOpening.source }
+                : unifiedOpening?.standaloneRecap,
+        [unifiedOpening]
+    )
+
+    skipTimesEd = duration > 0 && skipTimesEd && Number.isFinite(skipTimesEd.startTime) && Number.isFinite(skipTimesEd.endTime) &&
+        skipTimesEd.startTime >= 0 && skipTimesEd.endTime > skipTimesEd.startTime && skipTimesEd.endTime <= duration + 2
+        ? { ...skipTimesEd, endTime: Math.min(duration, skipTimesEd.endTime) }
+        : undefined
+    const validDbPreview = React.useMemo(
+        () =>
+            duration > 0 &&
+            !isMovie &&
+            skipTimesPreview &&
+            Number.isFinite(skipTimesPreview.startTime) &&
+            Number.isFinite(skipTimesPreview.endTime) &&
+            skipTimesPreview.startTime >= 0 &&
+            skipTimesPreview.endTime > skipTimesPreview.startTime &&
+            skipTimesPreview.endTime <= duration + 2
+                ? { startTime: skipTimesPreview.startTime, endTime: Math.min(duration, skipTimesPreview.endTime) }
+                : undefined,
+        [duration, isMovie, skipTimesPreview]
+    )
+    const edMarkerEnd = skipTimesEd
+        ? Math.min(duration, extendOutroSkip(skipTimesEd.endTime, effectiveChapters, duration, validDbPreview ? { ...validDbPreview, source: skipTimesPreview?.source ?? "subtitle" } : undefined))
+        : undefined
+    const standalonePreviews = React.useMemo(() => {
+        if (duration <= 0 || isMovie) return []
+        const chapterPreviews = effectiveChapters.filter((c) =>
+            isPreviewChapter(c) &&
+            Number.isFinite(c.startTime) &&
+            Number.isFinite(c.endTime) &&
+            c.startTime >= 0 &&
+            c.endTime > c.startTime &&
+            c.endTime <= duration + 2 &&
+            !(skipTimesEd && edMarkerEnd !== undefined && c.startTime >= skipTimesEd.startTime - 1 && c.endTime <= edMarkerEnd + 1)
+        ).map((c) => ({ startTime: c.startTime, endTime: Math.min(duration, c.endTime) }))
+        if (
+            validDbPreview &&
+            !(skipTimesEd && edMarkerEnd !== undefined && validDbPreview.startTime >= skipTimesEd.startTime - 1 && validDbPreview.endTime <= edMarkerEnd + 1) &&
+            !chapterPreviews.some((p) => Math.abs(p.startTime - validDbPreview.startTime) < 2)
+        ) {
+            return [...chapterPreviews, validDbPreview]
+        }
+        return chapterPreviews
+    }, [duration, isMovie, effectiveChapters, skipTimesEd, edMarkerEnd, validDbPreview])
     const [hoverInfo, setHoverInfo] = React.useState<{ time: number; percent: number } | null>(null)
     const rafIdRef = React.useRef<number | null>(null)
     const hitAreaRef = React.useRef<HTMLDivElement>(null)
@@ -105,16 +183,29 @@ export const SeekBar = React.memo(function SeekBar({
                     }
                 }
 
-                if (skipTimesOp && skipTimesOp.startTime > 0) {
-                    const diffStart = Math.abs(time - skipTimesOp.startTime)
+                if (opMarker && opMarker.startTime > 0) {
+                    const diffStart = Math.abs(time - opMarker.startTime)
                     if (diffStart <= SNAP_THRESHOLD && diffStart < minDiff) {
                         minDiff = diffStart
-                        closestSnap = skipTimesOp.startTime
+                        closestSnap = opMarker.startTime
                     }
-                    const diffEnd = Math.abs(time - skipTimesOp.endTime)
+                    const diffEnd = Math.abs(time - opMarker.endTime)
                     if (diffEnd <= SNAP_THRESHOLD && diffEnd < minDiff) {
                         minDiff = diffEnd
-                        closestSnap = skipTimesOp.endTime
+                        closestSnap = opMarker.endTime
+                    }
+                }
+
+                if (recapMarker && recapMarker.startTime > 0) {
+                    const diffStart = Math.abs(time - recapMarker.startTime)
+                    if (diffStart <= SNAP_THRESHOLD && diffStart < minDiff) {
+                        minDiff = diffStart
+                        closestSnap = recapMarker.startTime
+                    }
+                    const diffEnd = Math.abs(time - recapMarker.endTime)
+                    if (diffEnd <= SNAP_THRESHOLD && diffEnd < minDiff) {
+                        minDiff = diffEnd
+                        closestSnap = recapMarker.endTime
                     }
                 }
 
@@ -123,6 +214,16 @@ export const SeekBar = React.memo(function SeekBar({
                     if (diffStart <= SNAP_THRESHOLD && diffStart < minDiff) {
                         minDiff = diffStart
                         closestSnap = skipTimesEd.startTime
+                    }
+                }
+
+                for (const preview of standalonePreviews) {
+                    if (preview.startTime > 0) {
+                        const diffStart = Math.abs(time - preview.startTime)
+                        if (diffStart <= SNAP_THRESHOLD && diffStart < minDiff) {
+                            minDiff = diffStart
+                            closestSnap = preview.startTime
+                        }
                     }
                 }
 
@@ -138,7 +239,7 @@ export const SeekBar = React.memo(function SeekBar({
                     : { time, percent }
             )
         })
-    }, [duration, chapters, isMovie, skipTimesOp, skipTimesEd, measureTrackRect])
+    }, [duration, chapters, isMovie, opMarker, recapMarker, skipTimesEd, standalonePreviews, measureTrackRect])
 
     const handleMouseLeave = React.useCallback(() => {
         if (rafIdRef.current) {
@@ -156,10 +257,17 @@ export const SeekBar = React.memo(function SeekBar({
     const hoverSegmentLabel = React.useMemo(() => {
         if (!hoverInfo || hoverInfo.time === null || duration <= 0) return null
         const t = hoverInfo.time
-        if (skipTimesOp && t >= skipTimesOp.startTime && t <= skipTimesOp.endTime) {
-            return "Intro"
+        if (opMarker && t >= opMarker.startTime && t <= opMarker.endTime) {
+            return opMarker.includesMergedOpRecap ? "Intro y resumen" : "Intro"
         }
-        if (skipTimesEd && t >= skipTimesEd.startTime && t <= skipTimesEd.endTime) {
+        if (recapMarker && t >= recapMarker.startTime && t <= recapMarker.endTime) {
+            return "Resumen"
+        }
+        if (standalonePreviews.some((p) => t >= p.startTime && t <= p.endTime)) {
+            return "Adelanto"
+        }
+        if (skipTimesEd && edMarkerEnd !== undefined && t >= skipTimesEd.startTime && t <= edMarkerEnd) {
+            if (t > skipTimesEd.endTime) return "Adelanto"
             return "Créditos"
         }
         if (!isMovie && Array.isArray(chapters)) {
@@ -167,7 +275,7 @@ export const SeekBar = React.memo(function SeekBar({
             if (ch?.name) return ch.name
         }
         return null
-    }, [hoverInfo, duration, skipTimesOp, skipTimesEd, isMovie, chapters])
+    }, [hoverInfo, duration, opMarker, recapMarker, skipTimesEd, edMarkerEnd, standalonePreviews, isMovie, chapters])
 
     return (
         <div className={cn("player-seek-bar relative w-full group/seek", className)} data-disabled={disabled || undefined}>
@@ -192,24 +300,36 @@ export const SeekBar = React.memo(function SeekBar({
             >
                 {/* Track Background */}
                 <div className="player-seek-track w-full h-[4px] scale-y-50 motion-safe:[@media(hover:hover)_and_(pointer:fine)]:group-hover/seek:scale-y-100 group-focus-within/seek:scale-y-100 transition-transform duration-fast ease-smooth-out bg-white/15 rounded-full relative flex items-center overflow-hidden">
-                    {/* Skip OP Marker */}
-                    {duration > 0 && skipTimesOp && (
+                    {/* Skip OP Marker (includes merged OP+Recap when unified) */}
+                    {duration > 0 && opMarker && (
                         <div
                             data-marker="op"
                             className={cn(
                                 "absolute top-0 bottom-0 pointer-events-none rounded-xs",
                                 "bg-amber-400/45 border-x border-amber-300/80 shadow-[0_0_8px_hsl(var(--brand-warning)/0.4)]",
-                                skipTimesOp.source === "heuristic" && "opacity-50"
+                                opMarker.source === "heuristic" && "opacity-50"
                             )}
                             style={{
-                                left: `${(skipTimesOp.startTime / duration) * 100}%`,
-                                width: `${((skipTimesOp.endTime - skipTimesOp.startTime) / duration) * 100}%`,
+                                left: `${(opMarker.startTime / duration) * 100}%`,
+                                width: `${((opMarker.endTime - opMarker.startTime) / duration) * 100}%`,
                             }}
                         />
                     )}
 
-                    {/* Skip ED Marker */}
-                    {duration > 0 && skipTimesEd && (
+                    {/* Standalone Skip Recap Marker (only when separated from OP or no OP exists) */}
+                    {duration > 0 && recapMarker && (
+                        <div
+                            data-marker="recap"
+                            className="absolute top-0 bottom-0 pointer-events-none rounded-xs bg-sky-400/45 border-x border-sky-300/80 shadow-[0_0_8px_hsl(var(--brand-accent)/0.35)]"
+                            style={{
+                                left: `${(recapMarker.startTime / duration) * 100}%`,
+                                width: `${((recapMarker.endTime - recapMarker.startTime) / duration) * 100}%`,
+                            }}
+                        />
+                    )}
+
+                    {/* Skip ED Marker (includes adjacent next-episode preview) */}
+                    {duration > 0 && skipTimesEd && edMarkerEnd !== undefined && (
                         <div
                             data-marker="ed"
                             className={cn(
@@ -219,10 +339,23 @@ export const SeekBar = React.memo(function SeekBar({
                             )}
                             style={{
                                 left: `${(skipTimesEd.startTime / duration) * 100}%`,
-                                width: `${((skipTimesEd.endTime - skipTimesEd.startTime) / duration) * 100}%`,
+                                width: `${((edMarkerEnd - skipTimesEd.startTime) / duration) * 100}%`,
                             }}
                         />
                     )}
+
+                    {/* Standalone Next-Episode Preview Markers */}
+                    {standalonePreviews.map((preview) => (
+                        <div
+                            key={`preview-${preview.startTime}`}
+                            data-marker="preview"
+                            className="absolute top-0 bottom-0 pointer-events-none rounded-xs bg-purple-400/45 border-x border-purple-300/80 shadow-[0_0_8px_hsl(var(--brand-accent)/0.4)]"
+                            style={{
+                                left: `${(preview.startTime / duration) * 100}%`,
+                                width: `${((preview.endTime - preview.startTime) / duration) * 100}%`,
+                            }}
+                        />
+                    ))}
 
                     {/* Chapter Ticks */}
                     {duration > 0 && !isMovie && Array.isArray(chapters) && chapters.map((chapter) => {

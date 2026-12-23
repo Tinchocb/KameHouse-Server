@@ -290,18 +290,20 @@ impl WindowManager {
     fn create_crash_window<R: Runtime>(
         &self,
         app_handle: &AppHandle<R>,
-        is_dev: bool,
+        message: &str,
     ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         info!("[WindowManager] Creating crash window");
 
-        let url = if is_dev {
-            WebviewUrl::External("http://127.0.0.1:43210/splashscreen/crash".parse().unwrap())
-        } else {
-            WebviewUrl::App("index.html".into())
-        };
-
-        WebviewWindowBuilder::new(app_handle, "crash", url)
+        let msg = message.to_string();
+        WebviewWindowBuilder::new(app_handle, "crash", WebviewUrl::App("crash.html".into()))
             .icon(Self::window_icon())?
+            .on_page_load(move |window, payload| {
+                if payload.event() != PageLoadEvent::Finished {
+                    return;
+                }
+                let script = format!("if (window.setCrashMessage) window.setCrashMessage({:?});", msg);
+                let _ = window.eval(&script);
+            })
             .title("KameHouse - Error")
             .inner_size(800.0, 600.0)
             .min_inner_size(500.0, 380.0)
@@ -480,13 +482,13 @@ impl WindowManager {
         }
 
         if app_handle.get_webview_window("crash").is_none() {
-            let is_dev = cfg!(debug_assertions);
-            let _ = self.create_crash_window(app_handle, is_dev);
+            let _ = self.create_crash_window(app_handle, message);
         }
 
         if let Some(crash) = app_handle.get_webview_window("crash") {
+            let script = format!("if (window.setCrashMessage) window.setCrashMessage({:?});", message);
+            let _ = crash.eval(&script);
             let _ = crash.show();
-            let _ = crash.emit("crash", message);
         }
 
         Ok(())

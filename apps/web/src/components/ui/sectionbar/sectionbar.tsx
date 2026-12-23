@@ -1,8 +1,10 @@
 import React from "react";
 import { m, AnimatePresence, useIsPresent, type Transition } from "framer-motion";
 import { cn } from "@/components/ui/core/styling";
-import { useSpringPreset } from "@/components/ui/kinetics/hooks";
+import { useReducedMotion, useSpringPreset } from "@/components/ui/kinetics/hooks";
+import { MOTION_DURATION, MOTION_EASE } from "@/components/ui/kinetics/tokens";
 import { useScrollReveal } from "@/components/ui/kinetics/scroll-reveal";
+import { useIsMinimalistMode } from "@/lib/theme/use-classic-mode";
 import { IconNavigationChevronDown } from "@/components/ui/icons";
 
 interface SectionBarProps {
@@ -31,6 +33,8 @@ function CollapsibleContent({ children, transition, triggerRef }: {
   triggerRef: React.RefObject<HTMLButtonElement | null>;
 }) {
   const isPresent = useIsPresent();
+  const reduceMotion = useReducedMotion();
+  const isMinimalist = useIsMinimalistMode();
   const contentRef = React.useRef<HTMLDivElement>(null);
   React.useLayoutEffect(() => {
     if (!isPresent && contentRef.current?.contains(document.activeElement)) {
@@ -42,9 +46,11 @@ function CollapsibleContent({ children, transition, triggerRef }: {
       ref={contentRef}
       inert={!isPresent}
       aria-hidden={!isPresent}
-      initial={{ height: 0, opacity: 0 }}
-      animate={{ height: "auto", opacity: 1 }}
-      exit={{ height: 0, opacity: 0 }}
+      initial={reduceMotion ? { height: 0, opacity: 0 } : { height: 0, opacity: 0, y: -4 }}
+      animate={{ height: "auto", opacity: 1, y: 0 }}
+      exit={reduceMotion
+        ? { height: 0, opacity: 0, transition: { duration: 0 } }
+        : { height: 0, opacity: 0, y: -3, transition: { duration: isMinimalist ? 0.14 : MOTION_DURATION.quick, ease: MOTION_EASE.smoothOut } }}
       transition={transition}
       className="overflow-hidden border-t border-[var(--sectionbar-border)]"
     >
@@ -157,7 +163,7 @@ export function SectionBar({
           )}
           <span className="min-w-0">
             <span className="flex items-center gap-2">
-              <span className={cn(isContent ? "type-headline text-on-surface" : "text-sm font-bold text-on-surface", "[@media(hover:hover)_and_(pointer:fine)]:group-hover:text-brand-accent-readable transition-colors text-balance break-words")}>
+              <span className={cn(isContent ? "type-headline text-on-surface" : "text-sm font-bold text-on-surface", "[@media(hover:hover)_and_(pointer:fine)]:group-hover:text-brand-accent-readable transition-colors duration-base ease-smooth-out text-balance break-words")}>
                 {label}
               </span>
               {badge}

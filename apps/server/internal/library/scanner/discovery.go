@@ -100,7 +100,7 @@ func (scn *Scanner) createLocalFiles(ctx context.Context, paths []string, librar
 	if len(paths) == 0 {
 		return []*dto.LocalFile{}
 	}
-	maxWorkers := runtime.NumCPU() * 2
+	maxWorkers := runtime.GOMAXPROCS(0) * 2
 	if maxWorkers < 4 {
 		maxWorkers = 4
 	}

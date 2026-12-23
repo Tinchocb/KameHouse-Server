@@ -7,9 +7,11 @@ import { useQueueStore, useUIStore } from "@/lib/store"
 import { useShallow } from "zustand/react/shallow"
 import { cn } from "@/components/ui/core/styling"
 import { Button, IconButton } from "@/components/ui/button"
-import { DeferredImage } from "@/components/shared/deferred-image"
-import { ElasticCounter, HoldConfirm } from "@/components/ui/kinetics"
+import { QueueItemThumbnail } from "@/components/shared/queue-item-thumbnail"
+import { ElasticCounter, HoldConfirm, IconSwap } from "@/components/ui/kinetics"
 import { useSpringPreset, useReducedMotion } from "@/components/ui/kinetics/hooks"
+import { MOTION_DURATION, MOTION_EASE } from "@/components/ui/kinetics/tokens"
+import { useIsMinimalistMode } from "@/lib/theme/use-classic-mode"
 import { useFocusTrap } from "@/hooks/use-focus-trap"
 import { useVirtualizer } from "@tanstack/react-virtual"
 
@@ -26,11 +28,23 @@ QueueRow.displayName = "GlobalQueueRow"
 
 function QueueBackdrop({ onClose }: { onClose: () => void }) {
     const isPresent = useIsPresent()
+    const reduceMotion = useReducedMotion()
+    const isMinimalist = useIsMinimalistMode()
     return (
         <m.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
+            exit={{
+                opacity: 0,
+                transition: {
+                    duration: reduceMotion ? 0.1 : isMinimalist ? MOTION_DURATION.quick : 0.22,
+                    ease: MOTION_EASE.smoothOut,
+                },
+            }}
+            transition={{
+                duration: reduceMotion ? 0.12 : isMinimalist ? 0.18 : 0.32,
+                ease: MOTION_EASE.smoothOut,
+            }}
             onClick={onClose}
             className={cn(
                 "fixed inset-0 z-overlay bg-black/60",
@@ -44,15 +58,16 @@ const QueuePanel = React.forwardRef<HTMLDivElement, { children: React.ReactNode 
     ({ children }, ref) => {
         const isPresent = useIsPresent()
         const reduceMotion = useReducedMotion()
+        const isMinimalist = useIsMinimalistMode()
         return (
             <m.div
                 ref={ref}
                 initial={reduceMotion ? { opacity: 0 } : { x: "100%" }}
                 animate={reduceMotion ? { opacity: 1 } : { x: 0 }}
                 exit={reduceMotion
-                    ? { opacity: 0, transition: { duration: 0.15 } }
-                    : { x: "100%", transition: { duration: 0.35, ease: [0.32, 0.72, 0, 1] } }}
-                transition={{ duration: reduceMotion ? 0.15 : 0.4, ease: [0.32, 0.72, 0, 1] }}
+                    ? { opacity: 0, transition: { duration: MOTION_DURATION.quick } }
+                    : { x: "100%", transition: { duration: isMinimalist ? 0.18 : MOTION_DURATION.medium, ease: MOTION_EASE.drawer } }}
+                transition={{ duration: reduceMotion ? MOTION_DURATION.quick : (isMinimalist ? 0.18 : MOTION_DURATION.slow), ease: MOTION_EASE.drawer }}
                 inert={!isPresent}
                 aria-hidden={!isPresent || undefined}
                 role="dialog"
@@ -97,6 +112,7 @@ export function entradaFilaCola(mostradas: ReadonlySet<string>, clave: string, i
 export const GlobalQueueSidebar = () => {
     const navigate = useNavigate()
     const prefersReducedMotion = useReducedMotion()
+    const isMinimalist = useIsMinimalistMode()
     const entranceSpring = useSpringPreset("entrance")
     const tabContentSpring = useSpringPreset("tabContent")
     const {
@@ -231,9 +247,10 @@ export const GlobalQueueSidebar = () => {
         if (pendingFocusIndexRef.current !== null && playlistQueue.length > 0) {
             const targetIdx = pendingFocusIndexRef.current
             pendingFocusIndexRef.current = null
-            if (!document.activeElement || document.activeElement === document.body) {
-                const row = scrollRef.current?.querySelector(`[data-queue-row-index="${targetIdx}"]`)
-                const btn = row?.querySelector("button") as HTMLElement | null
+            const active = document.activeElement
+            if (!active || active === document.body || active.closest("[inert]")) {
+                const row = scrollRef.current?.querySelector(`[data-index="${targetIdx}"]:not([inert])`)
+                const btn = row?.querySelector("button:not(:disabled)") as HTMLElement | null
                 ;(btn || (row as HTMLElement | null))?.focus({ preventScroll: true })
             }
         }
@@ -325,7 +342,7 @@ export const GlobalQueueSidebar = () => {
                                                 // Escalonado solo en la primera aparición de las primeras filas: al remontarse no esperan.
                                                 transition={{ ...tabContentSpring, delay: prefersReducedMotion ? 0 : entrada.retraso, layout: tabContentSpring }}
                                                 className={cn(
-                                                    "absolute left-0 top-0 w-full text-left flex gap-3 p-3 rounded-2xl border transition-[background-color,border-color,color] duration-fast ease-out-strong group items-center",
+                                                    "absolute left-0 top-0 w-full text-left flex gap-3 p-3 rounded-2xl border transition-[background-color,border-color,color] duration-base ease-smooth-out group items-center",
                                                     "border-[var(--neutral-separator)] bg-[var(--neutral-elev-2)]",
                                                     isCurrent
                                                         ? "bg-[var(--neutral-elev-3)] border-[var(--sectionbar-border-strong)] text-on-surface"
@@ -351,16 +368,12 @@ export const GlobalQueueSidebar = () => {
                                                 >
                                                     {/* Thumbnail — aspect-video reservado (anti layout-shift en colapsables) */}
                                                     <div className="relative w-20 sm:w-28 aspect-video bg-surface-container border border-[var(--neutral-separator)] rounded-xl overflow-hidden shrink-0 flex items-center justify-center">
-                                                        {item.thumbnail ? (
-                                                            <DeferredImage
-                                                                src={item.thumbnail}
-                                                                alt={item.title}
-                                                                className="w-full h-full object-cover motion-safe:[@media(hover:hover)_and_(pointer:fine)]:group-hover:scale-105 transition-transform duration-slow"
-                                                                showSkeleton={false}
-                                                            />
-                                                        ) : (
-                                                            <span className="text-xs font-semibold text-on-surface-variant">Sin imagen</span>
-                                                        )}
+                                                        <QueueItemThumbnail
+                                                            item={item}
+                                                            alt={item.title}
+                                                            className="w-full h-full object-cover motion-safe:[@media(hover:hover)_and_(pointer:fine)]:group-hover:scale-105 transition-transform duration-slow"
+                                                            emptyFallback={<span className="text-xs font-semibold text-on-surface-variant">Sin imagen</span>}
+                                                        />
 
                                                         {/* Play overlay */}
                                                         <div className={cn(
@@ -371,9 +384,9 @@ export const GlobalQueueSidebar = () => {
                                                         )}>
                                                             {isCurrent ? (
                                                                 <div className="flex gap-1 items-end h-4" aria-hidden="true">
-                                                                    <div className="w-1 bg-brand-accent h-3 animate-[pulse_0.8s_infinite_alternate]" />
-                                                                    <div className="w-1 bg-brand-accent h-4 animate-[pulse_0.6s_infinite_alternate_0.2s]" />
-                                                                    <div className="w-1 bg-brand-accent h-2.5 animate-[pulse_1s_infinite_alternate_0.1s]" />
+                                                                    <div className="w-1 bg-brand-accent h-3 animate-[pulse_0.8s_infinite_alternate] motion-reduce:animate-none" />
+                                                                    <div className="w-1 bg-brand-accent h-4 animate-[pulse_0.6s_infinite_alternate_0.2s] motion-reduce:animate-none" />
+                                                                    <div className="w-1 bg-brand-accent h-2.5 animate-[pulse_1s_infinite_alternate_0.1s] motion-reduce:animate-none" />
                                                                 </div>
                                                             ) : (
                                                                 <IconMediaPlay className="w-4 h-4 sm:w-5 sm:h-5 text-on-surface fill-current" />
@@ -485,57 +498,78 @@ export const GlobalQueueSidebar = () => {
                         </div>
 
                         {/* Footer — Segmented Control canónico (layoutId + spring 480/34) */}
-                        {playlistQueue.length > 0 && (
-                            <div className="p-4 sm:p-5 border-t border-[var(--neutral-separator)] shrink-0 space-y-3">
-                                <div className="grid grid-cols-3 gap-2">
-                                    <Button
-                                        intent="glass"
-                                        size="sm"
-                                        onClick={() => playPrevious()}
-                                        disabled={currentQueueIndex <= 0 && queueRepeatMode !== "all"}
-                                        leftIcon={<IconMediaSkipPrevious className="w-3.5 h-3.5" />}
-                                        iconSpacing="0.25rem"
-                                        aria-label="Anterior"
-                                        title="Anterior"
-                                    >
-                                        Anterior
-                                    </Button>
-                                    <Button
-                                        intent="glass"
-                                        size="sm"
-                                        onClick={() => shuffleQueue()}
-                                        leftIcon={<IconMediaShuffle className="w-3.5 h-3.5" />}
-                                        iconSpacing="0.25rem"
-                                        title="Mezclar Mi Lista"
-                                    >
-                                        Mezclar
-                                    </Button>
-                                    <Button
-                                        intent={isRepeating ? "primary" : "glass"}
-                                        size="sm"
-                                        onClick={() => {
-                                             const next = queueRepeatMode === "off" ? "all" : queueRepeatMode === "all" ? "one" : "off"
-                                             setQueueRepeatMode(next as "off" | "all" | "one")
-                                         }}
-                                         aria-pressed={isRepeating}
-                                         leftIcon={<IconMediaRepeat className="w-3.5 h-3.5" />}
-                                         iconSpacing="0.25rem"
-                                         title={queueRepeatMode === "off" ? "Repetir: desactivado" : queueRepeatMode === "all" ? "Repetir: toda la lista" : "Repetir: un elemento"}
-                                     >
-                                         {queueRepeatMode === "off" ? "Repetir" : queueRepeatMode === "all" ? "Repetir todo" : "Repetir uno"}
-                                     </Button>
-                                 </div>
-                                 {/* Vaciar pide mantener pulsado (como en el reproductor) y no cierra el panel:
-                                     las filas salen y el estado vacío que entra confirma la acción. */}
-                                 <HoldConfirm
-                                     holdDurationMs={800}
-                                     label="Mantén pulsado para vaciar Mi Lista"
-                                     variant="destructive"
-                                     onConfirm={handleClearQueue}
-                                     className="w-full h-12 text-sm"
-                                 />
-                            </div>
-                        )}
+                        <AnimatePresence initial={false}>
+                            {playlistQueue.length > 0 && (
+                                <m.div
+                                    key="queue-footer"
+                                    initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 10 }}
+                                    animate={{ opacity: 1, y: 0 }}
+                                    exit={prefersReducedMotion
+                                        ? { opacity: 0, transition: { duration: 0.1 } }
+                                        : { opacity: 0, y: 10, transition: { duration: isMinimalist ? 0.14 : 0.18, ease: MOTION_EASE.smoothOut } }}
+                                    transition={{
+                                        duration: prefersReducedMotion ? 0.1 : isMinimalist ? 0.18 : 0.24,
+                                        ease: MOTION_EASE.smoothOut,
+                                    }}
+                                    className="p-4 sm:p-5 border-t border-[var(--neutral-separator)] shrink-0 space-y-3"
+                                >
+                                    <div className="grid grid-cols-3 gap-2">
+                                        <Button
+                                            intent="glass"
+                                            size="sm"
+                                            onClick={() => {
+                                                playPrevious()
+                                                if (useQueueStore.getState().activeQueuePlayItem !== null) {
+                                                    setGlobalQueueOpen(false)
+                                                }
+                                            }}
+                                            disabled={currentQueueIndex <= 0 && queueRepeatMode !== "all"}
+                                            leftIcon={<IconMediaSkipPrevious className="w-3.5 h-3.5" />}
+                                            iconSpacing="0.25rem"
+                                            aria-label="Anterior"
+                                            title="Anterior"
+                                        >
+                                            Anterior
+                                        </Button>
+                                        <Button
+                                            intent="glass"
+                                            size="sm"
+                                            onClick={() => shuffleQueue()}
+                                            leftIcon={<IconMediaShuffle className="w-3.5 h-3.5" />}
+                                            iconSpacing="0.25rem"
+                                            title="Mezclar Mi Lista"
+                                        >
+                                            Mezclar
+                                        </Button>
+                                        <Button
+                                            intent={isRepeating && !isMinimalist ? "primary" : "glass"}
+                                            size="sm"
+                                            onClick={() => {
+                                                const next = queueRepeatMode === "off" ? "all" : queueRepeatMode === "all" ? "one" : "off"
+                                                setQueueRepeatMode(next as "off" | "all" | "one")
+                                            }}
+                                            aria-pressed={isRepeating}
+                                            leftIcon={<IconMediaRepeat className="w-3.5 h-3.5" />}
+                                            iconSpacing="0.25rem"
+                                            title={queueRepeatMode === "off" ? "Repetir: desactivado" : queueRepeatMode === "all" ? "Repetir: toda la lista" : "Repetir: un elemento"}
+                                        >
+                                            <IconSwap subtle swapKey={queueRepeatMode}>
+                                                {queueRepeatMode === "off" ? "Repetir" : queueRepeatMode === "all" ? "Repetir todo" : "Repetir uno"}
+                                            </IconSwap>
+                                        </Button>
+                                    </div>
+                                    {/* Vaciar pide mantener pulsado (como en el reproductor) y no cierra el panel:
+                                        las filas salen y el estado vacío que entra confirma la acción. */}
+                                    <HoldConfirm
+                                        holdDurationMs={800}
+                                        label="Mantén pulsado para vaciar Mi Lista"
+                                        variant="destructive"
+                                        onConfirm={handleClearQueue}
+                                        className="w-full h-12 text-sm"
+                                    />
+                                </m.div>
+                            )}
+                        </AnimatePresence>
                     </QueuePanel>
                 </>
             )}

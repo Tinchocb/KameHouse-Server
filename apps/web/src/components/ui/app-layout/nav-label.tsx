@@ -3,12 +3,13 @@ import { AnimatePresence, m } from "framer-motion"
 import { useReducedMotion } from "@/hooks/use-reduced-motion"
 import { cn } from "@/components/ui/core/styling"
 import { useIsMinimalistMode } from "@/lib/theme/use-classic-mode"
+import { MOTION_DURATION, MOTION_EASE } from "@/components/ui/kinetics/tokens"
 
 /** Mismos valores que --duration-base (250 ms) y --ease-out de animation.css (framer no lee variables CSS). */
-const NAV_LABEL_TRANSITION = { duration: 0.25, ease: [0.23, 1, 0.32, 1] } as const
+const NAV_LABEL_TRANSITION = { duration: MOTION_DURATION.base, ease: MOTION_EASE.out } as const
 const NAV_LAYOUT_TRANSITION = NAV_LABEL_TRANSITION
 const INSTANT = { duration: 0 } as const
-const MINIMAL_TRANSITION = { duration: 0.18, ease: [0.23, 1, 0.32, 1] } as const
+const MINIMAL_TRANSITION = { duration: 0.18, ease: MOTION_EASE.out } as const
 
 export function useNavTransition() {
     const reduced = useReducedMotion()

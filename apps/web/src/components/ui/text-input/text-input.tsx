@@ -1,5 +1,5 @@
 import { IconUiEyeOff, IconUiEye } from "@/components/ui/icons";
-import { IconSwap } from "@/components/ui/kinetics";
+import { IconSwap } from "@/components/ui/kinetics/icon-swap";
 import { cn } from "../core/styling"
 import * as React from "react"
 import { BasicField, BasicFieldOptions, extractBasicFieldProps } from "../basic-field"

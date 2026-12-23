@@ -4,6 +4,7 @@ import { IconButton } from "@/components/ui/button"
 import { cn } from "@/components/ui/core/styling"
 import { IconNavigationChevronLeft } from "@/components/ui/icons"
 import type { HeroArt } from "@/lib/config/hero-art"
+import { localImage } from "@/lib/helpers/images"
 
 /**
  * Cabecera inmersiva de ficha (serie / película), modelo Apple TV:
@@ -93,6 +94,7 @@ function useHeroParallax(disabled: boolean) {
 function ExpandableSynopsis({ text }: { text: string }) {
     const ref = React.useRef<HTMLParagraphElement>(null)
     const [expanded, setExpanded] = React.useState(false)
+    const [hasToggled, setHasToggled] = React.useState(false)
     const [overflows, setOverflows] = React.useState(false)
     const id = React.useId()
 
@@ -108,7 +110,16 @@ function ExpandableSynopsis({ text }: { text: string }) {
 
     return (
         <div className="max-w-[54ch]">
-            <p ref={ref} id={id} className={cn("hero-synopsis type-body text-xs sm:text-sm text-on-surface/90 text-pretty leading-relaxed", !expanded && "line-clamp-3")}>
+            <p
+                key={expanded ? "open" : "closed"}
+                ref={ref}
+                id={id}
+                className={cn(
+                    "hero-synopsis type-body text-xs sm:text-sm text-on-surface/90 text-pretty leading-relaxed",
+                    !expanded && "line-clamp-3",
+                    hasToggled && "animate-fade-in [animation-duration:var(--duration-quick)] [animation-timing-function:var(--ease-smooth-out)] motion-reduce:animate-none",
+                )}
+            >
                 {text}
             </p>
             {(overflows || expanded) && (
@@ -116,8 +127,11 @@ function ExpandableSynopsis({ text }: { text: string }) {
                     type="button"
                     aria-expanded={expanded}
                     aria-controls={id}
-                    onClick={() => setExpanded(v => !v)}
-                    className="mt-1 -ml-2 inline-flex min-h-11 items-center rounded-full px-2 type-label font-semibold text-on-surface underline-offset-4 [@media(hover:hover)_and_(pointer:fine)]:hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-accent cursor-pointer"
+                    onClick={() => {
+                        setHasToggled(true)
+                        setExpanded(v => !v)
+                    }}
+                    className="mt-1 -ml-2 inline-flex min-h-11 items-center rounded-full px-2 type-label font-semibold text-on-surface underline-offset-4 [@media(hover:hover)_and_(pointer:fine)]:hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-accent transition-[color,background-color,transform] duration-quick ease-out-strong motion-safe:active:scale-[0.97] cursor-pointer"
                 >
                     {expanded ? "Menos" : "Más"}
                 </button>
@@ -132,7 +146,9 @@ export function DetailHero({
 }: DetailHeroProps) {
     const layerRef = useHeroParallax(usePrefersReducedMotion())
     const [logoFailed, setLogoFailed] = React.useState(false)
-    const showLogo = !!logoUrl && !logoFailed
+    const resolvedPosterUrl = localImage(posterUrl)
+    const resolvedLogoUrl = localImage(logoUrl)
+    const showLogo = !!resolvedLogoUrl && !logoFailed
     const metaItems = (meta ?? []).filter(Boolean) as React.ReactNode[]
 
     return (
@@ -174,16 +190,16 @@ export function DetailHero({
                     intent="glass"
                     onClick={onBack}
                     aria-label={backLabel}
-                    icon={<IconNavigationChevronLeft className="w-5 h-5" />}
-                    className="absolute top-4 md:top-[4.75rem] left-4 sm:left-6 md:left-8 lg:left-10 z-hero-controls h-11 w-11 [@media(hover:hover)_and_(pointer:fine)]:h-11 [@media(hover:hover)_and_(pointer:fine)]:w-11"
+                    icon={<IconNavigationChevronLeft className="w-5 h-5 transition-transform duration-quick ease-smooth-out motion-safe:[@media(hover:hover)_and_(pointer:fine)]:group-hover:-translate-x-0.5" />}
+                    className="group absolute top-4 md:top-[4.75rem] left-4 sm:left-6 md:left-8 lg:left-10 z-hero-controls h-11 w-11 [@media(hover:hover)_and_(pointer:fine)]:h-11 [@media(hover:hover)_and_(pointer:fine)]:w-11"
                 />
             )}
 
             <div className="relative z-hero-content page-container pt-28 pb-16 md:pb-20 [@media(max-height:780px)]:pt-20 [@media(max-height:780px)]:pb-10 w-full flex flex-col md:flex-row items-start md:items-end gap-6 sm:gap-8 md:gap-10 lg:gap-14">
-                {posterUrl && (
+                {resolvedPosterUrl && (
                     <div data-shared-poster={posterShareKey} className="animate-slide-up [animation-duration:var(--duration-base)] shrink-0 w-28 sm:w-32 md:w-36 lg:w-40 aspect-[2/3] rounded-2xl overflow-hidden border border-[var(--neutral-separator)] border-t-[var(--glass-border-top)] bg-surface-container shadow-hero">
                         <img
-                            src={posterUrl}
+                            src={resolvedPosterUrl}
                             alt={title}
                             loading="eager"
                             decoding="async"
@@ -199,8 +215,10 @@ export function DetailHero({
                     <h1 className="animate-slide-up [animation-duration:var(--duration-base)] delay-50 m-0">
                         {showLogo ? (
                             <img
-                                src={logoUrl ?? undefined}
+                                src={resolvedLogoUrl}
                                 alt={title}
+                                loading="eager"
+                                decoding="async"
                                 onError={() => setLogoFailed(true)}
                                 className="block h-auto max-h-16 sm:max-h-20 md:max-h-24 w-auto max-w-[min(380px,75vw)] object-contain object-left [filter:var(--drop-shadow-logo)]"
                             />

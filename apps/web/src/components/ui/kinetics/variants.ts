@@ -1,4 +1,5 @@
 import type { Variants } from "framer-motion"
+import { MOTION_DURATION, MOTION_EASE } from "./tokens"
 
 // ─── Hero Variants ─────────────────────────────────────────────────────────────
 /**
@@ -61,14 +62,14 @@ export const heroContainerVariants: Variants = {
     visible: {
         opacity: 1,
         transition: {
-            staggerChildren: 0.04,
+            staggerChildren: MOTION_DURATION.stagger,
             delayChildren: 0.02,
         },
     },
     exit: {
         opacity: 0,
         y: -6,
-        transition: { duration: 0.2, ease: "easeInOut" },
+        transition: { duration: MOTION_DURATION.quick, ease: MOTION_EASE.smoothOut },
     },
 }
 
@@ -89,7 +90,7 @@ export const heroItemVariants: Variants = {
     exit: {
         opacity: 0,
         y: -4,
-        transition: { duration: 0.25, ease: "easeInOut" },
+        transition: { duration: MOTION_DURATION.quick, ease: MOTION_EASE.smoothOut },
     },
 }
 
@@ -109,13 +110,13 @@ export const gridItemVariants: Variants = {
             type: "spring",
             stiffness: 280,
             damping: 28,
-            delay: Math.min(i, 6) * 0.04,
+            delay: Math.min(i, 6) * MOTION_DURATION.stagger,
         },
     }),
     exit: {
         opacity: 0,
         y: -6,
-        transition: { duration: 0.15, ease: "easeIn" },
+        transition: { duration: MOTION_DURATION.quick, ease: MOTION_EASE.smoothOut },
     },
 }
 
@@ -129,11 +130,11 @@ export const loadSwapVariants: Variants = {
     animate: {
         opacity: 1,
         y: 0,
-        transition: { duration: 0.25, ease: [0.22, 1, 0.36, 1] },
+        transition: { duration: MOTION_DURATION.base, ease: MOTION_EASE.smoothOut },
     },
     exit: {
         opacity: 0,
-        transition: { duration: 0.15, ease: "easeOut" },
+        transition: { duration: MOTION_DURATION.quick, ease: MOTION_EASE.smoothOut },
     },
 }
 
@@ -143,14 +144,17 @@ export const loadSwapVariants: Variants = {
  * ya tienen el suyo.
  */
 export const viewSwapVariants: Variants = {
-    initial: { opacity: 0, y: 6 },
+    initial: { opacity: 0, y: 6, scale: 0.995 },
     animate: {
         opacity: 1,
         y: 0,
-        transition: { duration: 0.25, ease: [0.22, 1, 0.36, 1] },
+        scale: 1,
+        transition: { duration: MOTION_DURATION.base, ease: MOTION_EASE.smoothOut },
     },
     exit: {
         opacity: 0,
-        transition: { duration: 0.15, ease: "easeOut" },
+        y: -4,
+        scale: 0.995,
+        transition: { duration: 0.11, ease: MOTION_EASE.smoothOut },
     },
 }

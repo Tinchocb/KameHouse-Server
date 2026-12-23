@@ -2,6 +2,7 @@ package matroska
 
 import (
 	"bytes"
+	"io"
 	"testing"
 )
 
@@ -88,5 +89,74 @@ func TestSeekHeadReadsThroughBuffer(t *testing.T) {
 		if cues := d.GetCues(); len(cues) != 1 || cues[0].Track != 1 {
 			t.Fatalf("padding=%d: cues = %+v, se esperaba 1 cue de la pista 1", padding, cues)
 		}
+	}
+}
+
+type countingReadSeeker struct {
+	rs    io.ReadSeeker
+	reads int
+	seeks int
+}
+
+func (c *countingReadSeeker) Read(p []byte) (int, error) {
+	c.reads++
+	return c.rs.Read(p)
+}
+
+func (c *countingReadSeeker) Seek(offset int64, whence int) (int64, error) {
+	c.seeks++
+	return c.rs.Seek(offset, whence)
+}
+
+func buildFileWithoutCues(t *testing.T, clusterCount int) []byte {
+	t.Helper()
+
+	trackEntry, err := createMockTrackEntry(1, TypeVideo, "V_MPEG4/ISO/AVC", "Video", "und")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tracks := new(bytes.Buffer)
+	writeElement(tracks, []byte{0xAE}, trackEntry)
+
+	segment := new(bytes.Buffer)
+	writeElement(segment, []byte{0x16, 0x54, 0xAE, 0x6B}, tracks.Bytes())
+	clusterPayload := make([]byte, 256)
+	for i := 0; i < clusterCount; i++ {
+		writeElement(segment, []byte{0x1F, 0x43, 0xB6, 0x75}, clusterPayload)
+	}
+
+	out := new(bytes.Buffer)
+	writeElement(out, []byte{0x1A, 0x45, 0xDF, 0xA3}, []byte{0x42, 0x82, 0x88, 'm', 'a', 't', 'r', 'o', 's', 'k', 'a'})
+	out.Write([]byte{0x18, 0x53, 0x80, 0x67})
+	out.Write(vintEncode(uint64(segment.Len())))
+	out.Write(segment.Bytes())
+	return out.Bytes()
+}
+
+// Regresión: en fuentes remotas sin Cues en el SeekHead, el demuxer no debe
+// recorrer todos los clusters del segmento buscando IDCues (cientos de Range requests).
+func TestNewDemuxerNoFullScan_SkipsClusterScanWhenNoCues(t *testing.T) {
+	file := buildFileWithoutCues(t, 50)
+
+	noScanReader := &countingReadSeeker{rs: bytes.NewReader(file)}
+	d, err := NewDemuxerNoFullScan(noScanReader, IDSegmentInfo, IDTracks, IDCues)
+	if err != nil {
+		t.Fatalf("NewDemuxerNoFullScan: %v", err)
+	}
+	if cues := d.GetCues(); len(cues) != 0 {
+		t.Fatalf("esperaba 0 cues, got %d", len(cues))
+	}
+
+	fullScanReader := &countingReadSeeker{rs: bytes.NewReader(file)}
+	if _, err := NewDemuxer(fullScanReader, IDSegmentInfo, IDTracks, IDCues); err != nil {
+		t.Fatalf("NewDemuxer: %v", err)
+	}
+
+	if noScanReader.seeks >= fullScanReader.seeks {
+		t.Fatalf("NewDemuxerNoFullScan debe evitar el escaneo de clusters: seeks noScan=%d fullScan=%d",
+			noScanReader.seeks, fullScanReader.seeks)
+	}
+	if noScanReader.seeks > 2 {
+		t.Fatalf("NewDemuxerNoFullScan hizo demasiados seeks (%d), se esperaba <= 2", noScanReader.seeks)
 	}
 }

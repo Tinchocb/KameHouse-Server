@@ -6,6 +6,7 @@ import type { Anime_Entry } from "@/api/generated/types"
 import { IconUiCheck, IconUiListPlus } from "@/components/ui/icons";
 import { IconSwap, useTransientFlag } from "@/components/ui/kinetics/icon-swap"
 import { getHighResImage, getMediumResImage } from "@/lib/helpers/images"
+import { getSeriesPosterArt } from "@/lib/config/series-posters"
 import { stripHtml } from "@/lib/helpers/sanitizer"
 import { getSeriesIdFromMedia, getSeriesEraId, DRAGON_BALL_SERIES_INFO } from "@/lib/helpers/series"
 import { ERAS, ERA_COLOR_MAP } from "@/lib/config/eras"
@@ -79,7 +80,8 @@ export const SeriesHero = React.memo(function SeriesHero({
   const synopsis = (heroSeriesId ? DRAGON_BALL_SERIES_INFO[heroSeriesId]?.description : undefined)
     || stripHtml(media?.description)
   const hasBannerImage = !!media?.bannerImage
-  const posterUrl = getHighResImage(media?.posterImage || "")
+  const curatedPoster = getSeriesPosterArt(heroSeriesId)
+  const posterUrl = curatedPoster?.highRes || getHighResImage(media?.posterImage || "")
   // El total real vive en media.totalEpisodes; localFiles puede ser 1 solo
   // archivo (pack) y mostraba "1 EPISODIOS" por error.
   const totalEpisodes = media?.totalEpisodes || entry?.localFiles?.length || undefined
@@ -122,7 +124,7 @@ export const SeriesHero = React.memo(function SeriesHero({
         title: title,
         subtitle: epTitle,
         playableUrl: target.path || "",
-        thumbnail: getMediumResImage(media?.posterImage || ""),
+        thumbnail: curatedPoster?.src || getMediumResImage(media?.posterImage || ""),
         mediaId: entry.mediaId,
         episodeNumber: epNum,
         malId: media?.idMal ?? null,
@@ -194,16 +196,16 @@ export const SeriesHero = React.memo(function SeriesHero({
     </div>
   )
 
-  const metadataRow = isMinimalist ? null : (
+  const metadataRow = (
     <MediaMetadataCapsule
       year={effectiveYear}
       episodes={effectiveEpisodes}
       sagas={effectiveSagaCount}
       rating={hideAudienceScore ? undefined : rating}
-      quality={audio.quality}
-      audio={audio.dubs.length > 0 ? audio.dubs.join(" · ") : null}
+      quality={isMinimalist ? undefined : audio.quality}
+      audio={isMinimalist ? null : (audio.dubs.length > 0 ? audio.dubs.join(" · ") : null)}
     >
-      {audio.subs.length > 0 && (
+      {!isMinimalist && audio.subs.length > 0 && (
         <span className="relative z-10 rounded-md border border-white/15 border-t-white/25 bg-black/60 shadow-glass-highlight-sm px-2.5 py-1 text-xs font-semibold text-on-surface">
           Subs: {audio.subs.join(" · ")}
         </span>

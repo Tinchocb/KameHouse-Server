@@ -73,6 +73,8 @@ export const CLASSIC_MINIMALIST_THEME = {
 
         // Selector de Sagas y Arcos
         sagaCollapsedActivePill: "saga-collapsed-active-pill",
+        sagaSidebarItem: "saga-sidebar-item",
+        sagaSidebarSubitem: "saga-sidebar-subitem",
         arcCardActiveIndicator: "arc-card-active-indicator",
         arcCardAccentBar: "arc-card-accent-bar",
         arcCardProgressFill: "arc-card-progress-fill",
@@ -82,7 +84,8 @@ export const CLASSIC_MINIMALIST_THEME = {
         segmentedControlOption: "UI-SegmentedControl_option",
         segmentedControlIndicator: "UI-SegmentedControl_indicator",
 
-        // Barra de Navegación Flotante
+        // Barra de Navegación
+        navStrip: "floating-nav-strip",
         navIsland: "floating-nav-island",
         navActiveIndicator: "floating-nav-active-indicator",
         navQueueBadge: "floating-nav-queue-badge",

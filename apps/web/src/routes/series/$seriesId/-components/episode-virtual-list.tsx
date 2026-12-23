@@ -18,7 +18,7 @@ const LIST_OVERSCAN = 16
 const LIST_OVERSCAN_ON_MOUNT = 4
 const LIST_OVERSCAN_DELAY_MS = 450
 // Al llevar el arco activo arriba, su primer episodio no debe quedar bajo la píldora de navegación flotante (~72 px).
-const ARC_SCROLL_PADDING_PX = 88
+export const ARC_SCROLL_PADDING_PX = 88
 
 export interface EpisodeVirtualRowProps {
     ep: PremiumEpisode
@@ -88,12 +88,20 @@ export function EpisodeVirtualList({
         const scrollEl = (scrollElement as HTMLElement | null) ?? el?.closest("main") ?? el?.parentElement
         if (!el || !scrollEl) return
 
+        let rafId = 0
+        let lastContainerHeight = 0
+        let lastContainerWidth = 0
+        let lastListStyleHeight = parseFloat(el.style.height) || 0
+
         const updateOffset = () => {
-            if (!listRef.current || !scrollEl) return
+            rafId = 0
+            const curEl = listRef.current
+            if (!curEl || !scrollEl) return
+            lastListStyleHeight = parseFloat(curEl.style.height) || 0
             // Posición de la lista dentro del contenido del scroller. Con offsetTop la cadena
             // de offsetParent se salteaba el scroller si no estaba posicionado.
             const top = Math.round(
-                listRef.current.getBoundingClientRect().top - scrollEl.getBoundingClientRect().top + scrollEl.scrollTop,
+                curEl.getBoundingClientRect().top - scrollEl.getBoundingClientRect().top + scrollEl.scrollTop,
             )
             if (top > 0) {
                 setScrollMargin(prev => (Math.abs(prev - top) <= 1 ? prev : top))
@@ -101,13 +109,40 @@ export function EpisodeVirtualList({
         }
         updateOffset()
 
+        const scheduleUpdate = () => {
+            if (!rafId) rafId = requestAnimationFrame(updateOffset)
+        }
+
         // Lo de arriba de la lista (continuar viendo, personajes) carga después y la corre.
-        const ro = new ResizeObserver(updateOffset)
+        // Si el cambio de altura del contenedor coincide con el ajuste interno del virtualizador,
+        // no hace falta recalcular el desplazamiento (evita getBoundingClientRect durante el scroll).
+        const ro = new ResizeObserver((entries) => {
+            const entry = entries[0]
+            const curEl = listRef.current
+            if (entry && curEl) {
+                const entryWidth = entry.contentRect.width
+                const entryHeight = entry.contentRect.height
+                const curListStyleHeight = parseFloat(curEl.style.height) || 0
+                const widthUnchanged = lastContainerWidth > 0 && Math.abs(entryWidth - lastContainerWidth) <= 0.5
+                const deltaContainer = entryHeight - lastContainerHeight
+                const deltaList = curListStyleHeight - lastListStyleHeight
+                const fromVirtualizerOnly =
+                    lastContainerHeight > 0 &&
+                    widthUnchanged &&
+                    Math.abs(deltaContainer - deltaList) <= 2
+                lastContainerWidth = entryWidth
+                lastContainerHeight = entryHeight
+                lastListStyleHeight = curListStyleHeight
+                if (fromVirtualizerOnly) return
+            }
+            scheduleUpdate()
+        })
         if (scrollEl.firstElementChild) ro.observe(scrollEl.firstElementChild)
-        window.addEventListener("resize", updateOffset, { passive: true })
+        window.addEventListener("resize", scheduleUpdate, { passive: true })
         return () => {
+            if (rafId) cancelAnimationFrame(rafId)
             ro.disconnect()
-            window.removeEventListener("resize", updateOffset)
+            window.removeEventListener("resize", scheduleUpdate)
         }
     }, [scrollElement])
 

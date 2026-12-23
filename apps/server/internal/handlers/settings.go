@@ -357,6 +357,21 @@ func (h *Handler) HandleSaveSettings(c echo.Context) error {
 		if _, ok := rawLibrary["tvMode"]; ok {
 			merged.Library.TvMode = b.Library.TvMode
 		}
+		if _, ok := rawLibrary["aspectRatioBySeries"]; ok {
+			nextMap := make(models.StringMap, len(merged.Library.AspectRatioBySeries)+len(b.Library.AspectRatioBySeries))
+			for k, v := range merged.Library.AspectRatioBySeries {
+				nextMap[k] = v
+			}
+			for k, v := range b.Library.AspectRatioBySeries {
+				switch v {
+				case "contain", "fill", "cover", "16/9", "21/9":
+					nextMap[k] = v
+				case "":
+					delete(nextMap, k)
+				}
+			}
+			merged.Library.AspectRatioBySeries = nextMap
+		}
 
 		if merged.Library.TmdbApiKey != "" && merged.Library.ScannerProvider == "" {
 			merged.Library.ScannerProvider = "tmdb"

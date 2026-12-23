@@ -124,6 +124,10 @@ func TestOptionalAuthMiddleware_LANWritesRestricted(t *testing.T) {
 	}{
 		{"LAN reporta progreso", http.MethodPatch, "/api/v1/continuity/item", "192.168.1.50:1", http.StatusOK},
 		{"LAN inicia streaming", http.MethodPost, "/api/v1/mediastream/request", "192.168.1.50:1", http.StatusOK},
+		{"LAN consulta title-card de Drive", http.MethodPost, "/api/v1/drive/subtitles/title-card", "192.168.1.50:1", http.StatusOK},
+		{"LAN lee ventana de subtítulos de Drive", http.MethodPost, "/api/v1/drive/subtitles/window", "192.168.1.50:1", http.StatusOK},
+		{"LAN extrae subtítulos de Drive", http.MethodPost, "/api/v1/drive/subtitles/extract", "192.168.1.50:1", http.StatusOK},
+		{"LAN cancela extracción de subtítulos de Drive", http.MethodPost, "/api/v1/drive/subtitles/cancel", "192.168.1.50:1", http.StatusOK},
 		{"LAN lee la biblioteca", http.MethodGet, "/api/v1/library/local-files", "192.168.1.50:1", http.StatusOK},
 		{"LAN no dispara escaneo", http.MethodPost, "/api/v1/library/scan", "192.168.1.50:1", http.StatusForbidden},
 		{"LAN no toca la cronologÃ­a", http.MethodPost, "/api/v1/intelligence/chronology/overrides", "192.168.1.50:1", http.StatusForbidden},

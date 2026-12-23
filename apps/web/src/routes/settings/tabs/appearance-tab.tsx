@@ -9,7 +9,6 @@ import { cn } from "@/components/ui/core/styling"
 import { Button } from "@/components/ui/button"
 import {
     IconStatusMonitor,
-    IconStatusSparkles,
     IconUiPalette,
     IconNavigationFilm,
     IconArrowDownUp,
@@ -18,17 +17,22 @@ import {
     IconUiAlertTriangle,
 } from "@/components/ui/icons"
 import { resolveThemeMode, type ThemeMode } from "@/lib/theme/theme-hooks"
-import { OsSelect, OsToggle } from "../components"
+import { OsSelect, OsToggle, SettingsSubgroupHeader } from "../components"
 import { SectionBar } from "@/components/ui/sectionbar"
 import { useReducedMotion, useSpringPreset } from "@/components/ui/kinetics/hooks"
 import { useUIStore } from "@/lib/stores/ui-store"
 import { useShallow } from "zustand/react/shallow"
 import { usePerformanceStore } from "@/lib/hardware/performance-store"
 import { useTransparencyState } from "@/lib/theme/apply-custom-theme"
+import { loadMinimalistTheme } from "@/lib/theme/load-minimalist-theme"
 import { NavDensitySetting } from "@/components/ui/app-layout/nav-density-setting"
 import { SagaCarousel } from "./-saga-carousel"
 
 const RADIO_FOCUS = "outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black"
+
+const warmMinimalistTheme = () => {
+    void loadMinimalistTheme().catch(() => {})
+}
 
 interface AppearanceTabProps {
     control: Control<SettingsFormInput>
@@ -48,11 +52,13 @@ const UI_MODES = [
         name: ERA_THEME.name,
         desc: ERA_THEME.description,
         icon: IconUiPalette,
-        badge: "Liquid Glass",
+        // TODO(liquid-glass): restaurar badge "Liquid Glass" cuando se desarrolle la refracción
+        // badge: "Liquid Glass",
+        badge: "Vidrio",
     },
 ]
 
-// â”€â”€ Presets por Era â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Presets por Era ───────────────────────────────────────────────────────────
 const THEME_PRESETS = ERA_THEME_PRESETS
 
 export const AppearanceTab = React.memo(function AppearanceTab({ control }: AppearanceTabProps) {
@@ -64,7 +70,7 @@ export const AppearanceTab = React.memo(function AppearanceTab({ control }: Appe
     const setThemeVisual = useUIStore((s) => s.setThemeVisual)
     const setHideAudienceScore = useUIStore((s) => s.setHideAudienceScore)
 
-    // Watchers consolidados en una Ãºnica suscripciÃ³n
+    // Watchers consolidados en una única suscripción
     const [themeEraValue, themeModeValue, blurEffectsValue] = useWatch({
         control,
         name: ["theme.themeEra", "theme.themeMode", "theme.themeEnableBlurringEffects"],
@@ -76,6 +82,7 @@ export const AppearanceTab = React.memo(function AppearanceTab({ control }: Appe
         themeEnableBlurringEffects: !!blurEffectsValue,
     })
     const isEraMode = uiMode === "era"
+    const isMinimalist = uiMode === CLASSIC_MINIMALIST_THEME.id
     const activePresetObj = THEME_PRESETS.find(p => p.themeEra === themeEraValue) || THEME_PRESETS[0]
 
     // Store local para toggles de este dispositivo
@@ -158,9 +165,9 @@ export const AppearanceTab = React.memo(function AppearanceTab({ control }: Appe
 
     return (
         <div className="w-full space-y-4 sm:space-y-5 animate-in fade-in duration-base pb-4 sm:pb-8">
-            {/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+            {/* ══════════════════════════════════════════════════════════════════
                 1. TEMA Y PALETA
-               â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */}
+               ═════════════════════════════════════════════════════════════════ */}
             <SectionBar
                 variant="content"
                 id="theme-selection"
@@ -175,15 +182,18 @@ export const AppearanceTab = React.memo(function AppearanceTab({ control }: Appe
                     <div role="radiogroup" aria-label="Tema" className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         {UI_MODES.map((mode) => {
                             const isActive = uiMode === mode.id
+                            const isMinimalistChoice = mode.id === CLASSIC_MINIMALIST_THEME.id
                             const ModeIcon = mode.icon
                             return (
                                 <m.button
                                     key={mode.id}
                                     type="button"
-                                    whileHover={canHover && !reduceMotion ? { y: -3 } : undefined}
-                                    whileTap={reduceMotion ? undefined : { scale: 0.97 }}
+                                    whileHover={canHover && !reduceMotion && !isMinimalist ? { y: -3 } : undefined}
+                                    whileTap={reduceMotion ? undefined : { scale: isMinimalist ? 0.98 : 0.97 }}
                                     transition={cardHoverSpring}
-                                    onClick={mode.id === CLASSIC_MINIMALIST_THEME.id ? selectMinimalistMode : selectEraMode}
+                                    onClick={isMinimalistChoice ? selectMinimalistMode : selectEraMode}
+                                    onPointerEnter={isMinimalistChoice ? warmMinimalistTheme : undefined}
+                                    onFocus={isMinimalistChoice ? warmMinimalistTheme : undefined}
                                     role="radio"
                                     data-settings-theme-choice=""
                                     aria-checked={isActive}
@@ -210,7 +220,7 @@ export const AppearanceTab = React.memo(function AppearanceTab({ control }: Appe
                                     {/* Specular Top Sheen Highlight */}
                                     <div
                                         aria-hidden="true"
-                                        className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/30 to-transparent opacity-60 [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-100 [@media(hover:hover)_and_(pointer:fine)]:group-hover:via-white/60 transition-opacity duration-300 z-10"
+                                        className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/30 to-transparent opacity-60 [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-100 [@media(hover:hover)_and_(pointer:fine)]:group-hover:via-white/60 transition-opacity duration-base ease-smooth-out z-10"
                                     />
 
                                     <div className="space-y-3 w-full relative z-10">
@@ -219,7 +229,9 @@ export const AppearanceTab = React.memo(function AppearanceTab({ control }: Appe
                                             <div className={cn(
                                                 "w-8 h-8 rounded-xl flex items-center justify-center shrink-0 border transition-[transform,background-color,border-color] duration-fast ease-smooth-out motion-safe:[@media(hover:hover)_and_(pointer:fine)]:group-hover:scale-105",
                                                 isActive
-                                                    ? "bg-[var(--selected-bg)] text-[var(--selected-fg)] border-white shadow-[shadow:var(--double-bezel-ring)]"
+                                                    ? isMinimalist
+                                                        ? "bg-[var(--selected-bg)] text-[var(--selected-fg)] border-[var(--selected-border)]"
+                                                        : "bg-[var(--selected-bg)] text-[var(--selected-fg)] border-white shadow-[shadow:var(--double-bezel-ring)]"
                                                     : "bg-white/10 border-white/15 text-white [@media(hover:hover)_and_(pointer:fine)]:group-hover:border-white/30"
                                             )}>
                                                 <ModeIcon className={cn("w-4 h-4 transition-transform duration-fast ease-smooth-out motion-safe:[@media(hover:hover)_and_(pointer:fine)]:group-hover:scale-110", isActive ? "text-[var(--selected-fg)]" : "text-white")} />
@@ -257,13 +269,13 @@ export const AppearanceTab = React.memo(function AppearanceTab({ control }: Appe
                                             )}
                                         >
                                             {mode.id === ERA_THEME.id && (
-                                                <span className="absolute right-1.5 -bottom-2 text-2xl font-black text-white/10 select-none font-display [@media(hover:hover)_and_(pointer:fine)]:group-hover:text-white/20 motion-safe:[@media(hover:hover)_and_(pointer:fine)]:group-hover:scale-105 transition-[color,transform] duration-300">
+                                                <span className="absolute right-1.5 -bottom-2 text-2xl font-black text-white/10 select-none font-display [@media(hover:hover)_and_(pointer:fine)]:group-hover:text-white/20 motion-safe:[@media(hover:hover)_and_(pointer:fine)]:group-hover:scale-105 transition-[color,transform] duration-base ease-smooth-out">
                                                     悟
                                                 </span>
                                             )}
                                             <div className="flex gap-1.5 relative z-10">
                                                 <div className={cn(
-                                                    "h-1.5 rounded-full transition-[width,background-color] duration-300",
+                                                    "h-1.5 rounded-full transition-[width,background-color] duration-base ease-smooth-out",
                                                     mode.id === CLASSIC_MINIMALIST_THEME.id
                                                         ? "w-1/3 bg-white/70 [@media(hover:hover)_and_(pointer:fine)]:group-hover:w-2/5 [@media(hover:hover)_and_(pointer:fine)]:group-hover:bg-white"
                                                         : "w-2/3 bg-brand-accent [@media(hover:hover)_and_(pointer:fine)]:group-hover:w-3/4"
@@ -272,7 +284,7 @@ export const AppearanceTab = React.memo(function AppearanceTab({ control }: Appe
                                             </div>
                                             <div className="flex justify-between items-end relative z-10">
                                                 <div className={cn(
-                                                    "h-3.5 rounded px-1.5 flex items-center text-xs font-mono font-bold transition-transform duration-200 motion-safe:[@media(hover:hover)_and_(pointer:fine)]:group-hover:translate-x-0.5",
+                                                    "h-3.5 rounded px-1.5 flex items-center text-xs font-mono font-bold transition-transform duration-quick ease-out-strong motion-safe:[@media(hover:hover)_and_(pointer:fine)]:group-hover:translate-x-0.5",
                                                     mode.id === CLASSIC_MINIMALIST_THEME.id
                                                         ? "bg-zinc-800 border border-white/20 text-white"
                                                         : "bg-brand-accent text-primary-foreground font-bold"
@@ -280,11 +292,13 @@ export const AppearanceTab = React.memo(function AppearanceTab({ control }: Appe
                                                     {mode.badge.toUpperCase()}
                                                 </div>
                                                 <div className={cn(
-                                                    "w-2.5 h-2.5 rounded-full transition-[background-color,box-shadow] duration-300",
+                                                    "w-2.5 h-2.5 rounded-full transition-colors duration-base ease-smooth-out",
                                                     isActive
                                                         ? mode.id === ERA_THEME.id
                                                             ? "bg-brand-accent shadow-[0_0_8px_hsl(var(--brand-accent))]"
-                                                            : "bg-white shadow-[0_0_8px_rgba(255,255,255,0.85)]"
+                                                            : isMinimalist
+                                                                ? "bg-[var(--minimal-accent)]"
+                                                                : "bg-white shadow-[0_0_8px_rgba(255,255,255,0.85)]"
                                                         : "bg-white/40 [@media(hover:hover)_and_(pointer:fine)]:group-hover:bg-white/70"
                                                 )} />
                                             </div>
@@ -337,22 +351,28 @@ export const AppearanceTab = React.memo(function AppearanceTab({ control }: Appe
                 </div>
             </SectionBar>
 
-            {/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
-                2. SUPERFICIES Y TRANSPARENCIA
-               â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */}
+            {/* ══════════════════════════════════════════════════════════════════
+                2. SUPERFICIES, VIDRIO Y AMBIENTACIÓN
+               ══════════════════════════════════════════════════════════════════ */}
             <SectionBar
                 variant="content"
                 id="surfaces-transparency"
-                label="Vidrio líquido y superficies"
-                description="Materiales de las ventanas, desenfoque de fondo y refracción óptica."
+                label="Superficies, vidrio y ambientación"
+                description="Materiales translúcidos, desenfoques al desplazar y luces ambientales detrás del contenido."
                 icon={IconStatusMonitor}
                 collapsible
                 defaultOpen={true}
             >
+                {/* Subgrupo 1: Vidrio y desenfoque */}
                 <div>
+                    <SettingsSubgroupHeader
+                        title="Vidrio y desenfoque"
+                        description="Transparencia de paneles flotantes y de la barra superior."
+                    />
+
                     {/* Aviso cuando el sistema o hardware pausó la transparencia */}
                     {hasSpecialReason && (
-                        <div className="px-4 sm:px-5 pt-3 pb-2">
+                        <div className="px-4 sm:px-5 pt-2 pb-2">
                             <div
                                 role="status"
                                 data-transparency-status=""
@@ -401,155 +421,138 @@ export const AppearanceTab = React.memo(function AppearanceTab({ control }: Appe
                         )}
                     />
 
+                    <OsToggle
+                        label="Desenfoque superior al desplazar"
+                        badge="En este equipo"
+                        description={uiMode === CLASSIC_MINIMALIST_THEME.id
+                            ? "Desactivado en Modo Minimalista (diseño plano sin desenfoque superior)."
+                            : "Desenfoca el borde superior cuando el contenido pasa por debajo de la barra."}
+                        checked={uiMode !== CLASSIC_MINIMALIST_THEME.id && scrollBlurEnabled}
+                        disabled={uiMode === CLASSIC_MINIMALIST_THEME.id}
+                        onChange={setScrollBlurEnabled}
+                    />
+                </div>
+
+                {/* Subgrupo 2: Fondos e iluminación ambiental */}
+                <div id="effects-ambience" className="pt-3">
+                    <SettingsSubgroupHeader
+                        title="Fondos e iluminación ambiental"
+                        description="Resplandor cromático y pósters difuminados en las pantallas de exploración."
+                    />
+
                     <Controller
                         control={control}
-                        name="theme.themeEnableLiquidGlass"
+                        name="theme.themeEnableMediaPageBlurredBackground"
                         render={({ field }) => (
                             <OsToggle
-                                label="Refracción Liquid Glass"
-                                description={
-                                    uiMode === CLASSIC_MINIMALIST_THEME.id
-                                        ? "No disponible en Minimalista (diseño plano sin lente óptica)."
-                                        : !blurEffectsValue
-                                        ? "Requiere activar primero los efectos de vidrio y desenfoque."
-                                        : "Cristal translúcido con bordes luminosos y refracción del fondo en barras, menús y paneles flotantes."
-                                }
-                                checked={uiMode === ERA_THEME.id && !!blurEffectsValue && field.value !== false}
-                                disabled={uiMode !== ERA_THEME.id || !blurEffectsValue}
-                                onChange={(enabled) => {
-                                    field.onChange(enabled)
-                                    setThemeVisual({ themeEnableLiquidGlass: enabled })
+                                label="Fondo ambiental en la ficha"
+                                description={isMinimalist
+                                    ? "Desactivado en Minimalista (diseño plano sin fondo difuminado)."
+                                    : "Ilumina el fondo de series y películas con el póster difuminado detrás del banner."}
+                                checked={!isMinimalist && !!field.value}
+                                disabled={isMinimalist}
+                                onChange={(v) => {
+                                    field.onChange(v)
+                                    setThemeVisual({ themeEnableMediaPageBlurredBackground: v })
                                 }}
                             />
                         )}
                     />
-                </div>
-            </SectionBar>
-
-            {/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
-                3. FONDOS Y AMBIENTACIÃ“N
-               â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */}
-            <SectionBar
-                variant="content"
-                id="effects-ambience"
-                label="Fondos y ambientación"
-                description="Luces ambientales dinámicas y desenfoques cinematográficos detrás del contenido."
-                icon={IconStatusSparkles}
-                collapsible
-                defaultOpen={true}
-            >
-                <div>
-                    <div className="flex items-center gap-2 px-1 pb-1">
-                        <span className="text-xs font-mono px-2 py-0.5 rounded-full bg-[var(--neutral-elev-2)] text-label-1 border border-[var(--neutral-separator)] border-t-[var(--glass-border-top)] shadow-[shadow:var(--double-bezel-ring)] font-bold">
-                            LOCAL
-                        </span>
-                        <span className="text-xs text-label-2 font-medium">Solo este dispositivo; no necesita Guardar</span>
-                    </div>
-
                     <OsToggle
                         label="Fondo dinámico"
-                        description="Fondos ambientales animados según la sección o portada que exploras."
-                        checked={dynamicBackdropEnabled}
+                        badge="En este equipo"
+                        description={isMinimalist
+                            ? "Fijo en Minimalista: lienzo sólido oscuro sin fondos ambientales."
+                            : "Fondos ambientales animados según la sección o portada que exploras."}
+                        checked={!isMinimalist && dynamicBackdropEnabled}
+                        disabled={isMinimalist}
                         onChange={setDynamicBackdropEnabled}
                     />
                     <OsToggle
                         label="Movimiento del fondo dinámico"
-                        description="Anima el fondo ambiental. Desactívalo para ahorrar batería o GPU."
-                        checked={motionEnabled}
+                        badge="En este equipo"
+                        description={isMinimalist
+                            ? "No disponible en Minimalista (sin fondo ambiental activo)."
+                            : "Anima el fondo ambiental. Desactívalo para ahorrar batería o GPU."}
+                        checked={!isMinimalist && motionEnabled}
                         onChange={setDynamicBackdropMotionEnabled}
-                        disabled={!dynamicBackdropEnabled}
+                        disabled={isMinimalist || !dynamicBackdropEnabled}
                     />
-
-                    <div className="pt-2 border-t border-[var(--neutral-separator)]">
-                        <Controller
-                            control={control}
-                            name="theme.themeEnableMediaPageBlurredBackground"
-                            render={({ field }) => (
-                                <OsToggle
-                                    label="Fondo ambiental en la ficha"
-                                    description="Ilumina el fondo de series y películas con el póster difuminado detrás del banner."
-                                    checked={!!field.value}
-                                    onChange={(v) => {
-                                        field.onChange(v)
-                                        setThemeVisual({ themeEnableMediaPageBlurredBackground: v })
-                                    }}
-                                />
-                            )}
-                        />
-                        <OsToggle
-                            label="Desenfoque superior al desplazar"
-                            description={uiMode === CLASSIC_MINIMALIST_THEME.id
-                                ? "Desactivado en Modo Minimalista (diseño plano sin desenfoque superior)."
-                                : "Desenfoca el borde superior cuando el contenido pasa por debajo de la barra."}
-                            checked={uiMode !== CLASSIC_MINIMALIST_THEME.id && scrollBlurEnabled}
-                            disabled={uiMode === CLASSIC_MINIMALIST_THEME.id}
-                            onChange={setScrollBlurEnabled}
-                        />
-                    </div>
                 </div>
             </SectionBar>
 
-            {/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
-                4. NAVEGACIÃ“N Y CATÃLOGO
-               â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */}
+            {/* ══════════════════════════════════════════════════════════════════
+                3. NAVEGACIÓN Y CATÁLOGO
+               ══════════════════════════════════════════════════════════════════ */}
             <SectionBar
                 variant="content"
                 id="interface-navigation"
                 label="Navegación y catálogo"
-                description="Disposición de barras, comportamiento de tarjetas y orden de la colección."
+                description="Disposición de barras, comportamiento de fichas y presentación de la colección."
                 icon={IconNavigationFilm}
                 collapsible
                 defaultOpen={true}
             >
+                {/* Subgrupo 1: Barra y fichas */}
                 <div>
+                    <SettingsSubgroupHeader
+                        title="Barra de navegación y fichas"
+                        description="Ajustes visuales de navegación en este dispositivo."
+                    />
                     <NavDensitySetting />
                     <OsToggle
                         label="Tarjeta al desplazar la ficha de series"
+                        badge="En este equipo"
                         description="Al bajar, el hero de la serie se contrae en una tarjeta chica con el episodio y el botón de reproducir. Apágalo para que el hero se desplace normal."
                         checked={seriesHeroCardEnabled}
                         onChange={setSeriesHeroCardEnabled}
                     />
+                </div>
 
-                    <div className="pt-2 border-t border-[var(--neutral-separator)]">
-                        <Controller
-                            control={control}
-                            name="theme.themeAnimeLibraryCollectionDefaultSorting"
-                            render={({ field }) => (
-                                <OsSelect
-                                    label="Orden inicial"
-                                    description="Cómo se ordenan los títulos al abrir la colección de películas y series."
-                                    icon={IconArrowDownUp}
-                                    options={[
-                                        { value: "TITLE_ASC", label: "Alfabético A – Z", desc: "Empieza por la A", badge: "A-Z" },
-                                        { value: "TITLE_DESC", label: "Alfabético Z – A", desc: "Empieza por la Z", badge: "Z-A" },
-                                        { value: "YEAR_DESC", label: "Más recientes", desc: "Por año de emisión", badge: "Año ↓" },
-                                        { value: "YEAR_ASC", label: "Más antiguos", desc: "Clásicos primero", badge: "Año ↑" },
-                                        { value: "RATING_DESC", label: "Mejor valorados", desc: "Por puntuación", badge: "Top" },
-                                    ]}
-                                    value={field.value || "TITLE_ASC"}
-                                    onChange={(v) => {
-                                        field.onChange(v)
-                                        setThemeVisual({ themeAnimeLibraryCollectionDefaultSorting: v })
-                                    }}
-                                />
-                            )}
-                        />
-                        <Controller
-                            control={control}
-                            name="platform.hideAudienceScore"
-                            render={({ field }) => (
-                                <OsToggle
-                                    label="Ocultar la puntuación de la audiencia"
-                                    description="Oculta las puntuaciones en las tarjetas para que no condicionen lo que eliges ver."
-                                    checked={!!field.value}
-                                    onChange={(v) => {
-                                        field.onChange(v)
-                                        setHideAudienceScore(!!v)
-                                    }}
-                                />
-                            )}
-                        />
-                    </div>
+                {/* Subgrupo 2: Orden y tarjetas del catálogo */}
+                <div className="pt-3">
+                    <SettingsSubgroupHeader
+                        title="Orden y tarjetas del catálogo"
+                        description="Cómo se ordenan y presentan las portadas de series y películas."
+                    />
+                    <Controller
+                        control={control}
+                        name="theme.themeAnimeLibraryCollectionDefaultSorting"
+                        render={({ field }) => (
+                            <OsSelect
+                                label="Orden inicial"
+                                description="Cómo se ordenan los títulos al abrir la colección de películas y series."
+                                icon={IconArrowDownUp}
+                                options={[
+                                    { value: "TITLE_ASC", label: "Alfabético A – Z", desc: "Empieza por la A", badge: "A-Z" },
+                                    { value: "TITLE_DESC", label: "Alfabético Z – A", desc: "Empieza por la Z", badge: "Z-A" },
+                                    { value: "YEAR_DESC", label: "Más recientes", desc: "Por año de emisión", badge: "Año ↓" },
+                                    { value: "YEAR_ASC", label: "Más antiguos", desc: "Clásicos primero", badge: "Año ↑" },
+                                    { value: "RATING_DESC", label: "Mejor valorados", desc: "Por puntuación", badge: "Top" },
+                                ]}
+                                value={field.value || "TITLE_ASC"}
+                                onChange={(v) => {
+                                    field.onChange(v)
+                                    setThemeVisual({ themeAnimeLibraryCollectionDefaultSorting: v })
+                                }}
+                            />
+                        )}
+                    />
+                    <Controller
+                        control={control}
+                        name="platform.hideAudienceScore"
+                        render={({ field }) => (
+                            <OsToggle
+                                label="Ocultar la puntuación de la audiencia"
+                                description="Oculta las puntuaciones en las tarjetas para que no condicionen lo que eliges ver."
+                                checked={!!field.value}
+                                onChange={(v) => {
+                                    field.onChange(v)
+                                    setHideAudienceScore(!!v)
+                                }}
+                            />
+                        )}
+                    />
                 </div>
             </SectionBar>
 

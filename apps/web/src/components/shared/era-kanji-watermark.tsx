@@ -1,17 +1,30 @@
 import { useLayoutEffect, useRef } from "react"
 import { createPortal } from "react-dom"
-import { ERAS, eraIdFromThemeEra } from "@/lib/config/eras"
 import { useThemeSettings } from "@/lib/theme/theme-hooks"
 import { useTransparencyState } from "@/lib/theme/apply-custom-theme"
 import { resolveFollowedTheme, selectScreenEra, useScreenEraStore } from "@/lib/theme/screen-era"
 import { resolveDomThemeContract } from "@/lib/theme/themes-registry"
 
-const watermarkGlyphs = ["龍", ...ERAS.map((era) => era.kanji)]
+const DEFAULT_WATERMARK_KANJI = "龍"
+
+// Copia local de los kanji canónicos de `apps/web/src/lib/config/eras.ts` para
+// desacoplar el watermark de `hero-art.ts` y `series-posters.ts` en el shell inicial.
+const ERA_WATERMARK_KANJI = new Map<string, string>([
+    ["era-db", "亀"],
+    ["era-dbz", "悟"],
+    ["era-dbgt", "星"],
+    ["era-dbkai", "改"],
+    ["era-dbs", "超"],
+    ["era-daima", "魔"],
+])
+
+const watermarkGlyphs = [DEFAULT_WATERMARK_KANJI, ...ERA_WATERMARK_KANJI.values()]
 
 /** Resuelve el kanji canónico de la era activa (龍 para Universo DB). */
 export function resolveWatermarkKanji(themeEra: string | undefined): string {
-    const id = eraIdFromThemeEra(themeEra)
-    return ERAS.find((era) => era.id === id)?.kanji ?? "龍"
+    if (!themeEra) return DEFAULT_WATERMARK_KANJI
+    const key = themeEra === "era-dbdaima" ? "era-daima" : themeEra
+    return ERA_WATERMARK_KANJI.get(key) ?? DEFAULT_WATERMARK_KANJI
 }
 
 /**

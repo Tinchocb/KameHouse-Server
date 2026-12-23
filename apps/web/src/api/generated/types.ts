@@ -372,13 +372,6 @@ export type INTERNAL_CacheLocation = {
  * - Filename: feature_flags.go
  * - Package: core
  */
-export type INTERNAL_FeatureFlags = Record<string, never>
-
-/**
- * - Filepath: internal/core/feature_flags.go
- * - Filename: feature_flags.go
- * - Package: core
- */
 export type INTERNAL_FeatureKey = "ViewSettings" |
     "ViewLogs" |
     "UpdateSettings" |
@@ -999,6 +992,24 @@ export type DragonballLoreTransformation = {
 }
 
 /**
+ * - Filepath: internal/handlers/drive_share.go
+ * - Filename: drive_share.go
+ * - Package: handlers
+ * @description
+ *  DriveImportShareResult describes the outcome of importing a DriveAccessBundle.
+ */
+export type DriveImportShareResult = {
+    imported: boolean
+    folderId: string
+    folderName: string
+    requiresAuth: boolean
+    alreadyConnected: boolean
+    scanStarted: boolean
+    folderAccessDenied?: boolean
+    folderAccessError?: string
+}
+
+/**
  * - Filepath: internal/handlers/admin.go
  * - Filename: admin.go
  * - Package: handlers
@@ -1060,6 +1071,24 @@ export type MemoryStatsResponse = {
 }
 
 /**
+ * - Filepath: internal/handlers/metadata_bundle.go
+ * - Filename: metadata_bundle.go
+ * - Package: handlers
+ * @description
+ *  MetadataImportResult summarizes the records imported from a MetadataBundle.
+ */
+export type MetadataImportResult = {
+    media: number
+    seasons: number
+    episodes: number
+    cacheEntries: number
+    skipTimes: number
+    fillers: number
+    chronologyMomentTimes: number
+    settingsUpdated: boolean
+}
+
+/**
  * - Filepath: internal/handlers/notifications.go
  * - Filename: notifications.go
  * - Package: handlers
@@ -1099,7 +1128,6 @@ export type Status = {
      * The server is running as a desktop sidecar
      */
     isDesktopSidecar: boolean
-    featureFlags: INTERNAL_FeatureFlags
     disabledFeatures: Array<INTERNAL_FeatureKey> | null
     serverReady: boolean
     serverHasPassword: boolean
@@ -1251,6 +1279,9 @@ export type Mediastream_ClientCapabilities = {
      */
     matroska: boolean
     hlsHevc?: boolean
+    nativeAudioTracks?: boolean
+    preferredAudioProfile?: string
+    preferredAudioLang?: string
 }
 
 /**
@@ -1270,6 +1301,7 @@ export type Mediastream_MediaContainer = {
      */
     streamUrl: string
     mediaInfo: MediaInfo | null
+    videoCopy?: boolean
 }
 
 /**
@@ -1312,6 +1344,10 @@ export type Models_EpisodeSkipTime = {
     opEnd: number
     edOffset: number
     edEnd: number
+    recapStart: number
+    recapEnd: number
+    previewStart: number
+    previewEnd: number
     source: string
     confidence: number
     id: number
@@ -1583,6 +1619,7 @@ export type Models_LibrarySettings = {
     autoDisableSubtitlesWhenDubbed: boolean
     marathonMode: boolean
     tvMode: boolean
+    aspectRatioBySeries?: Record<string, string> | null
 }
 
 /**
@@ -1769,7 +1806,7 @@ export type MediaCoverImage = {
  * - Filename: models.go
  * - Package: platform
  */
-export type MediaFormat = "TV" | "MOVIE" | "SPECIAL" | "OVA" | "ONA"
+export type MediaFormat = "MOVIE"
 
 /**
  * - Filepath: internal/platforms/platform/models.go
@@ -1780,21 +1817,14 @@ export type MediaFormat = "TV" | "MOVIE" | "SPECIAL" | "OVA" | "ONA"
  *  Anime = Japanese animation (AniList-sourced or manually flagged)
  *  General = western series, movies, documentaries, etc.
  */
-export type MediaKind = "ANIME" | "GENERAL"
+export type MediaKind = string
 
 /**
  * - Filepath: internal/platforms/platform/models.go
  * - Filename: models.go
  * - Package: platform
  */
-export type MediaRelationType = "PREQUEL" |
-    "SEQUEL" |
-    "SPIN_OFF" |
-    "SIDE_STORY" |
-    "ALTERNATIVE" |
-    "PARENT" |
-    "SUMMARY" |
-    "OTHER"
+export type MediaRelationType = string
 
 /**
  * - Filepath: internal/platforms/platform/models.go
@@ -1808,7 +1838,7 @@ export type MediaSeason = string
  * - Filename: models.go
  * - Package: platform
  */
-export type MediaStatus = "FINISHED" | "RELEASING" | "NOT_YET_RELEASED" | "CANCELLED" | "HIATUS"
+export type MediaStatus = string
 
 /**
  * - Filepath: internal/platforms/platform/models.go
@@ -1943,6 +1973,67 @@ export type PreTranscodeJob = {
     error?: string
     queuedAt: string
     endedAt?: string
+}
+
+//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+// Skipdetect
+//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+/**
+ * - Filepath: internal/skipdetect/types.go
+ * - Filename: types.go
+ * - Package: skipdetect
+ * @description
+ *  EpisodeDiagnosis es el resultado explicable del diagnóstico de skips por subtítulos.
+ */
+export type EpisodeDiagnosis = {
+    episodeNumber: number
+    sagaKey?: string
+    duration: number
+    source: SubSourceInfo
+    op?: SegmentDiagnosis
+    recap?: SegmentDiagnosis
+    ed?: SegmentDiagnosis
+    preview?: SegmentDiagnosis
+    warnings?: Array<string>
+    needsFallback: boolean
+}
+
+/**
+ * - Filepath: internal/skipdetect/types.go
+ * - Filename: types.go
+ * - Package: skipdetect
+ * @description
+ *  SegmentDiagnosis describe un segmento detectado (OP, Recap, ED o Preview) y
+ *  las señales que lo justifican.
+ */
+export type SegmentDiagnosis = {
+    start: number
+    end: number
+    confidence: number
+    signals: Array<string> | null
+}
+
+/**
+ * - Filepath: internal/skipdetect/types.go
+ * - Filename: types.go
+ * - Package: skipdetect
+ * @description
+ *  SubSourceInfo describe la pista y origen de subtítulos leídos para un episodio.
+ */
+export type SubSourceInfo = {
+    /**
+     * "extsubs" | "cache" | "mkv-cued" | "ondemand" | "none"
+     */
+    origin: string
+    /**
+     * "ass" | "srt" | "vtt" | ""
+     */
+    format: string
+    trackName?: string
+    language?: string
+    eventCount: number
+    notes?: Array<string>
 }
 
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

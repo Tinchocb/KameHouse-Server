@@ -21,12 +21,12 @@ use tauri::{AppHandle, Emitter};
 use tokio::io::{AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::sync::{mpsc, Mutex};
 
-use crate::settings::is_allowed_mpv_binary;
+use crate::mpv_install;
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MpvPlayRequest {
-    /// Absolute path (or URL) of the media to play.
+    /// Absolute path (or local HTTP proxy URL) of the media to play.
     pub path: String,
     /// Title shown in mpv's window/OSD.
     #[serde(default)]
@@ -38,6 +38,9 @@ pub struct MpvPlayRequest {
     pub media_id: i64,
     #[serde(default)]
     pub episode_number: i64,
+    /// Optional 1-based mpv audio track id (`--aid=N`) matching the user's preferred/active track.
+    #[serde(default)]
+    pub audio_track: Option<u32>,
 }
 
 #[derive(Debug, Clone, Copy, Serialize)]
@@ -61,6 +64,10 @@ pub struct MpvManager {
     generation: std::sync::atomic::AtomicU64,
     /// Verdadero mientras `play` espera a que mpv conecte por IPC (hasta 10 s).
     launching: std::sync::atomic::AtomicBool,
+    /// Serializa la descarga automática portátil de mpv (singleflight entre arranque y clic).
+    install_lock: Arc<Mutex<()>>,
+    /// Ruta resuelta en caché para evitar ejecutar `--version` en cada apertura.
+    cached_binary: Arc<Mutex<Option<String>>>,
 }
 
 /// Marca un lanzamiento en curso. `None` si ya hay otro: quien llama lo rechaza.
@@ -88,23 +95,80 @@ impl MpvManager {
             session: Arc::new(Mutex::new(None)),
             generation: std::sync::atomic::AtomicU64::new(0),
             launching: std::sync::atomic::AtomicBool::new(false),
+            install_lock: Arc::new(Mutex::new(())),
+            cached_binary: Arc::new(Mutex::new(None)),
         }
     }
 
-    /// Resolve the mpv binary: explicit setting first, then PATH.
-    /// Defense in depth: the setting is allowlisted in `settings.rs`, but the
-    /// IPC layer calls this too, so re-validate here and fall back to PATH.
-    fn resolve_binary(mpv_path: &Option<String>) -> String {
-        match mpv_path {
-            Some(p) if is_allowed_mpv_binary(p) => p.trim().to_string(),
-            _ => "mpv".to_string(),
+    async fn resolve_existing(&self, app: &AppHandle, mpv_path: &Option<String>) -> Option<String> {
+        // Si el usuario no configuró una ruta explícita diferente, reusar caché válida.
+        if mpv_path.is_none() {
+            let cached = self.cached_binary.lock().await.clone();
+            if let Some(bin) = cached {
+                if bin == "mpv" || std::path::Path::new(&bin).is_file() {
+                    return Some(bin);
+                }
+            }
         }
+        let found = mpv_install::find_mpv_binary(app, mpv_path).await;
+        if let Some(ref bin) = found {
+            *self.cached_binary.lock().await = Some(bin.clone());
+        }
+        found
+    }
+
+    /// Devuelve un binario funcional de mpv: si ya existe en el sistema o en la carpeta
+    /// administrada lo devuelve al instante; en Windows x64 lo descarga automáticamente.
+    pub async fn ensure_binary(
+        &self,
+        app: &AppHandle,
+        mpv_path: &Option<String>,
+        emit_progress: bool,
+    ) -> Result<String, String> {
+        if let Some(bin) = self.resolve_existing(app, mpv_path).await {
+            return Ok(bin);
+        }
+        if !mpv_install::can_auto_install() {
+            return Err("mpv no está instalado en este sistema".to_string());
+        }
+
+        let _guard = self.install_lock.lock().await;
+        // Re-comprobar por si el calentamiento en segundo plano acaba de terminarlo.
+        if let Some(bin) = self.resolve_existing(app, mpv_path).await {
+            return Ok(bin);
+        }
+
+        let installed = mpv_install::install_managed(app, emit_progress).await?;
+        *self.cached_binary.lock().await = Some(installed.clone());
+        Ok(installed)
+    }
+
+    /// Prepara mpv silenciosamente tras el arranque (solo Windows x64 y si aún no existe),
+    /// sin bloquear ni mostrar errores si no hay conexión.
+    pub fn warm_install_background(self: Arc<Self>, app: AppHandle, mpv_path: Option<String>) {
+        if !mpv_install::can_auto_install() {
+            return;
+        }
+        tauri::async_runtime::spawn(async move {
+            tokio::time::sleep(Duration::from_secs(6)).await;
+            if self.resolve_existing(&app, &mpv_path).await.is_some() {
+                return;
+            }
+            match self.ensure_binary(&app, &mpv_path, false).await {
+                Ok(bin) => info!("[mpv] Auto-installed portable mpv in background: {}", bin),
+                Err(e) => warn!("[mpv] Background auto-install skipped: {}", e),
+            }
+        });
     }
 
     /// Validate an incoming play request (IPC input is untrusted).
     fn validate_request(req: &MpvPlayRequest) -> Result<(), String> {
-        if req.path.trim().is_empty() || req.path.len() > 4096 {
+        let trimmed = req.path.trim();
+        if trimmed.is_empty() || req.path.len() > 4096 {
             return Err("mpv_play: invalid media path".to_string());
+        }
+        if trimmed.starts_with("gdrive://") {
+            return Err("mpv_play: gdrive:// paths must be resolved to the local HTTP proxy URL".to_string());
         }
         if req.path.chars().any(|c| c.is_control() && c != '\0') {
             return Err("mpv_play: media path contains control characters".to_string());
@@ -119,25 +183,20 @@ impl MpvManager {
                 return Err("mpv_play: title too long".to_string());
             }
         }
+        if let Some(aid) = req.audio_track {
+            if aid == 0 || aid > 64 {
+                return Err("mpv_play: invalid audio_track".to_string());
+            }
+        }
         Ok(())
     }
 
-    pub async fn is_available(mpv_path: &Option<String>) -> bool {
-        let bin = Self::resolve_binary(mpv_path);
-        let mut cmd = tokio::process::Command::new(&bin);
-        cmd.arg("--version")
-            .stdout(std::process::Stdio::null())
-            .stderr(std::process::Stdio::null())
-            .stdin(std::process::Stdio::null());
-        #[cfg(windows)]
-        {
-            const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-            cmd.creation_flags(CREATE_NO_WINDOW);
+    pub async fn is_available(&self, app: &AppHandle, mpv_path: &Option<String>) -> bool {
+        if self.resolve_existing(app, mpv_path).await.is_some() {
+            return true;
         }
-        match cmd.status().await {
-            Ok(status) => status.success(),
-            Err(_) => false,
-        }
+        // En Windows x64 la app descarga mpv portátil automáticamente al primer uso.
+        mpv_install::can_auto_install()
     }
 
     /// Stop the current session (if any) by asking mpv to quit.
@@ -157,6 +216,8 @@ impl MpvManager {
         Self::validate_request(&req)?;
         let _launch = begin_launch(&self.launching)
             .ok_or_else(|| "mpv ya se está abriendo".to_string())?;
+        let bin = self.ensure_binary(&app, &mpv_path, true).await?;
+
         // Replace any existing session: ask it to quit, then drop the handle.
         {
             let mut session = self.session.lock().await;
@@ -170,7 +231,6 @@ impl MpvManager {
             .fetch_add(1, std::sync::atomic::Ordering::SeqCst)
             + 1;
 
-        let bin = Self::resolve_binary(&mpv_path);
         let ipc_path = ipc_socket_path(generation);
 
         let mut cmd = tokio::process::Command::new(&bin);
@@ -182,6 +242,7 @@ impl MpvManager {
             .arg("--gpu-api=d3d11")
             .arg("--cache=yes")
             .arg("--demuxer-max-bytes=150M")
+            .arg("--demuxer-max-back-bytes=50M")
             .arg("--demuxer-readahead-secs=20")
             .stdout(std::process::Stdio::null())
             .stderr(std::process::Stdio::null())
@@ -189,6 +250,9 @@ impl MpvManager {
 
         if let Some(title) = &req.title {
             cmd.arg(format!("--force-media-title={}", title));
+        }
+        if let Some(aid) = req.audio_track {
+            cmd.arg(format!("--aid={}", aid));
         }
         if let Some(start) = req.start_time {
             if start > 1.0 {
@@ -207,7 +271,7 @@ impl MpvManager {
             .spawn()
             .map_err(|e| format!("No se pudo lanzar mpv ({}): {}", bin, e))?;
 
-        info!("[mpv] Launched {} for {}", bin, req.path);
+        info!("[mpv] Launched {} for {}", bin, sanitize_path_for_log(&req.path));
 
         // Connect to the IPC socket, retrying while mpv boots.
         let stream = match connect_ipc(&ipc_path, Duration::from_secs(10)).await {
@@ -358,6 +422,15 @@ impl MpvManager {
     }
 }
 
+fn sanitize_path_for_log(path: &str) -> String {
+    if path.starts_with("http://") || path.starts_with("https://") {
+        if let Some(q) = path.find('?') {
+            return format!("{}?<redacted>", &path[..q]);
+        }
+    }
+    path.to_string()
+}
+
 fn ipc_socket_path(generation: u64) -> String {
     #[cfg(windows)]
     {
@@ -401,8 +474,19 @@ async fn connect_ipc(path: &str, timeout: Duration) -> Result<IpcStream, String>
 
 #[cfg(test)]
 mod launch_guard_tests {
-    use super::begin_launch;
+    use super::{begin_launch, sanitize_path_for_log, MpvManager, MpvPlayRequest};
     use std::sync::atomic::AtomicBool;
+
+    fn sample_req(path: &str) -> MpvPlayRequest {
+        MpvPlayRequest {
+            path: path.to_string(),
+            title: Some("Super Hero".to_string()),
+            start_time: Some(12.5),
+            media_id: 1,
+            episode_number: 1,
+            audio_track: Some(7),
+        }
+    }
 
     #[test]
     fn segundo_lanzamiento_se_rechaza_hasta_soltar_el_primero() {
@@ -412,5 +496,31 @@ mod launch_guard_tests {
         assert!(begin_launch(&flag).is_none());
         drop(primero);
         assert!(begin_launch(&flag).is_some());
+    }
+
+    #[test]
+    fn valida_rutas_locales_proxy_drive_y_rechaza_gdrive_crudo() {
+        assert!(MpvManager::validate_request(&sample_req(r"E:\Anime\Super Hero.mkv")).is_ok());
+        assert!(MpvManager::validate_request(&sample_req(
+            "http://127.0.0.1:43211/api/v1/drive/play?fileId=abc&token=secret"
+        ))
+        .is_ok());
+        assert!(MpvManager::validate_request(&sample_req("gdrive://abc/Super Hero.mkv")).is_err());
+
+        let mut bad_aid = sample_req(r"E:\Anime\Super Hero.mkv");
+        bad_aid.audio_track = Some(0);
+        assert!(MpvManager::validate_request(&bad_aid).is_err());
+    }
+
+    #[test]
+    fn sanitize_path_oculta_query_con_token_en_urls_http() {
+        assert_eq!(
+            sanitize_path_for_log("http://127.0.0.1:43211/api/v1/drive/play?fileId=abc&token=secret"),
+            "http://127.0.0.1:43211/api/v1/drive/play?<redacted>"
+        );
+        assert_eq!(
+            sanitize_path_for_log(r"E:\Anime\Super Hero.mkv"),
+            r"E:\Anime\Super Hero.mkv"
+        );
     }
 }

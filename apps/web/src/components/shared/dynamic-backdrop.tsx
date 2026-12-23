@@ -1,7 +1,7 @@
 import * as React from "react"
 import { useIntelligenceStore } from "@/hooks/use-home-intelligence"
 import { useLocation } from "@tanstack/react-router"
-import { useAppStore } from "@/lib/store"
+import { useAppStore } from "@/lib/stores"
 import { useShallow } from "zustand/react/shallow"
 import { useThemeSettings } from "@/lib/theme/theme-hooks"
 import { useTransparencyState } from "@/lib/theme/apply-custom-theme"
@@ -193,7 +193,7 @@ export function DynamicBackdrop() {
         }
     }, [nextUrl, isEnabled, showBackdropImage])
 
-    if (!isEnabled) return null
+    if (!isEnabled || ts.effectiveMode === "classic-minimalist") return null
 
     // La capa de Universo existe mientras Universo DB está elegido. Se ve (con fundido de
     // opacidad, themes/era.css) solo cuando <html> no tomó la saga de la pantalla.

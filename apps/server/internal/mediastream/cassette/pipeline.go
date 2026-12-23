@@ -77,6 +77,7 @@ func (b *LimitedBuffer) String() string {
 
 // head represents an ffmpeg process encoding segments
 type head struct {
+	start    int32              // First segment this head was launched for.
 	segment  int32              // Current segment (updated as ffmpeg writes segments).
 	end      int32              // First segment NOT included in this head's work.
 	cmd      *exec.Cmd          // The ffmpeg process.
@@ -92,7 +93,9 @@ type head struct {
 	dying bool
 }
 
-var deletedHead = head{segment: -1, end: -1}
+const seekThreshold int32 = 5
+
+var deletedHead = head{start: -1, segment: -1, end: -1}
 
 // ErrSegmentOutOfRange is returned when a requested segment index lies beyond the
 // pipeline's current segment table. Callers should map it to HTTP 404 (not 500):
@@ -272,16 +275,16 @@ func (p *Pipeline) GetSegment(ctx context.Context, seg int32) (string, error) {
 	// Record for velocity tracking
 	p.velocity.Record(seg)
 
-	// If a seek is detected, kill all heads across ALL pipelines in this session
+	// If a seek is detected, kill stale heads across ALL pipelines in this session
 	// to free governor slots and ensure both video and audio restart fresh from
-	// the seek target. Without this, the sibling pipeline's heads may still hold
-	// governor slots and block the new heads from starting, causing the player
-	// to hang on "loading" while waiting for segments.
-	// killAllHeads releases governor slots immediately (via sync.Once on each head),
+	// the seek target — while keeping heads already launched for this seek region
+	// alive so the sibling track (e.g. audio arriving right after video on the same
+	// seek) does not kill the brand-new head and force a double respawn.
+	// killHeadLocked releases governor slots immediately (via sync.Once on each head),
 	// so the subsequent governor.Acquire() in runHead does not block waiting for
 	// cmd.Wait() to return (which can take 100-500ms on Windows after Process.Kill).
-	if p.velocity.DetectSeek(5) {
-		p.session.KillAllPipelineHeads()
+	if p.velocity.DetectSeek(seekThreshold) {
+		p.session.KillStalePipelineHeads(seg)
 		p.velocity.Reset()
 		p.velocity.Record(seg)
 	}
@@ -437,6 +440,7 @@ func (p *Pipeline) killHeadLocked(id int) {
 	}
 	cmd := h.cmd
 	p.heads[id].cmd = nil
+	p.heads[id].start = -1
 	p.heads[id].segment = -1
 	p.heads[id].end = -1
 	p.heads[id].dying = true // freed by its owner (reapProcess / runHead failure)
@@ -471,8 +475,44 @@ func (p *Pipeline) killAllHeads() {
 		if h.segment == -1 {
 			continue
 		}
-		p.logger.Trace().Int("eid", i).Int32("at", h.segment).
-			Msg("cassette: killing active head to free resources")
+		if p.logger != nil {
+			p.logger.Trace().Int("eid", i).Str("pipeline", p.label).Int32("at", h.segment).
+				Msg("cassette: killing active head to free resources")
+		}
+		p.killHeadLocked(i)
+	}
+}
+
+// headCoversSeek reports whether h is already serving a seek to seg: either it
+// was launched for this seek region (start near seg, so it may already have
+// raced ahead of seg on a fast transmux pipeline), or its current frontier sits
+// right behind seg and covers it.
+func headCoversSeek(h head, seg, tolerance int32) bool {
+	if h.segment < 0 || seg >= h.end {
+		return false
+	}
+	if util.Abs32(h.start-seg) <= tolerance {
+		return true
+	}
+	return h.segment <= seg && seg-h.segment <= tolerance
+}
+
+// killHeadsOutsideSeek kills active heads in the pipeline that are not already
+// serving a seek to seg.
+func (p *Pipeline) killHeadsOutsideSeek(seg int32) {
+	p.headsMu.Lock()
+	defer p.headsMu.Unlock()
+	for i, h := range p.heads {
+		if h.segment == -1 {
+			continue
+		}
+		if headCoversSeek(h, seg, seekThreshold) {
+			continue
+		}
+		if p.logger != nil {
+			p.logger.Trace().Int("eid", i).Str("pipeline", p.label).Int32("at", h.segment).
+				Msg("cassette: killing active head to free resources")
+		}
 		p.killHeadLocked(i)
 	}
 }
@@ -607,6 +647,19 @@ func boolToReserve(speculative bool) int {
 	return 0
 }
 
+// computeHeadEnd calculates the exclusive upper segment bound for an encoder
+// head starting at `start` given `length` extracted keyframes.
+// When keyframe extraction is still in progress (`!isDone`), GenerateVariantPlaylist
+// advertises segments [0, length-1), so cap at `length-1` rather than subtracting
+// 2 (which left the last advertised segment unschedulable when length <= start+2).
+func computeHeadEnd(start, length int32, isDone bool) int32 {
+	end := min(start+100, length)
+	if !isDone {
+		end = min(end, length-1)
+	}
+	return end
+}
+
 // runHead launches an ffmpeg process from [start, end).
 // it acquires a slot from the governor.
 func (p *Pipeline) runHead(ctx context.Context, start int32, speculative bool) error {
@@ -614,12 +667,7 @@ func (p *Pipeline) runHead(ctx context.Context, start int32, speculative bool) e
 		ctx = p.ctx
 	}
 	length, isDone := p.session.Keyframes.Length()
-	end := min(start+100, length)
-	// keep a 2-segment padding when keyframes are still arriving so we
-	// never reference a keyframe that hasn't been extracted yet.
-	if !isDone {
-		end -= 2
-	}
+	end := computeHeadEnd(start, length, isDone)
 
 	// shrink range to stop at the first already-ready segment.
 	for i := start; i < end; i++ {
@@ -728,7 +776,7 @@ func (p *Pipeline) runHead(ctx context.Context, start int32, speculative bool) e
 	}
 	p.nextHeadGen++
 	gen = p.nextHeadGen
-	encoderID = p.claimHeadSlotLocked(head{segment: start, end: end, cancel: headCancel, gen: gen})
+	encoderID = p.claimHeadSlotLocked(head{start: start, segment: start, end: end, cancel: headCancel, gen: gen})
 	p.activeHeadsWg.Add(1) // Done in reapProcess, or in the failure defer above
 	p.headsMu.Unlock()
 
@@ -896,7 +944,7 @@ func (p *Pipeline) runHead(ctx context.Context, start int32, speculative bool) e
 		p.heads[encoderID].released = once
 	} else {
 		p.heads[encoderID] = head{
-			segment: start, end: end, cancel: headCancel,
+			start: start, segment: start, end: end, cancel: headCancel,
 			release: combinedRelease, released: once,
 			cmd: cmd, gen: gen,
 		}

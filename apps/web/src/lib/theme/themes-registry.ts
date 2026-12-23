@@ -48,7 +48,7 @@ export function normalizeThemePreference<T extends { themeMode?: string; themeEr
     }
 }
 
-export interface DomThemeContract {
+interface DomThemeContract {
     /** Valor para `data-mode` en `<html>` */
     mode: "classic" | "era"
     /** Valor para `data-theme` en `<html>` */

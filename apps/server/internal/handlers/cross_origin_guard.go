@@ -15,7 +15,7 @@ import (
 // disparar /shutdown, /drive/disconnect o un escaneo contra localhost, y un
 // dominio con DNS rebinding hacerlo pasar por mismo origen.
 
-// crossOriginWriteGuard rechaza con 403 las escrituras (POST/PUT/PATCH/DELETE)
+// crossOriginWriteGuardFor rechaza con 403 las escrituras (POST/PUT/PATCH/DELETE)
 // que un navegador origina desde un sitio no confiable. Deja pasar:
 //   - pedidos sin Origin (sidecar, curl, apps nativas: no son páginas web);
 //   - orígenes de la lista permitida (los mismos que acepta el CORS);
@@ -24,7 +24,10 @@ import (
 //   - el mismo origen del Host, si ese host es una IP o un nombre local: así los
 //     clientes de la LAN funcionan sin configurar nada, y un nombre público que
 //     resuelva a este equipo (rebinding) no califica.
-func crossOriginWriteGuard(allowedOrigins []string) echo.MiddlewareFunc {
+//
+// En modo nube trustLoopback es false: una conexión de loopback (por ejemplo
+// Caddy en la misma máquina) no prueba que el origen sea local.
+func crossOriginWriteGuardFor(allowedOrigins []string, trustLoopback bool) echo.MiddlewareFunc {
 	allowed := make(map[string]bool, len(allowedOrigins))
 	for _, o := range allowedOrigins {
 		allowed[strings.ToLower(strings.TrimRight(o, "/"))] = true
@@ -36,7 +39,7 @@ func crossOriginWriteGuard(allowedOrigins []string) echo.MiddlewareFunc {
 				return next(c)
 			}
 			origin := r.Header.Get("Origin")
-			if origin == "" || isTrustedWriteOrigin(origin, r, allowed) {
+			if origin == "" || isTrustedWriteOriginFor(origin, r, allowed, trustLoopback) {
 				return next(c)
 			}
 			return echo.NewHTTPError(http.StatusForbidden, "CROSS_ORIGIN_WRITE_BLOCKED")
@@ -52,20 +55,51 @@ func isWriteMethod(method string) bool {
 	return false
 }
 
-func isTrustedWriteOrigin(origin string, r *http.Request, allowed map[string]bool) bool {
-	if allowed[strings.ToLower(strings.TrimRight(origin, "/"))] {
+// isTrustedWriteOriginFor decide si un Origin puede escribir. Con trustLoopback en false
+// (modo nube) no hay excepción por loopback ni por clientes empaquetados de la LAN.
+func isTrustedWriteOriginFor(origin string, r *http.Request, allowed map[string]bool, trustLoopback bool) bool {
+	trimmed := strings.ToLower(strings.TrimRight(strings.TrimSpace(origin), "/"))
+	if allowed[trimmed] {
+		return true
+	}
+	// Smart TV empaquetada (Tizen .wgt / WebOS) corre bajo file:// y manda Origin: file://
+	// en WebSocket. Ninguna página web (ni <iframe sandbox>, que manda "null") puede
+	// emitir Origin: file://. Solo se acepta desde un par privado de la LAN (nunca
+	// desde loopback 127.0.0.1 sin contraseña, donde regirían las rutas de admin local).
+	if trustLoopback && trimmed == "file:" && remoteIsPrivateNonLoopback(r) && hostIsLocalTarget(r.Host) {
 		return true
 	}
 	u, err := url.Parse(origin)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" {
-		return false // incluye "null" (páginas sandbox o file://)
+		return false // incluye "null" (páginas sandbox) y file:// desde loopback
 	}
 	host := strings.ToLower(u.Hostname())
 
-	if isLoopbackName(host) && remoteIsLoopback(r) {
+	if trustLoopback && isLoopbackName(host) && remoteIsLoopback(r) {
 		return true
 	}
 	return strings.EqualFold(u.Host, r.Host) && isLocalHostName(host)
+}
+
+func hostIsLocalTarget(hostport string) bool {
+	host, _, err := net.SplitHostPort(hostport)
+	if err != nil {
+		host = hostport
+	}
+	host = strings.ToLower(strings.Trim(host, "[]"))
+	if ip := net.ParseIP(host); ip != nil {
+		return ip.IsPrivate() || ip.IsLinkLocalUnicast()
+	}
+	return strings.HasSuffix(host, ".local")
+}
+
+func remoteIsPrivateNonLoopback(r *http.Request) bool {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		host = r.RemoteAddr
+	}
+	ip := net.ParseIP(strings.Trim(host, "[]"))
+	return ip != nil && !ip.IsLoopback() && (ip.IsPrivate() || ip.IsLinkLocalUnicast())
 }
 
 func isLoopbackName(host string) bool {

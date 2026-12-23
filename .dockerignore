@@ -1,0 +1,29 @@
+# Contexto de construcción de la imagen de nube (raíz del repositorio).
+# Sin husky: `prepare` solo configura `.githooks` en entornos locales con git.
+
+.git
+.github
+.agents
+.claude
+**/node_modules
+**/dist
+apps/web/out
+apps/server/web
+apps/desktop/src-tauri/target
+apps/desktop/src-tauri/binaries
+**/*.exe
+**/*.exe~
+docs
+tasks
+tmp
+scratch
+.codegraph
+
+# Bases de datos locales y secretos: nunca dentro de la imagen.
+**/*.db
+**/*.db-wal
+**/*.db-shm
+**/.env
+**/.env.*
+!**/.env.example
+!**/.env.web.example

@@ -88,13 +88,25 @@ func (h *Handler) HandleGetStoryboard(c echo.Context) error {
 		data, err = storyboard.Ensure(c.Request().Context(), h.App.Config.Cache.Dir, key, input, ffmpegutil.ResolveFFmpegPath(h.App.Config.Cache.Dir, custom), sheet)
 	}
 	if err != nil {
-		if errors.Is(err, storyboard.ErrBusy) {
-			c.Response().Header().Set("Retry-After", "3")
-			return echo.NewHTTPError(http.StatusServiceUnavailable, "Preparando vista previa")
-		}
-		return echo.NewHTTPError(http.StatusBadGateway, "No se pudo preparar la vista previa")
+		return h.storyboardFailure(c, err, path)
 	}
 	c.Response().Header().Set("Cache-Control", "private, max-age=31536000, immutable")
 	c.Response().Header().Set("ETag", `"`+etag+`"`)
 	return c.Blob(http.StatusOK, "image/jpeg", data)
+}
+
+// storyboardFailure responde cuando no hubo vista previa. El reproductor web cancela el pedido
+// al pasar a otro punto de la barra: eso no es una falla, y antes salía como 502 y llenaba el
+// log de errores sin causa. Las fallas reales quedan en el log con lo que dijo ffmpeg.
+func (h *Handler) storyboardFailure(c echo.Context, err error, path string) error {
+	if c.Request().Context().Err() != nil {
+		return nil
+	}
+	if errors.Is(err, storyboard.ErrBusy) {
+		c.Response().Header().Set("Retry-After", "3")
+		return echo.NewHTTPError(http.StatusServiceUnavailable, "Preparando vista previa")
+	}
+	h.App.Logger.Warn().Err(err).Str("path", path).Str("sheet", c.QueryParam("sheet")).
+		Str("frame", c.QueryParam("frame")).Msg("storyboard: no se pudo preparar la vista previa")
+	return echo.NewHTTPError(http.StatusBadGateway, "No se pudo preparar la vista previa")
 }

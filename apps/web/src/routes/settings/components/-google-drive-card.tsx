@@ -1,18 +1,19 @@
 import { errorText } from "@/api/client/error-messages"
-import { useState, useEffect, useRef } from "react"
+import { useState, useEffect, useRef, useCallback } from "react"
 import { useFormContext } from "react-hook-form"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { SectionBar } from "@/components/ui/sectionbar"
 import { Button } from "@/components/ui/button"
 import { InputAnatomy } from "@/components/ui/input/input-parts"
 import { cn } from "@/components/ui/core/styling"
-import { Cloud, ExternalLink, CheckCircle2, AlertCircle, Unlink, Copy, Upload, FolderSearch, RefreshCw } from "lucide-react"
+import { Cloud, ExternalLink, CheckCircle2, AlertCircle, Unlink, Copy, Upload, Download, FolderSearch, RefreshCw } from "lucide-react"
 import { IconUiSpinner } from "@/components/ui/icons"
 import { toast } from "sonner"
 import { buildApiQuery } from "@/api/client/requests"
 import { getServerBaseUrl } from "@/api/client/server-url"
 import { API_ENDPOINTS } from "@/api/generated/endpoints"
 import {
+    DRIVE_STATUS_QUERY_KEY,
     formatRelativeEs,
     useDriveStatus,
     useSelectDriveFolder,
@@ -20,7 +21,10 @@ import {
     useUpdateDriveSync,
     type DriveStatusResponse,
 } from "@/lib/drive-status"
+import { downloadDriveAccessBundle, importBundleFromFile } from "@/lib/share-bundles"
+import { useUIStore } from "@/lib/stores/ui-store"
 import { OsSelect, OsToggle } from "../components"
+import { useIsMinimalistMode } from "@/lib/theme/use-classic-mode"
 import type { SettingsFormInput } from "../index"
 import { GoogleDriveFolderBrowser } from "./-google-drive-folder-browser"
 
@@ -86,7 +90,8 @@ function describeSync(status: DriveStatusResponse, now: number): { text: string;
  * Conexión con Google Drive: credenciales, cuenta, carpeta de la biblioteca y sincronización.
  * El escaneo también se sigue desde la sección "Escáner y catálogo en vivo".
  */
-export function GoogleDriveCard() {
+export function GoogleDriveCard({ topControls }: { topControls?: React.ReactNode } = {}) {
+    const isMinimalist = useIsMinimalistMode()
     const { watch, setValue, formState } = useFormContext<SettingsFormInput>()
     const queryClient = useQueryClient()
     const [rawIsConnecting, setRawIsConnecting] = useState(false)
@@ -99,6 +104,11 @@ export function GoogleDriveCard() {
     const expectedCallbackOrigin = useRef<string | null>(null)
     const completionNotified = useRef(false)
     const jsonFileInputRef = useRef<HTMLInputElement>(null)
+    const shareFileInputRef = useRef<HTMLInputElement>(null)
+    const [isExportingShare, setIsExportingShare] = useState(false)
+    const [isImportingShare, setIsImportingShare] = useState(false)
+    const pendingAutoConnectDrive = useUIStore((s) => s.pendingAutoConnectDrive)
+    const setPendingAutoConnectDrive = useUIStore((s) => s.setPendingAutoConnectDrive)
 
     // Form / server watched values
     const googleDrive = watch("googleDrive")
@@ -223,11 +233,11 @@ export function GoogleDriveCard() {
     }
 
     // 2. Start OAuth flow
-    const handleConnect = async () => {
+    const startOAuthConnect = useCallback(async (options?: { skipClientCheck?: boolean }) => {
         const cleanClientId = clientId.trim()
         const cleanClientSecret = clientSecret.trim()
 
-        if ((!cleanClientId || !cleanClientSecret) && !isConfigured) {
+        if (!options?.skipClientCheck && (!cleanClientId || !cleanClientSecret) && !isConfigured) {
             setShowAdvanced(true)
             toast.info("Falta activar la conexión con Google una sola vez", {
                 description:
@@ -240,22 +250,24 @@ export function GoogleDriveCard() {
         completionNotified.current = false
 
         try {
-            // Persist only entered credentials. Provisioned server credentials must not be
-            // replaced with empty form values.
-            const defaults = formState.defaultValues?.googleDrive
-            const saveCredentials =
-                Boolean(cleanClientId && cleanClientSecret) &&
-                (!isConfigured ||
-                    cleanClientId !== (defaults?.clientId ?? "").trim() ||
-                    cleanClientSecret !== (defaults?.clientSecret ?? "").trim())
-            if (saveCredentials)
-                await buildApiQuery({
-                    endpoint: API_ENDPOINTS.SETTINGS.SaveSettings.endpoint,
-                    method: API_ENDPOINTS.SETTINGS.SaveSettings.methods[0] as "PATCH",
-                    data: {
-                        googleDrive: { clientId: cleanClientId, clientSecret: cleanClientSecret },
-                    },
-                })
+            if (!options?.skipClientCheck) {
+                // Persist only entered credentials. Provisioned server credentials must not be
+                // replaced with empty form values.
+                const defaults = formState.defaultValues?.googleDrive
+                const saveCredentials =
+                    Boolean(cleanClientId && cleanClientSecret) &&
+                    (!isConfigured ||
+                        cleanClientId !== (defaults?.clientId ?? "").trim() ||
+                        cleanClientSecret !== (defaults?.clientSecret ?? "").trim())
+                if (saveCredentials)
+                    await buildApiQuery({
+                        endpoint: API_ENDPOINTS.SETTINGS.SaveSettings.endpoint,
+                        method: API_ENDPOINTS.SETTINGS.SaveSettings.methods[0] as "PATCH",
+                        data: {
+                            googleDrive: { clientId: cleanClientId, clientSecret: cleanClientSecret },
+                        },
+                    })
+            }
 
             const authRes = await buildApiQuery<{ data?: { url?: string; redirectUri?: string }; url?: string; redirectUri?: string }>({
                 endpoint: API_ENDPOINTS.DRIVE.DriveAuthURL.endpoint,
@@ -266,8 +278,8 @@ export function GoogleDriveCard() {
             if (!authUrl) {
                 throw new Error("No se pudo obtener el enlace de autorización")
             }
-            const redirectUri = authRes?.data?.redirectUri ?? authRes?.redirectUri
-            expectedCallbackOrigin.current = redirectUri ? new URL(redirectUri).origin : null
+            const nextRedirectUri = authRes?.data?.redirectUri ?? authRes?.redirectUri
+            expectedCallbackOrigin.current = nextRedirectUri ? new URL(nextRedirectUri).origin : null
 
             setRawManualAuthUrl(authUrl)
             if (await openInBrowser(authUrl)) {
@@ -278,6 +290,82 @@ export function GoogleDriveCard() {
         } catch (err) {
             setRawIsConnecting(false)
             toast.error(errorText(err, "No se pudo iniciar la conexión con Google"))
+        }
+    }, [clientId, clientSecret, formState.defaultValues?.googleDrive, isConfigured])
+
+    const handleConnect = () => startOAuthConnect()
+
+    useEffect(() => {
+        if (!pendingAutoConnectDrive || isConnected || rawIsConnecting) return
+        let cancelled = false
+        void Promise.resolve().then(() => {
+            if (cancelled) return
+            setPendingAutoConnectDrive(false)
+            void startOAuthConnect({ skipClientCheck: true })
+        })
+        return () => {
+            cancelled = true
+        }
+    }, [isConnected, pendingAutoConnectDrive, rawIsConnecting, setPendingAutoConnectDrive, startOAuthConnect])
+
+    const handleExportShare = async () => {
+        if (isExportingShare) return
+        setIsExportingShare(true)
+        try {
+            await downloadDriveAccessBundle()
+            toast.success("Archivo de acceso exportado", {
+                description: "Compártelo junto al instalador y recuerda compartir tu carpeta en Google Drive como Lector (con descargas habilitadas).",
+            })
+        } catch (err) {
+            toast.error(errorText(err, "No se pudo exportar el archivo de acceso"))
+        } finally {
+            setIsExportingShare(false)
+        }
+    }
+
+    const handleImportShareFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0]
+        e.target.value = ""
+        if (!file || isImportingShare) return
+        setIsImportingShare(true)
+        try {
+            const outcome = await importBundleFromFile(file)
+            await Promise.all([
+                refetchStatus(),
+                queryClient.invalidateQueries({ queryKey: DRIVE_STATUS_QUERY_KEY }),
+                queryClient.invalidateQueries({ queryKey: [API_ENDPOINTS.SETTINGS.GetSettings.key] }),
+                queryClient.invalidateQueries({ queryKey: [API_ENDPOINTS.STATUS.GetStatus.key] }),
+            ])
+            if (outcome.kind === "drive-access") {
+                if (outcome.result.requiresAuth) {
+                    toast.success(`Acceso a «${outcome.result.folderName || "Google Drive"}» cargado`, {
+                        description: "Abriendo inicio de sesión con Google…",
+                    })
+                    await startOAuthConnect({ skipClientCheck: true })
+                } else if (outcome.result.folderAccessDenied) {
+                    toast.warning("Acceso cargado, pero falta permiso en Drive", {
+                        description: outcome.result.folderAccessError,
+                    })
+                } else {
+                    toast.success(`Carpeta «${outcome.result.folderName || "Google Drive"}» lista`, {
+                        description: outcome.result.scanStarted
+                            ? "Sincronizando episodios desde Google Drive…"
+                            : "Carpeta compartida actualizada.",
+                    })
+                }
+            } else {
+                await Promise.all([
+                    queryClient.invalidateQueries({ queryKey: [API_ENDPOINTS.ANIME_COLLECTION.GetLibraryCollection.key] }),
+                    queryClient.invalidateQueries({ queryKey: [API_ENDPOINTS.ANIME_ENTRIES.GetAnimeEntry.key] }),
+                ])
+                toast.success("Metadatos importados", {
+                    description: `${outcome.result.media} series/películas y ${outcome.result.episodes} episodios cargados.`,
+                })
+            }
+        } catch (err) {
+            toast.error(errorText(err, "No se pudo cargar el archivo de acceso"))
+        } finally {
+            setIsImportingShare(false)
         }
     }
 
@@ -342,7 +430,7 @@ export function GoogleDriveCard() {
             badge={
                 isConnected ? (
                     <span className="flex items-center gap-1.5 text-xs font-medium px-2 py-0.5 rounded-full bg-status-success/10 text-status-success border border-status-success/25">
-                        <span className="w-1.5 h-1.5 rounded-full bg-status-success animate-pulse" />
+                        <span className={cn("w-1.5 h-1.5 rounded-full bg-status-success motion-reduce:animate-none", !isMinimalist && "animate-pulse")} />
                         Conectado: {driveStatus?.userEmail || "Google Drive"}
                     </span>
                 ) : (
@@ -352,6 +440,11 @@ export function GoogleDriveCard() {
                 )
             }
         >
+            {topControls && (
+                <div>
+                    {topControls}
+                </div>
+            )}
             <div className="space-y-6 pt-2">
                 {/* Status Alert */}
                 {isConnected ? (
@@ -409,6 +502,36 @@ export function GoogleDriveCard() {
                                 Completa la autorización en tu navegador. Esta pantalla detectará la conexión.
                             </p>
                         )}
+                    </div>
+                )}
+
+                {/* Aviso cuando falta permiso sobre la carpeta compartida */}
+                {isConnected && driveStatus?.folderAccessDenied && (
+                    <div
+                        role="alert"
+                        className="p-4 rounded-xl bg-status-warning/10 border border-status-warning/30 flex flex-wrap items-center justify-between gap-3"
+                    >
+                        <div className="flex items-start gap-3 min-w-0">
+                            <AlertCircle className="w-5 h-5 text-status-warning shrink-0 mt-0.5" />
+                            <div className="space-y-0.5 text-xs">
+                                <p className="font-semibold text-on-surface">Sin permiso para acceder a esta carpeta</p>
+                                <p className="text-on-surface-variant">
+                                    {driveStatus.folderAccessError ||
+                                        "Tu cuenta está conectada, pero todavía no tiene permiso para leer la carpeta compartida en Google Drive."}
+                                </p>
+                            </div>
+                        </div>
+                        <Button
+                            intent="secondary"
+                            size="sm"
+                            onClick={() => triggerScan.mutate()}
+                            disabled={isScanning || !savedFolderId}
+                            loading={triggerScan.isPending}
+                            leftIcon={<RefreshCw className="w-3.5 h-3.5" />}
+                            iconSpacing="0.375rem"
+                        >
+                            Reintentar
+                        </Button>
                     </div>
                 )}
 
@@ -504,6 +627,47 @@ export function GoogleDriveCard() {
                         </div>
                     </div>
                 )}
+
+                {/* Archivo de acceso rápido: exportar para compartir o cargar un .kamehouse */}
+                <div className="p-4 rounded-xl bg-[var(--neutral-elev-2)] border border-[var(--neutral-separator)] border-t-[var(--glass-border-top)] shadow-[shadow:var(--double-bezel-shadow)] flex flex-wrap items-center justify-between gap-3">
+                    <div className="space-y-0.5 min-w-0 flex-1">
+                        <p className="text-xs font-semibold text-on-surface">Archivo de acceso rápido (.kamehouse)</p>
+                        <p className="text-xs text-on-surface-variant">
+                            Exporta la configuración de tu carpeta sin entregar tu sesión, o carga un archivo para iniciar sesión con tu cuenta de Google.
+                        </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        <input
+                            ref={shareFileInputRef}
+                            type="file"
+                            accept=".kamehouse,.json,application/json"
+                            onChange={handleImportShareFileChange}
+                            className="hidden"
+                        />
+                        {isConfigured && Boolean(savedFolderId) && (
+                            <Button
+                                intent="secondary"
+                                size="sm"
+                                onClick={() => void handleExportShare()}
+                                loading={isExportingShare}
+                                leftIcon={<Download className="w-3.5 h-3.5" />}
+                                iconSpacing="0.375rem"
+                            >
+                                Exportar archivo de acceso
+                            </Button>
+                        )}
+                        <Button
+                            intent="outline"
+                            size="sm"
+                            onClick={() => shareFileInputRef.current?.click()}
+                            loading={isImportingShare}
+                            leftIcon={<Upload className="w-3.5 h-3.5" />}
+                            iconSpacing="0.375rem"
+                        >
+                            Cargar archivo de acceso
+                        </Button>
+                    </div>
+                </div>
 
                 <details open={showAdvanced} onToggle={(event) => setShowAdvanced(event.currentTarget.open)}>
                     <summary className="cursor-pointer text-sm text-on-surface-variant focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-accent rounded-xl py-3">

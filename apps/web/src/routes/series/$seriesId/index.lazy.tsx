@@ -7,10 +7,10 @@ import { useGetContinuityWatchHistoryItem } from "@/api/hooks/continuity.hooks"
 import { useServerQuery } from "@/api/client/requests"
 import { API_ENDPOINTS } from "@/api/generated/endpoints"
 import { EmptyState } from "@/components/shared/empty-state"
-import { Button } from "@/components/ui/button"
+import { Button, IconButton } from "@/components/ui/button"
 import { DeferredMount } from "@/components/shared/deferred-mount"
 import { useUIStore } from "@/lib/store"
-import { prewarmVideoPlayer } from "@/components/video/prewarm"
+import { getPrewarmedVideoPlayer, prewarmVideoPlayer } from "@/components/video/prewarm"
 
 const VideoPlayer = React.lazy(() =>
     import("@/components/video/player").then(m => ({ default: m.VideoPlayer }))
@@ -439,21 +439,21 @@ function SeriesDetailClient({ seriesId }: { seriesId: string }) {
     }
 
     const title = seriesTitle || "Título Desconocido"
+    const Player = getPrewarmedVideoPlayer() ?? VideoPlayer
 
     return (
         <div
             ref={pageRef}
             className="neutro-sentence flex flex-col h-full w-full text-on-surface-variant selection:bg-brand-accent/30 overflow-clip relative bg-transparent"
         >
-            {/* Back en el hero (volver a Series) — en desktop baja a 4.75rem para no chocar con la isla del logo */}
-            <button
-                type="button"
+            {/* Back en el hero (volver a Series) — misma receta que DetailHero en Películas */}
+            <IconButton
+                intent="glass"
                 onClick={() => navigate({ to: "/series" })}
                 aria-label="Volver a series"
-                className="glass-frosted-pill absolute top-[4.75rem] left-4 sm:left-6 md:left-8 lg:left-10 z-30 w-11 h-11 text-white/90 [@media(hover:hover)_and_(pointer:fine)]:hover:text-white flex items-center justify-center transition-[transform,color,background-color] duration-fast ease-out-strong motion-safe:active:scale-[0.97] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent"
-            >
-                <IconNavigationChevronLeft className="w-4 h-4" />
-            </button>
+                icon={<IconNavigationChevronLeft className="w-5 h-5" />}
+                className="absolute top-4 md:top-[4.75rem] left-4 sm:left-6 md:left-8 lg:left-10 z-30 h-11 w-11 [@media(hover:hover)_and_(pointer:fine)]:h-11 [@media(hover:hover)_and_(pointer:fine)]:w-11"
+            />
 
             {/* El scroll es del shell ([data-scroll-container], __root). Un scroller propio
                 acá nunca queda acotado: crece con el contenido, el virtualizador renderiza
@@ -577,16 +577,17 @@ function SeriesDetailClient({ seriesId }: { seriesId: string }) {
                       : undefined
                 return (
                     <React.Suspense fallback={<PlayerFallback />}>
-                        <VideoPlayer
+                        <Player
                             streamUrl={playTarget.path}
                             streamType={playTarget.streamType as "local" | "online" | "direct"}
                             title={title}
                             episodeLabel={playTarget.episodeLabel}
                             episodeNumber={playTarget.episodeNumber}
                             initialProgressSeconds={playTarget.startTime}
+                            replayNonce={playTarget.replayNonce}
                             momentKey={playTarget.momentKey}
                             momentTitle={playTarget.momentTitle}
-                            mediaId={Number(seriesId)}
+                            mediaId={entry.mediaId ?? Number(seriesId)}
                             malId={playTarget.malId}
                             mediaFormat={entry.media?.format ?? null}
                             nextStreamUrl={nextLocalFile?.path}

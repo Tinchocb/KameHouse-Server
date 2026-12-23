@@ -118,11 +118,11 @@ export function SagaCarousel({ presets, activeId, onSelect }: SagaCarouselProps)
           {/* Specular Top Sheen */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/40 to-transparent opacity-60 group-hover:opacity-100 transition-opacity duration-300"
+            className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/40 to-transparent opacity-60 group-hover:opacity-100 transition-opacity duration-base ease-smooth-out"
           />
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute -right-2 -top-6 select-none font-kanji font-black text-[9rem] sm:text-[11rem] leading-none transition-[opacity,transform] duration-500 group-hover:opacity-30 motion-safe:group-hover:scale-105"
+            className="pointer-events-none absolute -right-2 -top-6 select-none font-kanji font-black text-[9rem] sm:text-[11rem] leading-none transition-[opacity,transform] duration-medium ease-smooth-out group-hover:opacity-30 motion-safe:group-hover:scale-105"
             style={{ color: "var(--brand-accent-hex)", opacity: 0.2 }}
           >
             {sagaKanji(preset.themeEra)}

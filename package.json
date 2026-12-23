@@ -13,7 +13,6 @@
     "dev:desktop": "concurrently -k -n web,app -c cyan,green \"pnpm dev:web\" \"pnpm --filter kamehouse-desktop dev\"",
     "build:server:dev": "node scripts/build-server.mjs --dev",
     "build:server": "node scripts/build-server.mjs",
-    "build:server:cross": "node scripts/build-server.mjs --cross",
     "build:web": "pnpm --filter kamehouse-web build",
     "build:desktop": "pnpm build:web && pnpm build:server && pnpm --filter kamehouse-desktop build",
     "build:all": "pnpm build:desktop",

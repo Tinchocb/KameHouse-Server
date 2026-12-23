@@ -27,6 +27,25 @@ describe("findActiveChapter", () => {
         expect(findActiveChapter(chapters, 1400)).toBeNull()
         expect(findActiveChapter([], 10)).toBeNull()
     })
+
+    it("ignora capítulos degenerados (< 1s) y prefiere el más específico ante solapamiento (DBS E110/E111)", () => {
+        const dbsE110: Chapter[] = [
+            { startTime: 0, endTime: 1371.51, name: "Intro", type: "opening" },
+            { startTime: 0, endTime: 84.62, name: "OP 02", type: "opening" },
+            { startTime: 84.62, endTime: 650, name: "Parte A" },
+            { startTime: 1279.64, endTime: 1339.70, name: "ED 10", type: "ending" },
+        ]
+        expect(findActiveChapter(dbsE110, 10)?.name).toBe("OP 02")
+        expect(findActiveChapter(dbsE110, 94)?.name).toBe("Parte A")
+        expect(findActiveChapter(dbsE110, 1300)?.name).toBe("ED 10")
+
+        const dbsE111: Chapter[] = [
+            { startTime: 0, endTime: 0.03, name: "Intro", type: "opening" },
+            { startTime: 0.03, endTime: 85.12, name: "OP 02", type: "opening" },
+        ]
+        expect(findActiveChapter(dbsE111, 0.01)).toBeNull()
+        expect(findActiveChapter(dbsE111, 10)?.name).toBe("OP 02")
+    })
 })
 
 describe("findSkippableChapter", () => {
@@ -51,5 +70,15 @@ describe("findSkippableChapter", () => {
     it("ignora capítulos normales y respeta la ventana de 0.5s al final", () => {
         expect(findSkippableChapter(chapters, 300, new Set(), PREFS)).toBeNull()
         expect(findSkippableChapter(chapters, 659.8, new Set(), PREFS)).toBeNull()
+    })
+
+    it("ignora stubs de intro (< 15s) y contenedores del episodio completo", () => {
+        const broken: Chapter[] = [
+            { startTime: 0, endTime: 0.03, name: "Intro", type: "opening" },
+            { startTime: 0, endTime: 1371.51, name: "Intro", type: "opening" },
+            { startTime: 0.03, endTime: 85.12, name: "OP 02", type: "opening" },
+        ]
+        expect(findSkippableChapter(broken, 10, new Set(), PREFS)?.name).toBe("OP 02")
+        expect(findSkippableChapter(broken, 300, new Set(), PREFS)).toBeNull()
     })
 })

@@ -18,17 +18,9 @@ const rollVariants: Variants = {
     exit: (dir: number) => ({ y: dir * -16, opacity: 0 }),
 }
 
-export const ElasticCounter: React.FC<ElasticCounterProps> = ({ value, className }) => {
+function AnimatedElasticCounter({ value, dir, className }: { value: number; dir: number; className?: string }) {
     const spring = useSpringPreset("elasticCounter")
     const prefersReduced = useReducedMotion()
-
-    // Dirección del último cambio, derivada durante el render (sin efecto extra).
-    const [prev, setPrev] = React.useState(value)
-    const [dir, setDir] = React.useState(-1)
-    if (value !== prev) {
-        setPrev(value)
-        setDir(value > prev ? 1 : -1)
-    }
 
     if (prefersReduced) {
         return <span className={cn("font-mono tabular-nums", className)}>{value}</span>
@@ -38,7 +30,7 @@ export const ElasticCounter: React.FC<ElasticCounterProps> = ({ value, className
         // `relative`: con popLayout el número que sale pasa a `position: absolute` respecto de su
         // offsetParent; sin un contador posicionado escapaba del recorte de overflow-hidden.
         <span className={cn("relative inline-flex overflow-hidden font-mono tabular-nums", className)}>
-            <AnimatePresence mode="popLayout" initial={false} custom={dir}>
+            <AnimatePresence mode="popLayout" initial={true} custom={dir}>
                 <m.span
                     key={value}
                     custom={dir}
@@ -54,6 +46,28 @@ export const ElasticCounter: React.FC<ElasticCounterProps> = ({ value, className
             </AnimatePresence>
         </span>
     )
+}
+
+export const ElasticCounter: React.FC<ElasticCounterProps> = ({ value, className }) => {
+    // Dirección del último cambio, derivada durante el render (sin efecto extra).
+    const [prev, setPrev] = React.useState(value)
+    const [dir, setDir] = React.useState(-1)
+    const [engaged, setEngaged] = React.useState(false)
+    if (value !== prev) {
+        setPrev(value)
+        setDir(value > prev ? 1 : -1)
+        if (!engaged) setEngaged(true)
+    }
+
+    if (!engaged) {
+        return (
+            <span className={cn("relative inline-flex overflow-hidden font-mono tabular-nums", className)}>
+                <span className="inline-block">{value}</span>
+            </span>
+        )
+    }
+
+    return <AnimatedElasticCounter value={value} dir={dir} className={className} />
 }
 
 ElasticCounter.displayName = "ElasticCounter"

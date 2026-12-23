@@ -2,10 +2,18 @@ use std::sync::Arc;
 use tauri::{AppHandle, State};
 use tauri_plugin_opener::OpenerExt;
 
+use crate::bundles::{PendingBundle, PendingBundleManager};
 use crate::mpv::{MpvManager, MpvPlayRequest};
 use crate::settings::SettingsManager;
 use crate::sidecar::SidecarManager;
 use crate::window_manager::WindowManager;
+
+#[tauri::command]
+pub async fn take_pending_bundles(
+    bundle_manager: State<'_, Arc<PendingBundleManager>>,
+) -> Result<Vec<PendingBundle>, String> {
+    Ok(bundle_manager.take_all())
+}
 
 #[tauri::command]
 pub async fn get_local_server_port(
@@ -48,12 +56,13 @@ pub async fn mpv_stop(
 
 #[tauri::command]
 pub async fn mpv_is_available(
+    mpv_manager: State<'_, Arc<MpvManager>>,
     settings_manager: State<'_, Arc<SettingsManager>>,
     app_handle: AppHandle,
 ) -> Result<bool, String> {
     let path = settings_manager.get_settings_path(&app_handle);
     let settings = settings_manager.load_from_path(&path);
-    Ok(MpvManager::is_available(&settings.mpv_path).await)
+    Ok(mpv_manager.is_available(&app_handle, &settings.mpv_path).await)
 }
 
 /// Abre la carpeta de registros (la misma que lista la pestaña Sistema de los ajustes).

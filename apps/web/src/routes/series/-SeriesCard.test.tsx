@@ -103,4 +103,15 @@ describe('SeriesCard: combate por intención', () => {
         const closedHeight = (ratio: number) => 400 * Math.min(1, 136 / (400 * ratio));
         expect(closedHeight(zRatio) / closedHeight(Number(dbRatio))).toBeCloseTo((0.70 / 0.9) / 0.48);
     });
+
+    it('oculta la etiqueta y la línea de progreso cuando progress es 0', () => {
+        const { container, queryByText, rerender } = render(<SeriesCard {...props} />);
+        expect(queryByText('Sin comenzar')).toBeNull();
+        expect(container.querySelector('.series-shelf-footer')).toBeNull();
+        expect(container.querySelector('.series-shelf-progress')).toBeNull();
+
+        rerender(<SeriesCard {...props} item={{ ...item, progress: 50, watched: 76 }} />);
+        expect(container.querySelector('.series-shelf-footer')).not.toBeNull();
+        expect(container.querySelectorAll('.series-shelf-progress')).toHaveLength(2);
+    });
 });

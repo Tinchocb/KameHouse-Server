@@ -364,7 +364,7 @@ func (s *Session) getAudioPipeline(idx int32) *Pipeline {
 
 // KillAllPipelineHeads stops all running ffmpeg processes across video and audio
 // pipelines but leaves the pipeline contexts and segment tables intact.
-// Used when a seek is detected to free governor slots and ensure fresh restarts.
+// Used when cleaning up finished preload heads.
 func (s *Session) KillAllPipelineHeads() {
 	s.videosMu.Lock()
 	for _, p := range s.videos {
@@ -375,6 +375,23 @@ func (s *Session) KillAllPipelineHeads() {
 	s.audiosMu.Lock()
 	for _, p := range s.audios {
 		p.killAllHeads()
+	}
+	s.audiosMu.Unlock()
+}
+
+// KillStalePipelineHeads stops running ffmpeg processes across video and audio
+// pipelines that do not cover a seek to seg, freeing governor slots for stale
+// positions without killing a sibling head already launched for the same seek.
+func (s *Session) KillStalePipelineHeads(seg int32) {
+	s.videosMu.Lock()
+	for _, p := range s.videos {
+		p.killHeadsOutsideSeek(seg)
+	}
+	s.videosMu.Unlock()
+
+	s.audiosMu.Lock()
+	for _, p := range s.audios {
+		p.killHeadsOutsideSeek(seg)
 	}
 	s.audiosMu.Unlock()
 }

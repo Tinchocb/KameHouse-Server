@@ -1,3 +1,5 @@
+import { SERIES_POSTER_ART } from "./series-posters"
+
 interface DBSagaDef {
     id: string
     name: string
@@ -37,7 +39,7 @@ export const DRAGON_BALL_SCANNER_SERIES: DBFranchiseSeries[] = [
         subtitle: "Clásico (1986 - 1989)",
         totalEpisodes: 153,
         type: "SERIES",
-        officialPoster: "https://image.tmdb.org/t/p/w500/onCLyCOgszTIyyVs2XKYSkKPOPG.jpg",
+        officialPoster: SERIES_POSTER_ART.db.src,
         icon: "",
         color: "from-blue-600 to-indigo-900",
         sagas: [
@@ -65,7 +67,7 @@ export const DRAGON_BALL_SCANNER_SERIES: DBFranchiseSeries[] = [
         subtitle: "Z (1989 - 1996)",
         totalEpisodes: 291,
         type: "SERIES",
-        officialPoster: "https://image.tmdb.org/t/p/w500/oQ5CnVj3TRifXl2bIOri6H6rfNe.jpg",
+        officialPoster: SERIES_POSTER_ART.dbz.src,
         icon: "",
         color: "from-orange-600 to-red-900",
         sagas: [
@@ -106,7 +108,7 @@ export const DRAGON_BALL_SCANNER_SERIES: DBFranchiseSeries[] = [
         subtitle: "GT (1996 - 1997)",
         totalEpisodes: 64,
         type: "SERIES",
-        officialPoster: "https://image.tmdb.org/t/p/w500/rLHhDpv6rrhuzBjNzaMRNv2fng.jpg",
+        officialPoster: SERIES_POSTER_ART.dbgt.src,
         icon: "",
         color: "from-purple-600 to-rose-950",
         sagas: [
@@ -126,7 +128,7 @@ export const DRAGON_BALL_SCANNER_SERIES: DBFranchiseSeries[] = [
         subtitle: "Kai / Z Kai (2009 - 2015)",
         totalEpisodes: 167,
         type: "SERIES",
-        officialPoster: "https://image.tmdb.org/t/p/w500/ojsPI8fNwcecKLhVC4rB4ZZhFMc.jpg",
+        officialPoster: SERIES_POSTER_ART.dbkai.src,
         icon: "",
         color: "from-amber-600 to-yellow-950",
         sagas: [
@@ -146,7 +148,7 @@ export const DRAGON_BALL_SCANNER_SERIES: DBFranchiseSeries[] = [
         subtitle: "Super (2015 - 2018)",
         totalEpisodes: 131,
         type: "SERIES",
-        officialPoster: "https://image.tmdb.org/t/p/w500/qEUrbXJ2qt4Rg84Btlx4STOhgte.jpg",
+        officialPoster: SERIES_POSTER_ART.dbs.src,
         icon: "",
         color: "from-cyan-600 to-blue-950",
         sagas: [
@@ -173,7 +175,7 @@ export const DRAGON_BALL_SCANNER_SERIES: DBFranchiseSeries[] = [
         subtitle: "Daima (2024 - 2025)",
         totalEpisodes: 20,
         type: "SERIES",
-        officialPoster: "https://image.tmdb.org/t/p/w500/lMULbSFZNXUC87MqOZQ4SSV9DXI.jpg",
+        officialPoster: SERIES_POSTER_ART.dbdaima.src,
         icon: "",
         color: "from-yellow-500 to-amber-900",
         sagas: [

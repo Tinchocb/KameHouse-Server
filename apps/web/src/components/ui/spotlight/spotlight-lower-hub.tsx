@@ -4,7 +4,7 @@ import { AnimatePresence, type Variants } from "framer-motion"
 import { IconNavigationLayers, IconNavigationFilm } from "@/components/ui/icons";
 import { SectionBar } from "@/components/ui/sectionbar/sectionbar"
 import { SegmentedControl, type SegmentedOption } from "@/components/ui/segmented-control"
-import { useMotionTier } from "@/components/ui/kinetics"
+import { useMotionTier, MOTION_DURATION, MOTION_EASE } from "@/components/ui/kinetics"
 import type { SagaDefinition } from "@/lib/config/dragonball_sagas"
 import type { ERA_COLOR_MAP, EraId } from "@/lib/config/eras"
 import { SpotlightSagaCard } from "./spotlight-saga-card"
@@ -21,31 +21,28 @@ type LowerHubTab = "sagas" | "movies"
  * delay acotado a min(i, 6) · 40ms (240 ms), por eso no hace falta staggerChildren.
  */
 const hubGridVariants: Variants = {
-    hidden: (dir: number = 0) => ({ opacity: 0, x: dir * 16 }),
+    hidden: (dir: number = 0) => ({ opacity: 0, x: dir * 12 }),
     visible: {
         opacity: 1,
         x: 0,
         transition: {
-            x: { type: "spring", stiffness: 280, damping: 28 },
-            opacity: { duration: 0.2, ease: [0.22, 1, 0.36, 1] },
+            x: { duration: MOTION_DURATION.base, ease: MOTION_EASE.smoothOut },
+            opacity: { duration: MOTION_DURATION.base, ease: MOTION_EASE.smoothOut },
         },
     },
     exit: (dir: number = 0) => ({
         opacity: 0,
-        x: dir * -16,
-        transition: { duration: 0.15, ease: [0.22, 1, 0.36, 1] },
+        x: dir * -10,
+        transition: { duration: MOTION_DURATION.quick, ease: MOTION_EASE.smoothOut },
     }),
 }
-
-/** Primera aparición al entrar en pantalla (el hub suele quedar bajo el pliegue). */
-const HUB_VIEWPORT = { once: true, margin: "-80px" } as const
 
 /** subtle/off: sin desplazamiento ni cascada, solo fundido corto. */
 const hubGridFade = {
     initial: { opacity: 0 },
     animate: { opacity: 1 },
     exit: { opacity: 0 },
-    transition: { duration: 0.15, ease: "easeOut" },
+    transition: { duration: MOTION_DURATION.quick, ease: MOTION_EASE.smoothOut },
 } as const
 
 interface SpotlightLowerHubProps {
@@ -170,10 +167,9 @@ export const SpotlightLowerHub = React.memo(function SpotlightLowerHub({
         ? {
               custom: slideDir,
               variants: hubGridVariants,
-              initial: "hidden",
-              whileInView: "visible",
+              initial: slideDir === 0 ? false : "hidden",
+              animate: "visible",
               exit: "exit",
-              viewport: HUB_VIEWPORT,
           }
         : hubGridFade
 

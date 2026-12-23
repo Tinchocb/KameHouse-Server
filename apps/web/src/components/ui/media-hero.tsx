@@ -142,9 +142,10 @@ export function MediaHero({
     const isSmallBanner = ts.themeMediaPageBannerSize === "small"
     const backdropTreatment = resolveBackdropTreatment(ts.themeMediaPageBannerType, hasBannerImage)
     const isBoxedInfo = ts.themeMediaPageBannerInfoBoxSize === "boxed"
+    const isMinimalist = useIsMinimalistMode()
     // Fondo Ambiental: capa blur/saturada detrás del backdrop, visible donde
-    // la máscara inferior funde la imagen nítida.
-    const ambientOn = ts.themeEnableMediaPageBlurredBackground && !!backdropUrl
+    // la máscara inferior funde la imagen nítida. Desactivado en Minimalista (plano).
+    const ambientOn = !isMinimalist && ts.themeEnableMediaPageBlurredBackground && !!backdropUrl
     const art = React.useMemo(
         () => backdropArt ?? (backdropUrl ? heroArtFromUrl(backdropUrl) : null),
         [backdropArt, backdropUrl]
@@ -152,7 +153,6 @@ export function MediaHero({
     const showArt = !!art && backdropTreatment !== "hide"
     const backdropRef = useHeroParallax(0.35, { disabled: !parallaxEnabled || !showArt, scrollContainerRef })
     const tone = useHeroTone(showArt ? art : null)
-    const isMinimalist = useIsMinimalistMode()
     const scrim = React.useMemo(
         () => heroScrimBackground(null, tone === "light" || art?.subject !== "right", fullHeight),
         [tone, art?.subject, fullHeight]
@@ -243,7 +243,7 @@ export function MediaHero({
                                 // filter y mantendría vivo el repaint del fondo,
                                 // retrasando el backdrop-filter de la cápsula de
                                 // metadatos que está encima.
-                                "transition-opacity duration-700",
+                                "transition-opacity duration-very-slow ease-smooth-out",
                                 // Nítido y opaco como el hero del Home: cualquier
                                 // opacity < 1 deja ver el LQIP 64px y el blur-fill
                                 // debajo (efecto fantasma), y el blur ablanda el arte.
@@ -348,7 +348,7 @@ export function MediaHero({
                         <p className={cn(
                             "animate-slide-up [animation-duration:var(--duration-base)] delay-100 text-xs leading-relaxed line-clamp-3 pointer-events-auto text-pretty",
                             isMinimalist
-                                ? "text-on-surface/90 sm:text-[14.5px] [text-shadow:0_1px_8px_rgba(0,0,0,0.95)] max-w-[48ch]"
+                                ? "text-on-surface/90 sm:text-sm [text-shadow:0_1px_8px_rgba(0,0,0,0.95)] max-w-[48ch]"
                                 : "text-on-surface/90 sm:text-sm text-edge-glow font-normal max-w-[54ch]"
                         )}>
                             {synopsis}

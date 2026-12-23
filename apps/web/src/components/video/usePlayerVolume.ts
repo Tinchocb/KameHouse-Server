@@ -6,6 +6,7 @@ import { usePlayerStore } from "@/lib/store"
 interface UsePlayerVolumeInput {
     videoRef: React.RefObject<HTMLVideoElement | null>
     status: "loading" | "ready" | "error"
+    isAudioFadingRef?: React.RefObject<boolean>
 }
 
 function setVideoElementProps(video: HTMLVideoElement | null, volume?: number, muted?: boolean): void {
@@ -22,7 +23,7 @@ function setVideoElementProps(video: HTMLVideoElement | null, volume?: number, m
  * Volumen del player con persistencia en store y sincronización con el
  * elemento <video>. Extraído de player-core (cluster D3).
  */
-export function usePlayerVolume({ videoRef, status }: UsePlayerVolumeInput) {
+export function usePlayerVolume({ videoRef, status, isAudioFadingRef }: UsePlayerVolumeInput) {
     // D3: initialize from the persisted store so volume survives page reloads.
     const { playerVolume: persistedVolume, setPlayerVolume } = usePlayerStore(
         useShallow(state => ({ playerVolume: state.playerVolume, setPlayerVolume: state.setPlayerVolume }))
@@ -60,8 +61,10 @@ export function usePlayerVolume({ videoRef, status }: UsePlayerVolumeInput) {
         // Respetar el silencio del usuario (tecla M / botón): al pasar al siguiente
         // episodio o cambiar de pista el estado vuelve a "ready" y antes se forzaba
         // muted=false mientras el ícono seguía mostrando "silenciado".
-        setVideoElementProps(videoRef.current, v, isMutedRef.current || v === 0)
-    }, [videoRef, status, persistedVolume])
+        // Si hay un fundido de audio en curso, solo sincronizamos `muted` para no pisar el ramp.
+        const vol = isAudioFadingRef?.current ? undefined : v
+        setVideoElementProps(videoRef.current, vol, isMutedRef.current || v === 0)
+    }, [videoRef, status, persistedVolume, isAudioFadingRef])
 
     const handleVolume = useCallback((eOrVal: React.ChangeEvent<HTMLInputElement> | number) => {
         const video = videoRef.current

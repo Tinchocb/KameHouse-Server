@@ -43,7 +43,7 @@ describe("DeferredImage: imágenes de TMDB por el proxy local", () => {
         const { container } = render(<DeferredImage src={raw} alt="Visible" priority />)
         const high = container.querySelector("img[alt='Visible']") as HTMLImageElement
         expect(high.getAttribute("fetchpriority")).toBe("high")
-        expect(high.getAttribute("decoding")).toBe("sync")
+        expect(high.getAttribute("decoding")).toBe("async")
         expect(high.getAttribute("crossorigin")).toBe("anonymous")
 
         const { container: c2 } = render(<DeferredImage src={raw} alt="Normal" priority={false} fetchPriority="auto" />)

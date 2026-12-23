@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#09090b" />
+    <title>KameHouse - Error</title>
+    <style>
+        @font-face {
+            font-family: "KH Loader";
+            src: url("fonts/google-sans-flex-latin.woff2") format("woff2");
+            font-weight: 100 900;
+            font-style: normal;
+            font-display: block;
+        }
+        html, body {
+            margin: 0;
+            height: 100%;
+            background: #09090b;
+            color: #f4f4f5;
+            font-family: "KH Loader", "Google Sans Flex", "Outfit Variable", "Segoe UI", system-ui, sans-serif;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 2rem;
+            box-sizing: border-box;
+        }
+        .card {
+            max-width: 600px;
+            width: 100%;
+            background: rgba(24, 24, 27, 0.9);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 16px;
+            padding: 1.75rem 2rem;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+        }
+        .eyebrow {
+            font-family: ui-monospace, Consolas, monospace;
+            font-size: 11px;
+            letter-spacing: 0.2em;
+            text-transform: uppercase;
+            color: #f87171;
+            margin-bottom: 0.5rem;
+        }
+        h1 {
+            margin: 0 0 0.75rem 0;
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: #fff;
+        }
+        p {
+            margin: 0 0 1rem 0;
+            font-size: 0.9rem;
+            line-height: 1.5;
+            color: #a1a1aa;
+        }
+        pre {
+            margin: 0;
+            padding: 0.875rem 1rem;
+            background: rgba(9, 9, 11, 0.8);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 10px;
+            font-family: ui-monospace, Consolas, monospace;
+            font-size: 0.8rem;
+            line-height: 1.45;
+            color: #fca5a5;
+            white-space: pre-wrap;
+            word-break: break-word;
+            user-select: text;
+            -webkit-user-select: text;
+        }
+    </style>
+</head>
+<body>
+    <main class="card" role="alert">
+        <div class="eyebrow">Error de arranque</div>
+        <h1>No se pudo iniciar KameHouse</h1>
+        <p>El servidor local no respondió correctamente. Puedes copiar el detalle para diagnosticar el problema:</p>
+        <pre id="crash-message">Error desconocido al iniciar el servidor.</pre>
+    </main>
+    <script>
+        window.setCrashMessage = function (msg) {
+            var el = document.getElementById("crash-message");
+            if (el && typeof msg === "string" && msg.trim()) {
+                el.textContent = msg;
+            }
+        };
+        if (location.hash.length > 1) {
+            try {
+                window.setCrashMessage(decodeURIComponent(location.hash.slice(1)));
+            } catch (e) {}
+        }
+    </script>
+</body>
+</html>

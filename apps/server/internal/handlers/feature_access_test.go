@@ -20,7 +20,6 @@ func TestFeatureRestrictionsCoverSettingsReadsAndLogExport(t *testing.T) {
 	}{
 		{core.ViewSettings, http.MethodGet, "/api/v1/settings", 403},
 		{core.ViewSettings, http.MethodHead, "/api/v1/settings", 403},
-		{core.ViewSettings, http.MethodGet, "/api/v1/mediastream/settings", 403},
 		{core.ViewLogs, http.MethodGet, "/api/v1/report", 403},
 		{core.UpdateSettings, http.MethodGet, "/api/v1/settings", 200},
 		{core.UpdateSettings, http.MethodPatch, "/api/v1/settings", 403},

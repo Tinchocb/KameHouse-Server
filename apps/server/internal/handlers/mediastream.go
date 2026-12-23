@@ -7,12 +7,14 @@ import (
 	"kamehouse/internal/api/jikan"
 	"kamehouse/internal/database/db"
 	"kamehouse/internal/database/models"
+	"kamehouse/internal/database/models/dto"
 	"kamehouse/internal/events"
 	"kamehouse/internal/mediastream"
 	"kamehouse/internal/util"
 	"kamehouse/internal/util/ffmpegutil"
 	"kamehouse/internal/util/resourcebudget"
 	"kamehouse/internal/util/result"
+	"math"
 	"net/http"
 	"os"
 	"strconv"
@@ -63,9 +65,19 @@ func (h *Handler) HandleRequestMediastreamMediaContainer(c echo.Context) error {
 		return h.RespondWithCodeError(c, http.StatusBadRequest, errors.New("remote URLs are not allowed for local playback"))
 	}
 
+	// Completar la preferencia de audio desde la base si el cliente no la envió, para
+	// que el servidor decida Direct Play sobre la pista que realmente escuchará el usuario
+	// (p. ej. Super Hero con FLAC latino o Daima con FLAC japonés). Solo cuando caps != nil:
+	// nil se reserva a clientes legacy y cambios forzados a HLS.
+	// Si la petición resulta lenta, el log dice cuánto tardó cada paso (ver requestSteps).
+	steps := newRequestSteps()
+	defer steps.logIfSlow(c.Request().Context(), h.App.Logger, "mediastream: petición de reproducción lenta", b.Path)
+	effectiveCaps := h.enrichCapsWithAudioPreference(c.Request().Context(), b.Path, b.ClientCapabilities)
+	steps.done("audio_pref")
+
 	if strings.HasPrefix(b.Path, "gdrive://") {
 		resourcebudget.Shared.NotePlayback()
-		return h.requestDriveMediaContainer(c, b.Path, b.StreamType, b.ClientID, b.Force, b.ClientCapabilities)
+		return h.requestDriveMediaContainer(c, b.Path, b.StreamType, b.ClientID, b.Force, effectiveCaps, steps)
 	}
 
 	// Prevent path traversal: ensure the file is within configured library directories
@@ -88,6 +100,7 @@ func (h *Handler) HandleRequestMediastreamMediaContainer(c echo.Context) error {
 	if _, err := os.Stat(b.Path); os.IsNotExist(err) {
 		return h.RespondWithCodeError(c, http.StatusNotFound, errors.New("media file not found"))
 	}
+	steps.done("library_check")
 
 	var mediaContainer *mediastream.MediaContainer
 	resourcebudget.Shared.NotePlayback()
@@ -95,24 +108,25 @@ func (h *Handler) HandleRequestMediastreamMediaContainer(c echo.Context) error {
 
 	switch b.StreamType {
 	case mediastream.StreamTypeDirect:
-		mediaContainer, err = h.App.MediastreamRepository.RequestDirectPlay(b.Path, b.ClientID, b.ClientCapabilities)
+		mediaContainer, err = h.App.MediastreamRepository.RequestDirectPlay(b.Path, b.ClientID, effectiveCaps)
 	case mediastream.StreamTypeTranscode:
 		if h.App.MediastreamRepository.DirectPlayOnly() {
 			// Solo directo: el pedido de transcode se sirve directo; el encoder nunca arranca.
-			mediaContainer, err = h.App.MediastreamRepository.RequestDirectPlay(b.Path, b.ClientID, b.ClientCapabilities)
+			mediaContainer, err = h.App.MediastreamRepository.RequestDirectPlay(b.Path, b.ClientID, effectiveCaps)
 		} else {
-			mediaContainer, err = h.App.MediastreamRepository.RequestTranscodeStream(b.Path, b.ClientID, b.Force, b.ClientCapabilities)
+			mediaContainer, err = h.App.MediastreamRepository.RequestTranscodeStream(b.Path, b.ClientID, b.Force, effectiveCaps)
 		}
 	case mediastream.StreamTypeOptimized:
 		if h.App.MediastreamRepository.DirectPlayOnly() {
 			// Solo original: optimized (HLS pre-transcodificado) tampoco se sirve; se queda en directo.
-			mediaContainer, err = h.App.MediastreamRepository.RequestDirectPlay(b.Path, b.ClientID, b.ClientCapabilities)
+			mediaContainer, err = h.App.MediastreamRepository.RequestDirectPlay(b.Path, b.ClientID, effectiveCaps)
 		} else {
 			mediaContainer, err = h.App.MediastreamRepository.RequestOptimizedStream(b.Path, b.ClientID)
 		}
 	default:
 		err = fmt.Errorf("stream type %s not implemented", b.StreamType)
 	}
+	steps.done("stream")
 	if err != nil {
 		// Errores tipados del transcoder: el cliente los distingue por código, no por el texto
 		if errors.Is(err, mediastream.ErrTranscodeDisabled) || errors.Is(err, mediastream.ErrDirectOnly) {
@@ -123,8 +137,40 @@ func (h *Handler) HandleRequestMediastreamMediaContainer(c echo.Context) error {
 
 	// Copia con los subtítulos externos (archivos .srt/.ass junto al video) sumados.
 	mediaContainer = h.withExternalSubtitles(mediaContainer, b.Path)
+	steps.done("external_subtitles")
 	h.signStreamURL(mediaContainer)
 	return h.RespondWithData(c, mediaContainer)
+}
+
+func (h *Handler) enrichCapsWithAudioPreference(ctx context.Context, path string, caps *mediastream.ClientCapabilities) *mediastream.ClientCapabilities {
+	if caps == nil || caps.PreferredAudioProfile != "" || caps.PreferredAudioLang != "" || h.App == nil || h.App.Database == nil {
+		return caps
+	}
+	profile := ""
+	var lf models.LocalFile
+	if err := h.App.Database.Gorm().WithContext(ctx).Select("library_media_id, media_id").Where("path = ?", path).First(&lf).Error; err == nil {
+		mediaID := int(lf.LibraryMediaId)
+		if mediaID == 0 {
+			mediaID = lf.MediaID
+		}
+		if mediaID > 0 {
+			var pref models.MediaAudioPreference
+			if err := h.App.Database.Gorm().WithContext(ctx).Where("media_id = ?", mediaID).First(&pref).Error; err == nil && pref.AudioProfile != "" && pref.AudioProfile != "auto" {
+				profile = pref.AudioProfile
+			}
+		}
+	}
+	if profile == "" {
+		if settings, err := h.App.Database.GetSettings(); err == nil && settings != nil {
+			profile = settings.Library.PreferredAudioProfile
+		}
+	}
+	if profile == "" || profile == "auto" {
+		return caps
+	}
+	cp := *caps
+	cp.PreferredAudioProfile = profile
+	return &cp
 }
 
 func (h *Handler) signStreamURL(mediaContainer *mediastream.MediaContainer) {
@@ -171,8 +217,11 @@ func (h *Handler) HandlePreloadMediastreamMediaContainer(c echo.Context) error {
 		return h.RespondWithCodeError(c, http.StatusBadRequest, errors.New("remote URLs are not allowed for local playback"))
 	}
 	if strings.HasPrefix(b.Path, "gdrive://") {
-		// El calentamiento de sesión sólo sirve a rutas locales (WarmTranscodeSession no
-		// abre gdrive://): aquí no hay nada que calentar, y no arrancar el encoder por ello.
+		// En Direct Play (preload de ficha/hover) calentamos en segundo plano solo metadatos,
+		// cabecera/Cues en la caché de bloques y subtítulos — nunca arrancamos el encoder.
+		if !b.WarmOnly && b.StreamType == mediastream.StreamTypeDirect {
+			h.preloadDriveDirect(b.Path)
+		}
 		return h.RespondWithData(c, true)
 	}
 	// Prevent path traversal: ensure the file is within configured library directories
@@ -356,21 +405,51 @@ func (h *Handler) HandleGetEpisodeSkipTimes(c echo.Context) error {
 
 	skipTime, found := findSkipTimeForEpisode(siblings, episodeNum)
 	if found {
-		return h.RespondWithData(c, skipTime)
+		normalized := normalizeSkipTimeOpRecap(*skipTime)
+		var epDur float64
+		if normalized.Source != "manual" && normalized.EdOffset > 0 {
+			epDur = h.episodeDurations(mediaId)[episodeNum]
+		}
+		if shouldTriggerOpportunisticSkipScan(&normalized, epDur) {
+			h.triggerOpportunisticSkipScan(mediaId)
+		}
+		return h.RespondWithData(c, &normalized)
 	}
 
-	// Trigger oportunista: si no hay marcas para este episodio, lanzamos
-	// un scan de detección en segundo plano (una sola vez por serie por run
-	// del servidor). El request actual sigue respondiendo con la heurística
-	// fill-forward de abajo; cuando el scan termina emite invalidate-queries
-	// y el cliente refetchea.
-	//
-	// Gates (en orden, para no "gastar" el intento único si decidimos no
-	// escanear): (1) el detector existe, (2) el setting está habilitado,
-	// (3) no hay ya un scan en curso, (4) no hay un transcode activo — el
-	// fingerprinting compite por CPU/IO con el transcode en tiempo real, así
-	// que si el usuario está transcodeando, diferimos (se reintenta en el
-	// próximo episodio sin marcas). Solo entonces marcamos attempted.
+	h.triggerOpportunisticSkipScan(mediaId)
+
+	// Phase 5: Fill-forward heuristic (look back up to 3 episodes)
+	heuristic := fillForwardHeuristicWithDurations(siblings, episodeNum, h.episodeDurations(mediaId))
+	if heuristic != nil {
+		return h.RespondWithData(c, heuristic)
+	}
+
+	return h.RespondWithData(c, nil)
+}
+
+func shouldTriggerOpportunisticSkipScan(st *models.EpisodeSkipTime, duration ...float64) bool {
+	if st == nil || st.Source == "manual" {
+		return false
+	}
+	if st.EdOffset <= 0 {
+		return true
+	}
+	if st.OpEnd <= 0 && st.Source != "propagated" {
+		return true
+	}
+	if len(duration) > 0 && duration[0] > 0 && st.EdOffset >= duration[0] {
+		return true
+	}
+	if st.Source == "heuristic" {
+		return true
+	}
+	return (st.Source == "aniskip" || st.Source == "animethemes") && (st.RecapEnd == 0 || st.PreviewEnd == 0)
+}
+
+func (h *Handler) triggerOpportunisticSkipScan(mediaId int) {
+	// Trigger oportunista: si no hay marcas para este episodio (o la fila es propagada
+	// incompleta), lanzamos un scan de detección en segundo plano (una sola vez por serie
+	// por run del servidor). Cuando termina invalida skipTimesCache y emite invalidate-queries.
 	if d := h.App.SkipDetector; d != nil && h.autoDetectSkipTimesEnabled() && !d.IsScanning(mediaId) && !h.transcodeActive() && d.MarkAttemptedOnce(mediaId) {
 		go func(id int) {
 			defer func() {
@@ -378,7 +457,7 @@ func (h *Handler) HandleGetEpisodeSkipTimes(c echo.Context) error {
 					h.App.Logger.Error().Interface("panic", r).Int("mediaId", id).Msg("mediastream: panic in opportunistic skip-time scan")
 				}
 			}()
-			ctx, cancel := context.WithTimeout(h.App.ShutdownCtx(), 30*time.Minute)
+			ctx, cancel := context.WithTimeout(h.App.ShutdownCtx(), 45*time.Minute)
 			defer cancel()
 			if err := d.ScanSeries(ctx, id); err != nil {
 				h.App.Logger.Debug().Err(err).Int("mediaId", id).Msg("mediastream: scan oportunista de skip times falló")
@@ -386,14 +465,32 @@ func (h *Handler) HandleGetEpisodeSkipTimes(c echo.Context) error {
 			}
 		}(mediaId)
 	}
+}
 
-	// Phase 5: Fill-forward heuristic (look back up to 3 episodes)
-	heuristic := fillForwardHeuristic(siblings, episodeNum)
-	if heuristic != nil {
-		return h.RespondWithData(c, heuristic)
+func (h *Handler) episodeDurations(mediaId int) map[int]float64 {
+	if h.App == nil || h.App.Database == nil {
+		return nil
 	}
-
-	return h.RespondWithData(c, nil)
+	lfs, err := db.GetLocalFilesByMediaID(h.App.Database, mediaId)
+	if err != nil || len(lfs) == 0 {
+		return nil
+	}
+	out := make(map[int]float64, len(lfs))
+	for _, lf := range lfs {
+		if lf == nil || lf.GetType() == dto.LocalFileTypeSpecial || lf.GetType() == dto.LocalFileTypeNC {
+			continue
+		}
+		epNum := lf.GetEpisodeNumber()
+		if epNum <= 0 || lf.TechnicalInfo == nil {
+			continue
+		}
+		if dur := lf.TechnicalInfo.Duration.Seconds(); dur > 0 {
+			if _, exists := out[epNum]; !exists {
+				out[epNum] = dur
+			}
+		}
+	}
+	return out
 }
 
 func (h *Handler) getOrLoadSkipTimes(mediaId int) []models.EpisodeSkipTime {
@@ -410,6 +507,195 @@ func (h *Handler) getOrLoadSkipTimes(mediaId int) []models.EpisodeSkipTime {
 	return siblings
 }
 
+// isBogusCommunityRecap discards mid-episode or implausibly long community
+// (aniskip) recaps (e.g. DBS E001 143.33–233.33s after an OP ending at ~85s),
+// ensuring Web, TV, and Mobile clients never auto-skip mid-episode.
+func isBogusCommunityRecap(st models.EpisodeSkipTime) bool {
+	if st.Source != "aniskip" || st.RecapEnd <= st.RecapStart || st.RecapEnd <= 0 {
+		return false
+	}
+	if st.RecapStart > 300.0 || st.RecapEnd-st.RecapStart > 240.0 {
+		return true
+	}
+	if st.OpEnd > st.OpStart && st.OpEnd > 0 && st.RecapStart-st.OpEnd > 45.0 {
+		return true
+	}
+	return false
+}
+
+// normalizeSkipTimeOpRecap trims or drops contradictory OP/Recap overlaps and
+// bogus community recaps on a value copy without mutating the cached siblings slice.
+func normalizeSkipTimeOpRecap(st models.EpisodeSkipTime) models.EpisodeSkipTime {
+	if isBogusCommunityRecap(st) {
+		st.RecapStart = 0
+		st.RecapEnd = 0
+		return st
+	}
+	if st.OpEnd <= 0 || st.RecapEnd <= 0 || st.RecapEnd <= st.RecapStart || st.OpEnd <= st.OpStart {
+		return st
+	}
+	if st.RecapStart >= st.OpStart && st.RecapEnd <= st.OpEnd {
+		st.RecapStart = 0
+		st.RecapEnd = 0
+		return st
+	}
+	if st.RecapStart < st.OpStart && st.RecapEnd > st.OpEnd {
+		postLen := st.RecapEnd - st.OpEnd
+		preLen := st.OpStart - st.RecapStart
+		if postLen >= preLen && postLen >= 1.0 {
+			st.RecapStart = st.OpEnd
+		} else if preLen >= 1.0 {
+			st.RecapEnd = st.OpStart
+		} else {
+			st.RecapStart = 0
+			st.RecapEnd = 0
+		}
+		if isBogusCommunityRecap(st) {
+			st.RecapStart = 0
+			st.RecapEnd = 0
+		}
+		return st
+	}
+	if st.RecapStart >= st.OpStart && st.RecapStart < st.OpEnd && st.RecapEnd > st.OpEnd {
+		if st.RecapEnd-st.OpEnd < 1.0 {
+			st.RecapStart = 0
+			st.RecapEnd = 0
+		} else {
+			st.RecapStart = st.OpEnd
+		}
+		if isBogusCommunityRecap(st) {
+			st.RecapStart = 0
+			st.RecapEnd = 0
+		}
+		return st
+	}
+	if st.RecapStart < st.OpStart && st.RecapEnd > st.OpStart && st.RecapEnd <= st.OpEnd {
+		if st.OpStart-st.RecapStart < 1.0 {
+			st.RecapStart = 0
+			st.RecapEnd = 0
+		} else {
+			st.RecapEnd = st.OpStart
+		}
+		if isBogusCommunityRecap(st) {
+			st.RecapStart = 0
+			st.RecapEnd = 0
+		}
+		return st
+	}
+	return st
+}
+
+func isFileMeasuredSkipRow(st *models.EpisodeSkipTime) bool {
+	if st == nil {
+		return false
+	}
+	switch st.Source {
+	case "animethemes", "fpcross":
+		return true
+	case "subtitle":
+		return st.Confidence >= 0.75
+	default:
+		return false
+	}
+}
+
+func isLowerTrustSkipSource(source string) bool {
+	switch source {
+	case "", "aniskip", "propagated", "heuristic", "legacy":
+		return true
+	default:
+		return false
+	}
+}
+
+// mergeIncomingSkipTime merges a client POST against any existing row so that
+// non-manual saves (e.g. AniSkip caching from Web/TV) never clobber manual or
+// file-measured marks and never wipe out existing Recap/Preview fields when omitted.
+func mergeIncomingSkipTime(existing *models.EpisodeSkipTime, incoming models.EpisodeSkipTime) (models.EpisodeSkipTime, bool) {
+	incoming = normalizeSkipTimeOpRecap(incoming)
+	if existing == nil {
+		return incoming, true
+	}
+	if incoming.Source == "manual" {
+		return incoming, true
+	}
+	if existing.Source == "manual" {
+		return *existing, false
+	}
+
+	if isFileMeasuredSkipRow(existing) && isLowerTrustSkipSource(incoming.Source) {
+		merged := *existing
+		if merged.OpEnd <= 0 && incoming.OpEnd > incoming.OpStart {
+			merged.OpStart = incoming.OpStart
+			merged.OpEnd = incoming.OpEnd
+		}
+		if merged.EdOffset <= 0 && incoming.EdOffset > 0 {
+			merged.EdOffset = incoming.EdOffset
+			merged.EdEnd = incoming.EdEnd
+		}
+		if merged.RecapEnd <= 0 && incoming.RecapEnd > incoming.RecapStart {
+			probe := models.EpisodeSkipTime{
+				Source:     incoming.Source,
+				OpStart:    merged.OpStart,
+				OpEnd:      merged.OpEnd,
+				RecapStart: incoming.RecapStart,
+				RecapEnd:   incoming.RecapEnd,
+			}
+			if !isBogusCommunityRecap(probe) {
+				merged.RecapStart = incoming.RecapStart
+				merged.RecapEnd = incoming.RecapEnd
+			}
+		}
+		if merged.PreviewEnd <= 0 && incoming.PreviewEnd > incoming.PreviewStart {
+			if merged.EdOffset <= 0 || merged.EdEnd <= 0 || incoming.PreviewStart >= merged.EdEnd-2.0 {
+				merged.PreviewStart = incoming.PreviewStart
+				merged.PreviewEnd = incoming.PreviewEnd
+			}
+		}
+		merged = normalizeSkipTimeOpRecap(merged)
+		changed := merged.OpStart != existing.OpStart ||
+			merged.OpEnd != existing.OpEnd ||
+			merged.EdOffset != existing.EdOffset ||
+			merged.EdEnd != existing.EdEnd ||
+			merged.RecapStart != existing.RecapStart ||
+			merged.RecapEnd != existing.RecapEnd ||
+			merged.PreviewStart != existing.PreviewStart ||
+			merged.PreviewEnd != existing.PreviewEnd
+		return merged, changed
+	}
+
+	merged := incoming
+	if merged.OpEnd <= 0 && existing.OpEnd > existing.OpStart {
+		merged.OpStart = existing.OpStart
+		merged.OpEnd = existing.OpEnd
+	}
+	if merged.EdOffset <= 0 && existing.EdOffset > 0 {
+		merged.EdOffset = existing.EdOffset
+		merged.EdEnd = existing.EdEnd
+	}
+	if merged.RecapEnd <= 0 && existing.RecapEnd > existing.RecapStart {
+		probe := models.EpisodeSkipTime{
+			Source:     existing.Source,
+			OpStart:    merged.OpStart,
+			OpEnd:      merged.OpEnd,
+			RecapStart: existing.RecapStart,
+			RecapEnd:   existing.RecapEnd,
+		}
+		if !isBogusCommunityRecap(probe) {
+			merged.RecapStart = existing.RecapStart
+			merged.RecapEnd = existing.RecapEnd
+		}
+	}
+	if merged.PreviewEnd <= 0 && existing.PreviewEnd > existing.PreviewStart {
+		if merged.EdOffset <= 0 || merged.EdEnd <= 0 || existing.PreviewStart >= merged.EdEnd-2.0 {
+			merged.PreviewStart = existing.PreviewStart
+			merged.PreviewEnd = existing.PreviewEnd
+		}
+	}
+	merged = normalizeSkipTimeOpRecap(merged)
+	return merged, true
+}
+
 func findSkipTimeForEpisode(siblings []models.EpisodeSkipTime, episodeNum int) (*models.EpisodeSkipTime, bool) {
 	for i := range siblings {
 		if siblings[i].EpisodeNumber == episodeNum {
@@ -420,12 +706,23 @@ func findSkipTimeForEpisode(siblings []models.EpisodeSkipTime, episodeNum int) (
 }
 
 func fillForwardHeuristic(siblings []models.EpisodeSkipTime, episodeNum int) *models.EpisodeSkipTime {
+	return fillForwardHeuristicWithDurations(siblings, episodeNum, nil)
+}
+
+func fillForwardHeuristicWithDurations(siblings []models.EpisodeSkipTime, episodeNum int, durations map[int]float64) *models.EpisodeSkipTime {
 	if len(siblings) < 2 {
 		return nil
 	}
 
 	var matchedOp *models.EpisodeSkipTime
 	var matchedEd *models.EpisodeSkipTime
+
+	edLeadFromEnd := func(ep models.EpisodeSkipTime) (float64, bool) {
+		if dur := durations[ep.EpisodeNumber]; dur > 0 && ep.EdOffset > 0 && dur > ep.EdOffset {
+			return dur - ep.EdOffset, true
+		}
+		return 0, false
+	}
 
 	for offset := 1; offset <= 3; offset++ {
 		targetEp := episodeNum - offset
@@ -436,9 +733,13 @@ func fillForwardHeuristic(siblings []models.EpisodeSkipTime, episodeNum int) *mo
 		for i := range siblings {
 			if siblings[i].EpisodeNumber == targetEp {
 				if matchedOp == nil && siblings[i].OpEnd > 0 {
+					refDur := siblings[i].OpEnd - siblings[i].OpStart
 					validCount := 0
 					for j := range siblings {
-						if siblings[j].OpEnd > 0 && siblings[j].OpStart >= siblings[i].OpStart-2 && siblings[j].OpStart <= siblings[i].OpStart+2 {
+						if siblings[j].OpEnd > 0 &&
+							siblings[j].OpStart >= siblings[i].OpStart-2 &&
+							siblings[j].OpStart <= siblings[i].OpStart+2 &&
+							math.Abs((siblings[j].OpEnd-siblings[j].OpStart)-refDur) <= 3 {
 							validCount++
 						}
 					}
@@ -450,8 +751,20 @@ func fillForwardHeuristic(siblings []models.EpisodeSkipTime, episodeNum int) *mo
 
 				if matchedEd == nil && siblings[i].EdOffset != 0 {
 					validEdCount := 0
+					refLead, hasRefLead := edLeadFromEnd(siblings[i])
 					for j := range siblings {
-						if siblings[j].EdOffset != 0 && siblings[j].EdOffset >= siblings[i].EdOffset-3 && siblings[j].EdOffset <= siblings[i].EdOffset+3 {
+						if siblings[j].EdOffset == 0 {
+							continue
+						}
+						if hasRefLead {
+							if sibLead, ok := edLeadFromEnd(siblings[j]); ok {
+								if math.Abs(sibLead-refLead) <= 3 {
+									validEdCount++
+								}
+								continue
+							}
+						}
+						if siblings[j].EdOffset >= siblings[i].EdOffset-3 && siblings[j].EdOffset <= siblings[i].EdOffset+3 {
 							validEdCount++
 						}
 					}
@@ -478,10 +791,34 @@ func fillForwardHeuristic(siblings []models.EpisodeSkipTime, episodeNum int) *mo
 			res.OpEnd = matchedOp.OpEnd
 		}
 		if matchedEd != nil {
-			res.EdOffset = matchedEd.EdOffset
-			res.EdEnd = matchedEd.EdEnd
+			curDur := durations[episodeNum]
+			refDur := durations[matchedEd.EpisodeNumber]
+			if curDur > 0 && refDur > 0 && matchedEd.EdOffset > 0 && refDur > matchedEd.EdOffset {
+				leadFromEnd := refDur - matchedEd.EdOffset
+				if curDur > leadFromEnd {
+					res.EdOffset = curDur - leadFromEnd
+					if matchedEd.EdEnd > 0 {
+						if refDur-matchedEd.EdEnd <= 5.0 {
+							res.EdEnd = curDur
+						} else {
+							span := matchedEd.EdEnd - matchedEd.EdOffset
+							if span > 0 {
+								res.EdEnd = math.Min(curDur, res.EdOffset+span)
+							}
+						}
+					}
+				}
+			} else {
+				res.EdOffset = matchedEd.EdOffset
+				res.EdEnd = matchedEd.EdEnd
+				if curDur > 0 && res.EdEnd > curDur {
+					res.EdEnd = curDur
+				}
+			}
 		}
-		return res
+		if res.OpEnd > 0 || res.EdOffset > 0 {
+			return res
+		}
 	}
 	return nil
 }
@@ -504,6 +841,10 @@ func (h *Handler) HandleSaveEpisodeSkipTimes(c echo.Context) error {
 		OpEnd         float64 `json:"opEnd"`
 		EdOffset      float64 `json:"edOffset"`
 		EdEnd         float64 `json:"edEnd"`
+		RecapStart    float64 `json:"recapStart"`
+		RecapEnd      float64 `json:"recapEnd"`
+		PreviewStart  float64 `json:"previewStart"`
+		PreviewEnd    float64 `json:"previewEnd"`
 		Source        string  `json:"source"`
 		Confidence    float64 `json:"confidence"`
 		ApplyToSeason bool    `json:"applyToSeason"`
@@ -529,7 +870,7 @@ func (h *Handler) HandleSaveEpisodeSkipTimes(c echo.Context) error {
 	}
 
 	// D7: Validación de rangos (integridad)
-	if b.OpStart < 0 || b.OpEnd < 0 || b.EdOffset < 0 || b.EdEnd < 0 {
+	if b.OpStart < 0 || b.OpEnd < 0 || b.EdOffset < 0 || b.EdEnd < 0 || b.RecapStart < 0 || b.RecapEnd < 0 || b.PreviewStart < 0 || b.PreviewEnd < 0 {
 		return h.RespondWithCodeError(c, 400, fmt.Errorf("invalid skip times: cannot be negative"))
 	}
 	if b.OpEnd > 0 && b.OpStart >= b.OpEnd {
@@ -538,32 +879,52 @@ func (h *Handler) HandleSaveEpisodeSkipTimes(c echo.Context) error {
 	if b.EdEnd > 0 && b.EdOffset >= b.EdEnd {
 		return h.RespondWithCodeError(c, 400, fmt.Errorf("invalid skip times: ed start must be before ed end"))
 	}
+	if b.RecapEnd > 0 && b.RecapStart >= b.RecapEnd {
+		return h.RespondWithCodeError(c, 400, fmt.Errorf("invalid skip times: recap start must be before recap end"))
+	}
+	if b.PreviewEnd > 0 && b.PreviewStart >= b.PreviewEnd {
+		return h.RespondWithCodeError(c, 400, fmt.Errorf("invalid skip times: preview start must be before preview end"))
+	}
 	// Tiempos absurdos (> 10 horas)
-	if b.OpEnd > 36000 || b.EdEnd > 36000 {
+	if b.OpEnd > 36000 || b.EdEnd > 36000 || b.RecapEnd > 36000 || b.PreviewEnd > 36000 {
 		return h.RespondWithCodeError(c, 400, fmt.Errorf("invalid skip times: unreasonably large"))
 	}
 
-	// Save or update the single episode skip times
-	skipTime := models.EpisodeSkipTime{
+	// Load any existing row to protect higher-trust sources and avoid wiping Recap/Preview on partial saves.
+	var existingRow models.EpisodeSkipTime
+	var existingPtr *models.EpisodeSkipTime
+	if err := h.App.Database.Gorm().Where("media_id = ? AND episode_number = ?", mediaID, b.EpisodeNumber).First(&existingRow).Error; err == nil {
+		existingPtr = &existingRow
+	} else if !errors.Is(err, gorm.ErrRecordNotFound) {
+		return h.RespondWithError(c, err)
+	}
+
+	incoming := models.EpisodeSkipTime{
 		MediaID:       mediaID,
 		EpisodeNumber: b.EpisodeNumber,
 		OpStart:       b.OpStart,
 		OpEnd:         b.OpEnd,
 		EdOffset:      b.EdOffset,
 		EdEnd:         b.EdEnd,
+		RecapStart:    b.RecapStart,
+		RecapEnd:      b.RecapEnd,
+		PreviewStart:  b.PreviewStart,
+		PreviewEnd:    b.PreviewEnd,
 		Source:        b.Source,
 		Confidence:    b.Confidence,
 	}
 
-	err := h.App.Database.Gorm().Clauses(clause.OnConflict{
-		Columns:   []clause.Column{{Name: "media_id"}, {Name: "episode_number"}},
-		DoUpdates: clause.AssignmentColumns([]string{"op_start", "op_end", "ed_offset", "ed_end", "source", "confidence"}),
-	}).Create(&skipTime).Error
-	if err != nil {
-		return h.RespondWithError(c, err)
+	skipTime, shouldWrite := mergeIncomingSkipTime(existingPtr, incoming)
+	if shouldWrite {
+		err := h.App.Database.Gorm().Clauses(clause.OnConflict{
+			Columns:   []clause.Column{{Name: "media_id"}, {Name: "episode_number"}},
+			DoUpdates: clause.AssignmentColumns([]string{"op_start", "op_end", "ed_offset", "ed_end", "recap_start", "recap_end", "preview_start", "preview_end", "source", "confidence"}),
+		}).Create(&skipTime).Error
+		if err != nil {
+			return h.RespondWithError(c, err)
+		}
+		invalidateSkipTimesCache(mediaID)
 	}
-
-	invalidateSkipTimesCache(mediaID)
 
 	// Propagate if requested
 	episodesUpdated := 0
@@ -577,11 +938,21 @@ func (h *Handler) HandleSaveEpisodeSkipTimes(c echo.Context) error {
 	if b.ApplyToSeason && b.Source != "heuristic" && b.Confidence > 0 {
 		episodes, err := h.skipTimeSeasonEpisodes(c.Request().Context(), mediaID, b.EpisodeNumber)
 		if err == nil {
+			var existingSiblings []models.EpisodeSkipTime
+			existingByEp := make(map[int]models.EpisodeSkipTime)
+			if qerr := h.App.Database.Gorm().Where("media_id = ?", mediaID).Find(&existingSiblings).Error; qerr == nil {
+				for _, s := range existingSiblings {
+					existingByEp[s.EpisodeNumber] = s
+				}
+			}
 			var skipTimes []models.EpisodeSkipTime
 			for _, ep := range episodes {
 				number := skipTimeEpisodeNumber(ep)
 				if number == b.EpisodeNumber {
 					continue // skip the current one
+				}
+				if ex, hasEx := existingByEp[number]; hasEx && (ex.Source == "manual" || isFileMeasuredSkipRow(&ex)) {
+					continue // never overwrite manual or file-measured episodes with propagated OP
 				}
 				skipTimes = append(skipTimes, models.EpisodeSkipTime{
 					MediaID:       mediaID,
@@ -684,11 +1055,10 @@ func (h *Handler) autoDetectSkipTimesEnabled() bool {
 // considera. Ante cualquier duda (repo no inicializado) devolvemos false para no
 // bloquear la detección.
 func (h *Handler) transcodeActive() bool {
-	repo := h.App.MediastreamRepository
-	if repo == nil || !repo.TranscoderIsInitialized() {
+	if h == nil || h.App == nil || h.App.MediastreamRepository == nil {
 		return false
 	}
-	return len(repo.ActiveVideoFileHashes()) > 0
+	return h.App.MediastreamRepository.HasActiveTranscode()
 }
 
 // HandleScanEpisodeSkipTimes triggers a background scan to detect skip times for a series.
@@ -724,7 +1094,7 @@ func (h *Handler) HandleScanEpisodeSkipTimes(c echo.Context) error {
 				h.App.Logger.Error().Interface("panic", r).Int("mediaId", b.MediaID).Msg("mediastream: panic in auto skip-time scan")
 			}
 		}()
-		ctx, cancel := context.WithTimeout(h.App.ShutdownCtx(), 30*time.Minute)
+		ctx, cancel := context.WithTimeout(h.App.ShutdownCtx(), 45*time.Minute)
 		defer cancel()
 		if err := detector.ScanSeries(ctx, b.MediaID); err != nil {
 			h.App.Logger.Error().Err(err).Int("mediaId", b.MediaID).Msg("mediastream: auto skip-time scan failed")
@@ -766,6 +1136,57 @@ func (h *Handler) HandleScanAllSkipTimes(c echo.Context) error {
 	return h.RespondWithData(c, map[string]any{"ok": true, "message": "Library scan started"})
 }
 
+// HandleDiagnoseSkipTimes runs subtitle-based skip detection in dry-run mode and returns explainable diagnostics.
+//
+//	@summary diagnose skip times from subtitles.
+//	@desc Analyzes subtitles (external, cached, or MKV cue windows) for OP, Recap, ED, and Preview without modifying the database.
+//	@returns []skipdetect.EpisodeDiagnosis
+//	@route /api/v1/mediastream/skip-times/diagnose [GET]
+func (h *Handler) HandleDiagnoseSkipTimes(c echo.Context) error {
+	mediaIdStr := c.QueryParam("mediaId")
+	malIdStr := c.QueryParam("malId")
+	episodeNumStr := c.QueryParam("episodeNumber")
+
+	var mediaId, malId, episodeNum int
+	if mediaIdStr != "" {
+		if v, err := strconv.Atoi(mediaIdStr); err == nil && v > 0 {
+			mediaId = v
+		}
+	}
+	if malIdStr != "" {
+		if v, err := strconv.Atoi(malIdStr); err == nil && v > 0 {
+			malId = v
+		}
+	}
+	if episodeNumStr != "" {
+		if v, err := strconv.Atoi(episodeNumStr); err == nil && v > 0 {
+			episodeNum = v
+		}
+	}
+
+	if mediaId == 0 && malId > 0 {
+		var err error
+		mediaId, err = db.ResolvePublicMediaIDByMAL(h.App.Database, malId)
+		if err != nil {
+			return h.RespondWithError(c, err)
+		}
+	}
+	if mediaId <= 0 {
+		return h.RespondWithCodeError(c, http.StatusBadRequest, errors.New("invalid mediaId or malId"))
+	}
+
+	detector := h.App.SkipDetector
+	if detector == nil {
+		return h.RespondWithError(c, fmt.Errorf("skip detector is not initialized yet"))
+	}
+
+	diags, err := detector.DiagnoseSeries(c.Request().Context(), mediaId, episodeNum)
+	if err != nil {
+		return h.RespondWithError(c, err)
+	}
+	return h.RespondWithData(c, diags)
+}
+
 // HandleResolveMAL resolves a media's MAL ID dynamically.
 //
 //	@summary resolve MAL ID.
@@ -794,12 +1215,14 @@ func (h *Handler) HandleResolveMAL(c echo.Context) error {
 	lm := *lmPtr
 	// Deterministic TMDB→MAL map for the Dragon Ball franchise.
 	// Authoritative and offline (no Jikan dependency): it wins even over a stored
-	// myanimelist_id, so a wrong non-zero id (not just 0) is corrected for these 5 series.
+	// myanimelist_id, so a wrong non-zero id (not just 0) is corrected for these 6 series.
 	// TMDB IDs match dragonBallArcs in internal/library/anime/intelligence.go.
 	var dragonBallMalMap = map[int]int{
 		12609:  223,   // Dragon Ball
 		12971:  813,   // Dragon Ball Z
 		12697:  225,   // Dragon Ball GT
+		61709:  6033,  // Dragon Ball Z Kai
+		42705:  6033,  // Dragon Ball Z Kai (alt TMDB id)
 		62715:  30694, // Dragon Ball Super
 		236994: 56894, // Dragon Ball Daima
 	}
@@ -877,6 +1300,9 @@ func (h *Handler) HandleGetFFmpegStatus(c echo.Context) error {
 //	@desc Downloads and extracts ffmpeg and ffprobe into cache/bin directory.
 //	@route /api/v1/mediastream/ffmpeg/install [POST]
 func (h *Handler) HandleInstallFFmpeg(c echo.Context) error {
+	if h.App.Cloud.Enabled {
+		return echo.NewHTTPError(http.StatusNotFound, "la instalación de ffmpeg no está disponible en modo nube")
+	}
 	go func() {
 		defer func() {
 			if r := recover(); r != nil {

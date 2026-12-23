@@ -73,16 +73,21 @@
             var perf = readStore("kamehouse-performance-settings") || {};
             var visual = app.themeVisual || ui.themeVisual || {};
             var eco = perf.performanceProfile === "eco";
-            var mode = "era";
-            var era = visual.themeEra && visual.themeEra.indexOf("era-") === 0 ? visual.themeEra : "era-universe";
+            var isMinimalist = visual.themeMode === "classic-minimalist";
+            var mode = isMinimalist ? "classic" : "era";
+            var era = isMinimalist
+                ? "classic"
+                : (visual.themeEra && visual.themeEra.indexOf("era-") === 0 ? visual.themeEra : "era-universe");
             var blurOff = visual.themeEnableBlurringEffects === false;
-            var flat = eco || blurOff;
-            var liquid = !flat && !eco && (mode === "era" ? visual.themeEnableLiquidGlass !== false : false);
+            var flat = isMinimalist || eco || blurOff;
+            // TODO(liquid-glass): desactivado temporalmente hasta desarrollar la refracción Liquid Glass.
+            // var liquid = !flat && !eco && (mode === "era" ? visual.themeEnableLiquidGlass !== false : false);
             var html = document.documentElement;
             html.dataset.mode = mode;
             html.dataset.theme = era;
+            if (isMinimalist) html.dataset.uiStyle = "classic-minimalist";
             if (flat) html.dataset.flat = "true";
-            if (liquid) html.dataset.liquid = "true";
+            // if (liquid) html.dataset.liquid = "true";
             if (visual.themeEnableSidebarGradient === true) html.dataset.sidebargradient = "true";
             if (visual.themeEnableCinematicGrain === true) html.dataset.grain = "true";
             var path = window.location.pathname;
@@ -147,6 +152,7 @@
         }
         html { background-color: #09090b; }
         html[data-mode="classic"] { background-color: #09090b; }
+        html[data-ui-style="classic-minimalist"] { background-color: #08080A; }
         body { margin: 0; background: transparent; -webkit-font-smoothing: antialiased; }
         /* Anillo de siete esferas del dragón (1 a 7 estrellas, PNG en public/icons/dragon-balls):
            se encienden y apagan todas a la vez, en círculo, como al invocar a Shenlong. */

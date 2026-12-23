@@ -22,7 +22,7 @@ func NewEchoApp(app *App, webFS *embed.FS) *echo.Echo {
 	// No hay reverse proxy delante: la IP del cliente es la del socket. Sin
 	// esto c.RealIP() lee X-Forwarded-For y el rate limit y los chequeos de
 	// loopback se evaden con una cabecera.
-	e.IPExtractor = echo.ExtractIPDirect()
+	e.IPExtractor = newClientIPExtractor(app.Cloud)
 	// Errores internos de net/http (TLS, conexiones rotas…) al log de la app,
 	// para que lleguen a los archivos de log y al informe de diagnóstico.
 	e.StdLogger = log.New(app.Logger.With().Str("module", "http").Logger(), "", 0)
@@ -62,7 +62,6 @@ func NewEchoApp(app *App, webFS *embed.FS) *echo.Echo {
 		Skipper: func(c echo.Context) bool {
 			cURL := c.Request().URL
 			if strings.HasPrefix(cURL.RequestURI(), "/api") ||
-				strings.HasPrefix(cURL.RequestURI(), "/events") ||
 				strings.HasPrefix(cURL.RequestURI(), "/assets") {
 				return true
 			}

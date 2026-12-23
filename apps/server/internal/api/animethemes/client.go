@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -25,28 +26,36 @@ import (
 )
 
 const (
-	cacheProvider = "animethemes"
-	cacheTTLHit   = 30 * 24 * time.Hour // themes encontrados: 30 días
-	cacheTTLMiss  = 7 * 24 * time.Hour  // series sin datos: 7 días (evita golpear el API en cada scan)
-	baseURL       = "https://api.animethemes.moe"
+	cacheProvider  = "animethemes"
+	cacheTTLHit    = 30 * 24 * time.Hour // themes encontrados: 30 días
+	cacheTTLMiss   = 7 * 24 * time.Hour  // series sin datos: 7 días (evita golpear el API en cada scan)
+	defaultBaseURL = "https://api.animethemes.moe"
+	userAgent      = "KameHouse/1.0"
+	httpTimeout    = 25 * time.Second
+	maxRetries     = 3
+	maxRetryAfter  = 30 * time.Second
 )
 
 // Client consulta AnimeThemes con rate limiting y cache persistente en la DB.
 type Client struct {
-	logger     *zerolog.Logger
-	httpClient *http.Client
-	db         *db.Database
-	limiter    *limiter.Limiter
+	logger         *zerolog.Logger
+	httpClient     *http.Client
+	db             *db.Database
+	limiter        *limiter.Limiter
+	baseURL        string
+	retryBaseDelay time.Duration
 }
 
 // NewClient construye el cliente. db se usa para la cache persistente de themes.
 func NewClient(logger *zerolog.Logger, database *db.Database) *Client {
 	return &Client{
 		logger:     logger,
-		httpClient: httputil.NewFastClient(),
+		httpClient: httputil.NewClientWithTimeout(httpTimeout),
 		db:         database,
 		// AnimeThemes tolera ~90 req/min anónimo; 1 req/s es cortés de sobra.
-		limiter: limiter.NewLimiter(time.Second, 1),
+		limiter:        limiter.NewLimiter(time.Second, 1),
+		baseURL:        defaultBaseURL,
+		retryBaseDelay: time.Second,
 	}
 }
 
@@ -116,46 +125,137 @@ func (c *Client) GetThemesByMALID(ctx context.Context, malID int) ([]skipdetect.
 	return themes, nil
 }
 
-func (c *Client) fetchThemes(ctx context.Context, malID int) ([]skipdetect.Theme, error) {
-	// filter[has]=resources es CLAVE: sin él, filter[external_id] se ignora y el
-	// API devuelve el catálogo entero.
-	url := fmt.Sprintf(
-		"%s/anime?filter%%5Bhas%%5D=resources&filter%%5Bsite%%5D=MyAnimeList&filter%%5Bexternal_id%%5D=%d&include=animethemes.animethemeentries.videos.audio,animethemes.group",
-		baseURL, malID,
-	)
+func isRetryableStatus(code int) bool {
+	switch code {
+	case http.StatusTooManyRequests,
+		http.StatusBadGateway,
+		http.StatusServiceUnavailable,
+		http.StatusGatewayTimeout:
+		return true
+	default:
+		return false
+	}
+}
 
-	var resp *http.Response
-	var lastErr error
-	for attempt := 0; attempt < 3; attempt++ {
-		if err := c.limiter.Wait(ctx); err != nil {
-			return nil, err
+func parseRetryAfter(val string, now time.Time) (time.Duration, bool) {
+	val = strings.TrimSpace(val)
+	if val == "" {
+		return 0, false
+	}
+	if secs, err := strconv.Atoi(val); err == nil {
+		if secs <= 0 {
+			return 0, true
 		}
-		req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+		d := time.Duration(secs) * time.Second
+		if d > maxRetryAfter {
+			d = maxRetryAfter
+		}
+		return d, true
+	}
+	if t, err := http.ParseTime(val); err == nil {
+		d := t.Sub(now)
+		if d < 0 {
+			return 0, true
+		}
+		if d > maxRetryAfter {
+			d = maxRetryAfter
+		}
+		return d, true
+	}
+	return 0, false
+}
+
+func (c *Client) retryDelay(attempt int, resp *http.Response) time.Duration {
+	if resp != nil {
+		if d, ok := parseRetryAfter(resp.Header.Get("Retry-After"), time.Now()); ok {
+			return d
+		}
+	}
+	base := c.retryBaseDelay
+	if base <= 0 {
+		base = time.Second
+	}
+	d := base << uint(attempt)
+	if d > maxRetryAfter {
+		d = maxRetryAfter
+	}
+	return d
+}
+
+func (c *Client) doWithRetry(ctx context.Context, reqURL, accept string) (*http.Response, error) {
+	var lastErr error
+	var lastStatus int
+	for attempt := 0; attempt <= maxRetries; attempt++ {
+		if c.limiter != nil {
+			if err := c.limiter.Wait(ctx); err != nil {
+				return nil, err
+			}
+		}
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, reqURL, nil)
 		if err != nil {
 			return nil, err
 		}
-		req.Header.Set("Accept", "application/json")
-
-		resp, lastErr = c.httpClient.Do(req)
-		if lastErr != nil {
-			continue
+		req.Header.Set("User-Agent", userAgent)
+		if accept != "" {
+			req.Header.Set("Accept", accept)
 		}
-		if resp.StatusCode == http.StatusTooManyRequests {
-			resp.Body.Close()
+
+		resp, err := c.httpClient.Do(req)
+		if err != nil {
+			lastErr = err
+			if ctx.Err() != nil || attempt == maxRetries {
+				return nil, lastErr
+			}
+			wait := c.retryDelay(attempt, nil)
 			select {
 			case <-ctx.Done():
 				return nil, ctx.Err()
-			case <-time.After(2 * time.Second):
+			case <-time.After(wait):
 			}
 			continue
 		}
-		break
+
+		if isRetryableStatus(resp.StatusCode) {
+			lastStatus = resp.StatusCode
+			wait := c.retryDelay(attempt, resp)
+			resp.Body.Close()
+			if attempt == maxRetries {
+				return nil, fmt.Errorf("animethemes api returned status %d", lastStatus)
+			}
+			select {
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			case <-time.After(wait):
+			}
+			continue
+		}
+
+		return resp, nil
 	}
 	if lastErr != nil {
 		return nil, lastErr
 	}
-	if resp == nil {
-		return nil, fmt.Errorf("animethemes: sin respuesta tras reintentos")
+	if lastStatus != 0 {
+		return nil, fmt.Errorf("animethemes api returned status %d", lastStatus)
+	}
+	return nil, fmt.Errorf("animethemes: sin respuesta tras reintentos")
+}
+
+func (c *Client) fetchThemes(ctx context.Context, malID int) ([]skipdetect.Theme, error) {
+	base := c.baseURL
+	if base == "" {
+		base = defaultBaseURL
+	}
+	// filter[has]=resources es CLAVE: sin él, filter[external_id] se ignora y el
+	// API devuelve el catálogo entero.
+	url := fmt.Sprintf(
+		"%s/anime?filter%%5Bhas%%5D=resources&filter%%5Bsite%%5D=MyAnimeList&filter%%5Bexternal_id%%5D=%d&include=animethemes.animethemeentries.videos.audio,animethemes.group",
+		strings.TrimRight(base, "/"), malID,
+	)
+
+	resp, err := c.doWithRetry(ctx, url, "application/json")
+	if err != nil {
+		return nil, err
 	}
 	defer resp.Body.Close()
 
@@ -254,14 +354,7 @@ func (c *Client) DownloadAudio(ctx context.Context, audioURL, destPath string) e
 		return err
 	}
 
-	if err := c.limiter.Wait(ctx); err != nil {
-		return err
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, audioURL, nil)
-	if err != nil {
-		return err
-	}
-	resp, err := c.httpClient.Do(req)
+	resp, err := c.doWithRetry(ctx, audioURL, "")
 	if err != nil {
 		return err
 	}

@@ -25,4 +25,16 @@ describe("QualitySettings", () => {
         render(<QualitySettings sources={sources} currentSourceUrl="/stream/xyz" currentSourceType="local" onSourceChange={vi.fn()} />)
         expect(activeTitles()).toHaveLength(1)
     })
+
+    it("muestra título y descripción propios en Direct Stream y conserva el fallback en transcode normal", () => {
+        const mixedSources = [
+            { type: "transcode", url: "ds.m3u8", quality: "Video original", priority: 2, title: "Direct Stream", description: "Video original, solo audio convertido" },
+            { type: "transcode", url: "tc.m3u8", quality: "Auto HLS", priority: 3, title: "Transcodificado" },
+        ] as unknown as EpisodeSource[]
+        render(<QualitySettings sources={mixedSources} currentSourceUrl="ds.m3u8" currentSourceType="transcode" onSourceChange={vi.fn()} />)
+        expect(screen.getByText("Direct Stream")).toBeInTheDocument()
+        expect(screen.getByText("Video original, solo audio convertido")).toBeInTheDocument()
+        expect(screen.getByText("Transcodificado")).toBeInTheDocument()
+        expect(screen.getByText("Convertido, con calidad adaptativa")).toBeInTheDocument()
+    })
 })

@@ -28,25 +28,22 @@ export interface RevealConfig {
     maxDelay: number
 }
 
-/** Curva ease-out fuerte del sistema (--ease-out en animation.css). */
-const REVEAL_EASING = "cubic-bezier(0.23, 1, 0.32, 1)"
+/** Curva de superficies del sistema (--ease-smooth-out en animation.css). */
+const REVEAL_EASING = "cubic-bezier(0.22, 1, 0.36, 1)"
 
 /**
- * `list`: filas de listas largas que se recorren rápido (episodios). Entrada más
- * corta y casi sin escalonado: con 520 ms y retrasos acumulados, al scrollear
- * rápido el contenido llegaba tarde y la lista se sentía lenta.
+ * `list`: filas de listas largas que se recorren rápido (episodios). Entrada corta
+ * (150 ms) y solo opacidad para no mover la fila contra el scroll.
  */
 type RevealVariant = "default" | "list"
 
 export function revealConfigForTier(tier: MotionTier, variant: RevealVariant = "default"): RevealConfig | null {
     if (tier === "off") return null
     if (variant === "list") {
-        // Solo opacidad, 200 ms: con el ascenso de 10 px y 300 ms, cada fila que entra al scrollear
-        // se movía contra el scroll y quedaba a medio fundido (~1 por cuadro durante el scroll).
-        return { y: 0, duration: 200, stagger: 0, maxDelay: 0 }
+        return { y: 0, duration: 150, stagger: 0, maxDelay: 0 }
     }
-    if (tier === "subtle") return { y: 0, duration: 320, stagger: 30, maxDelay: 180 }
-    return { y: 18, duration: 520, stagger: 45, maxDelay: 360 }
+    if (tier === "subtle") return { y: 0, duration: 250, stagger: 40, maxDelay: 160 }
+    return { y: 12, duration: 350, stagger: 40, maxDelay: 240 }
 }
 
 interface Tracked {

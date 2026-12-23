@@ -17,7 +17,7 @@ export const NAV_EXIT_MS = 110
  * decodificación de imágenes), una entrada desde 0 dejaba ver el fondo vacío ~100-200 ms: un
  * parpadeo a negro en cada navegación (medido cuadro a cuadro en Inicio → Series).
  */
-export const NAV_DIM_OPACITY = 0.6
+export const NAV_DIM_OPACITY = 0.42
 /** Por encima de esta opacidad la salida cuenta como "no se llegó a ver". */
 const EXIT_VISIBLE_BELOW = 0.98
 
@@ -51,6 +51,10 @@ export function routeShape(path: string): string {
     return path.replace(/\/\d+(?=\/|$)/g, "/:id")
 }
 
+function normalizePath(path: string): string {
+    return path.length > 1 ? path.replace(/\/+$/, "") : path
+}
+
 export function classifyNavigation(prevPath: string, nextPath: string): NavClass {
     const prevDetail = isDetailPath(prevPath)
     const nextDetail = isDetailPath(nextPath)
@@ -58,8 +62,8 @@ export function classifyNavigation(prevPath: string, nextPath: string): NavClass
     if (!prevDetail && nextDetail) return { kind: "drill-in", direction: 0 }
     // Drill-out: de una ficha de vuelta a lista o catálogo.
     if (prevDetail && !nextDetail) return { kind: "drill-out", direction: 0 }
-    const prevOrder = MAIN_TAB_ORDER[prevPath]
-    const nextOrder = MAIN_TAB_ORDER[nextPath]
+    const prevOrder = MAIN_TAB_ORDER[normalizePath(prevPath)]
+    const nextOrder = MAIN_TAB_ORDER[normalizePath(nextPath)]
     if (prevOrder !== undefined && nextOrder !== undefined && prevOrder !== nextOrder) {
         return { kind: "tab", direction: nextOrder > prevOrder ? 1 : -1 }
     }

@@ -328,15 +328,17 @@ export function useSeriesData({
             resolvedThumbnail = artworkFallback
         }
 
-        const timeLeftSeconds = Math.max(0, Math.round(item.duration - item.currentTime))
+        const totalDurationSeconds = Math.max(0, Math.round(item.duration))
         let timeLeftLabel = ""
-        if (timeLeftSeconds >= 3600) {
-            const hours = Math.floor(timeLeftSeconds / 3600)
-            const mins = Math.round((timeLeftSeconds % 3600) / 60)
-            timeLeftLabel = mins > 0 ? `${hours}h ${mins}m restantes` : `${hours}h restantes`
+        if (totalDurationSeconds >= 3600) {
+            const hours = Math.floor(totalDurationSeconds / 3600)
+            const mins = Math.floor((totalDurationSeconds % 3600) / 60)
+            const secs = totalDurationSeconds % 60
+            timeLeftLabel = `${hours}:${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`
         } else {
-            const mins = Math.max(1, Math.round(timeLeftSeconds / 60))
-            timeLeftLabel = `${mins} min restantes`
+            const mins = Math.floor(totalDurationSeconds / 60)
+            const secs = totalDurationSeconds % 60
+            timeLeftLabel = `${mins}:${secs.toString().padStart(2, "0")}`
         }
 
         return {
@@ -349,7 +351,7 @@ export function useSeriesData({
             currentTime: item.currentTime,
             duration: item.duration,
             percent,
-            timeLeftSeconds,
+            timeLeftSeconds: Math.max(0, Math.round(item.duration - item.currentTime)),
             timeLeftLabel,
         }
     }, [
@@ -386,10 +388,12 @@ export function useSeriesData({
 
             const resolvedTitle = resolveEpisodeTitle(ep, tmdbId)
 
+            const metaLength = ep.episodeMetadata?.length
             const metaDuration = (ep.episodeMetadata as { duration?: number } | undefined)?.duration
             const durationSec =
                 (lf?.technicalInfo?.videoStream as { duration?: number } | undefined)?.duration ||
                 (lf?.technicalInfo as { container?: { duration?: number } } | undefined)?.container?.duration ||
+                (metaLength ? metaLength * 60 : undefined) ||
                 (metaDuration ? metaDuration * 60 : undefined)
             const durationMinutes = durationSec
                 ? Math.max(1, Math.round(durationSec / 60))
@@ -432,6 +436,7 @@ export function useSeriesData({
                 episodeType: (ep.episodeMetadata?.isFiller ? "Filler" : (lf?.metadata?.episodeType || "Canon")) as PremiumEpisode["episodeType"],
                 isWatched: ep.watched,
                 duration: durationMinutes,
+                durationSeconds: durationSec ? Math.round(durationSec) : undefined,
                 resolution: lf?.technicalInfo?.videoStream?.height
                     ? `${lf.technicalInfo.videoStream.height}p`
                     : undefined,

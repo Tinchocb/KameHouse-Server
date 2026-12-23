@@ -37,6 +37,7 @@ func TestSettingsPersistence(t *testing.T) {
 			AutoDisableSubtitlesWhenDubbed: true,
 			MarathonMode:                   true,
 			TvMode:                         false,
+			AspectRatioBySeries:            models.StringMap{"42": "fill", "99": "16/9"},
 		},
 		MediaPlayer: models.MediaPlayerSettings{},
 		Notifications: models.NotificationSettings{
@@ -89,6 +90,9 @@ func TestSettingsPersistence(t *testing.T) {
 	}
 	if retrievedSettings.Library.MarathonMode != true {
 		t.Errorf("MarathonMode was not persisted as true")
+	}
+	if retrievedSettings.Library.AspectRatioBySeries["42"] != "fill" || retrievedSettings.Library.AspectRatioBySeries["99"] != "16/9" {
+		t.Errorf("AspectRatioBySeries was not persisted, got %v", retrievedSettings.Library.AspectRatioBySeries)
 	}
 
 	// B. Mediastream playback defaults (antes solo-localStorage).

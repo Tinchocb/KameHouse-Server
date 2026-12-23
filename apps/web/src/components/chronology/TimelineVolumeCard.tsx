@@ -2,9 +2,10 @@ import React, { useState, useEffect, memo } from 'react';
 import { m, LayoutGroup, AnimatePresence } from 'framer-motion';
 import type { VolumeData } from './types';
 import { Chip } from './Chip';
-import { IconButton } from '@/components/ui/button';
+import { Button, IconButton } from '@/components/ui/button';
 import { cn } from '@/components/ui/core/styling';
 import { useSpringPreset, useReducedMotion, useMotionTier } from '@/components/ui/kinetics/hooks';
+import { MOTION_DURATION, MOTION_EASE } from '@/components/ui/kinetics/tokens';
 import { useIsMinimalistMode } from '@/lib/theme/use-classic-mode';
 
 const SAGA_PREFIX_REGEX_CACHE = new Map<string, RegExp>();
@@ -43,8 +44,8 @@ import {
  * Transiciones para los elementos secundarios (overlays, textos, botones) que acompañan el morfismo FLIP
  * del contenedor, el lomo Kanzenban y la miniatura (`layoutId`).
  */
-const CONTENT_IN_ERA = { duration: 0.25, ease: [0.22, 1, 0.36, 1] } as const;
-const CONTENT_IN_MINIMAL = { duration: 0.16, ease: [0.23, 1, 0.32, 1] } as const;
+const CONTENT_IN_ERA = { duration: MOTION_DURATION.base, ease: MOTION_EASE.smoothOut } as const;
+const CONTENT_IN_MINIMAL = { duration: 0.16, ease: MOTION_EASE.out } as const;
 const CONTENT_IN_REDUCED = { duration: 0.12 } as const;
 
 interface TimelineVolumeCardProps {
@@ -198,6 +199,7 @@ export const TimelineVolumeCard: React.FC<TimelineVolumeCardProps> = memo(
       <LayoutGroup id={`timeline-volume-${volume.id}`}>
         <m.article
           layout={reduceMotion || motionTier !== 'full' ? false : 'position'}
+          layoutDependency={isFocused}
           id={`timeline-card-${volume.id}`}
           data-liquid-surface="content"
           data-status={status}
@@ -206,8 +208,8 @@ export const TimelineVolumeCard: React.FC<TimelineVolumeCardProps> = memo(
           transition={morphSpring}
           style={{ '--era': hexToRgbChannels(accentHex), '--era-text': eraTextChannels(accentHex) } as React.CSSProperties}
           className={cn(
-            'group relative isolate flex w-full max-w-[660px] outline-none select-none text-left', className,
-            'transition-[border-color,box-shadow,opacity,background-color] duration-medium ease-smooth-out motion-reduce:transition-none',
+            'group relative isolate flex w-full max-w-3xl xl:max-w-[660px] outline-none select-none text-left', className,
+            'transition-[border-color,opacity,background-color] duration-base ease-smooth-out motion-reduce:transition-none',
             !isFocused
               ? cn(
                   // Sin .sectionbar: hay una fila por lapso plegado y el vidrio se repetiría en la lista (§9).
@@ -254,11 +256,11 @@ export const TimelineVolumeCard: React.FC<TimelineVolumeCardProps> = memo(
             )}
           />
 
-          {/* Lomo persistente con el nombre de la saga en español latino. */}
+          {/* Lomo persistente con el nombre de la saga en español latino (oculto en < sm para dar aire al contenido). */}
           <aside
             aria-hidden="true"
             className={cn(
-              'shrink-0 border-r border-white/10 flex flex-col items-center justify-between px-0.5 select-none z-20 bg-gradient-to-b from-[rgb(var(--era)/0.22)] via-surface-container-lowest/90 to-surface-container-lowest',
+              'hidden sm:flex shrink-0 border-r border-white/10 flex-col items-center justify-between px-0.5 select-none z-20 bg-gradient-to-b from-[rgb(var(--era)/0.22)] via-surface-container-lowest/90 to-surface-container-lowest',
               isFocused ? 'w-8 py-3' : 'w-7 py-2.5'
             )}
           >
@@ -295,13 +297,13 @@ export const TimelineVolumeCard: React.FC<TimelineVolumeCardProps> = memo(
 
           {/* CUERPO DERECHO (Alterna entre fila compacta y columna expandida manteniendo layoutId en miniatura/título/barra) */}
           {!isFocused ? (
-            <div className="flex-1 min-w-0 p-2.5 sm:p-3 flex items-center gap-3">
+            <div className="flex-1 min-w-0 p-2.5 sm:p-3 flex items-center gap-2.5 sm:gap-3">
               {/* Miniatura 16:9 con Play Directo (viaja a la portada panorámica) */}
               <m.div
                 layoutId={reduceMotion ? undefined : `card-artwork-${volume.id}`}
                 transition={morphSpring}
                 style={{ borderRadius: 6 }}
-                className="w-20 sm:w-28 shrink-0 aspect-video rounded-md overflow-hidden relative z-20 pointer-events-none bg-surface-container-lowest group/thumb"
+                className="w-20 sm:w-28 md:w-32 shrink-0 aspect-video rounded-md overflow-hidden relative z-20 pointer-events-none bg-surface-container-lowest group/thumb"
               >
                 <EpisodeThumbnailImg
                   volume={volume}
@@ -321,7 +323,12 @@ export const TimelineVolumeCard: React.FC<TimelineVolumeCardProps> = memo(
                     }}
                     aria-label={`Reproducir ${playTarget.label}`}
                     disabled={status === 'unavailable'}
-                    className="episode-play-overlay pointer-events-auto w-7 h-7 rounded-full bg-white text-black flex items-center justify-center text-xs shadow-elevation-2 motion-safe:[@media(hover:hover)_and_(pointer:fine)]:hover:scale-110 motion-safe:active:scale-[0.97] transition-transform duration-fast ease-smooth-out disabled:opacity-50 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent focus-visible:ring-offset-2 focus-visible:ring-offset-black"
+                    className={cn(
+                      'episode-play-overlay pointer-events-auto w-8 h-8 [@media(pointer:fine)]:w-7 [@media(pointer:fine)]:h-7 rounded-full bg-white text-black flex items-center justify-center text-xs shadow-elevation-2 transition-transform duration-fast ease-smooth-out disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent focus-visible:ring-offset-2 focus-visible:ring-offset-black',
+                      isMinimalist
+                        ? 'motion-safe:active:scale-[0.98] disabled:opacity-[var(--minimal-disabled-opacity,0.45)]'
+                        : 'motion-safe:[@media(hover:hover)_and_(pointer:fine)]:hover:scale-110 motion-safe:active:scale-[0.97] disabled:opacity-50',
+                    )}
                   >
                     <IconMediaPlay className="w-3.5 h-3.5 fill-current ml-0.5" />
                   </button>
@@ -336,10 +343,13 @@ export const TimelineVolumeCard: React.FC<TimelineVolumeCardProps> = memo(
                 className="flex-1 min-w-0 space-y-1.5"
               >
                 <div className="flex items-center justify-between gap-2 text-xs font-mono text-label-2">
-                  <span className="truncate">
+                  <span className="min-w-0 truncate">
+                    <span className="sm:hidden font-bold text-[rgb(var(--era-text,var(--era)))]">
+                      {volumeNumberShort} ·{' '}
+                    </span>
                     {capsFormatted}
                     {mainBattle && (
-                      <span className="text-on-surface-variant font-sans font-medium">
+                      <span className="hidden sm:inline text-on-surface-variant font-sans font-medium">
                         {' · '}{mainBattle.fighter1} vs {mainBattle.fighter2}
                       </span>
                     )}
@@ -367,7 +377,7 @@ export const TimelineVolumeCard: React.FC<TimelineVolumeCardProps> = memo(
               {/* Icono de desplegar */}
               <span
                 aria-hidden="true"
-                className="text-label-3 [@media(hover:hover)_and_(pointer:fine)]:group-hover:text-[rgb(var(--era-text,var(--era)))] text-xs px-1 shrink-0 transition-colors duration-fast ease-smooth-out"
+                className="hidden sm:inline-block text-label-3 [@media(hover:hover)_and_(pointer:fine)]:group-hover:text-[rgb(var(--era-text,var(--era)))] text-xs px-1 shrink-0 transition-colors duration-fast ease-smooth-out"
                 title="Desplegar lapso en la línea de tiempo"
               >
                 ⤢
@@ -380,7 +390,7 @@ export const TimelineVolumeCard: React.FC<TimelineVolumeCardProps> = memo(
                 layoutId={reduceMotion ? undefined : `card-artwork-${volume.id}`}
                 transition={morphSpring}
                 style={{ borderRadius: 0 }}
-                className={`group/thumb relative w-full aspect-video sm:aspect-[2.35/1] sm:max-h-[210px] overflow-hidden bg-gradient-to-br ${volume.coverArt.auraGradient}`}
+                className={`group/thumb relative w-full aspect-[16/10] sm:aspect-[2.2/1] sm:max-h-[220px] overflow-hidden bg-gradient-to-br ${volume.coverArt.auraGradient}`}
               >
                 {/* Glifo de fondo */}
                 <span
@@ -410,17 +420,20 @@ export const TimelineVolumeCard: React.FC<TimelineVolumeCardProps> = memo(
                   initial={reduceMotion ? false : { opacity: 0, y: -4 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={contentInTransition}
-                  className="absolute top-2 inset-x-3 flex items-center justify-between gap-2 z-10"
+                  className="absolute top-2 inset-x-2 sm:top-2.5 sm:inset-x-3 flex items-center justify-between gap-1.5 sm:gap-2 z-10"
                 >
-                  <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[var(--neutral-elev-2)] border border-[var(--neutral-separator)] border-t-[var(--glass-border-top)] shadow-[shadow:var(--double-bezel-ring)] text-2xs font-mono">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[rgb(var(--era))]" />
-                    <span className="font-semibold text-label-1">{capsFormatted}</span>
+                  <div className="inline-flex min-w-0 max-w-full items-center gap-1.5 px-2 sm:px-2.5 py-0.5 rounded-full bg-[var(--neutral-elev-2)] border border-[var(--neutral-separator)] border-t-[var(--glass-border-top)] shadow-[shadow:var(--double-bezel-ring)] text-2xs font-mono">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[rgb(var(--era))] shrink-0" />
+                    <span className="sm:hidden font-black text-[rgb(var(--era-text,var(--era)))] shrink-0">
+                      {volumeNumberShort}
+                    </span>
+                    <span className="truncate font-semibold text-label-1">{capsFormatted}</span>
                     {fillerCount > 0 && (
-                      <span className="text-status-warning font-bold">({fillerCount} Relleno)</span>
+                      <span className="hidden sm:inline shrink-0 text-status-warning font-bold">({fillerCount} Relleno)</span>
                     )}
                   </div>
 
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
                     {status === 'seen' ? (
                       <Chip overlay tone="success" icon={<IconUiCheckCircle2 className="w-3 h-3" aria-hidden="true" />}>
                         Visto
@@ -457,31 +470,43 @@ export const TimelineVolumeCard: React.FC<TimelineVolumeCardProps> = memo(
                 </m.div>
 
                 {/* Base de la portada: Título + Botón Play siempre accesible */}
-                <div className="absolute bottom-2 inset-x-3 flex items-end justify-between gap-2 z-10">
-                  <div className="min-w-0 flex-1">
+                <div className="absolute bottom-2 inset-x-2.5 sm:bottom-2.5 sm:inset-x-3 flex flex-wrap items-end justify-between gap-x-2.5 gap-y-2 z-10">
+                  <div className="min-w-[11rem] flex-1">
                     <m.h3
                       layoutId={reduceMotion ? undefined : `card-title-${volume.id}`}
                       layout="position"
                       transition={morphSpring}
-                      className="font-display font-black text-white leading-tight drop-shadow-[0_2px_12px_rgba(0,0,0,0.85)] text-base sm:text-lg line-clamp-2 text-balance"
+                      className={cn(
+                        'font-display font-black text-white leading-tight text-sm sm:text-base md:text-lg line-clamp-2 text-balance',
+                        !isMinimalist && 'drop-shadow-[0_2px_12px_rgba(0,0,0,0.85)]',
+                      )}
                     >
                       {volume.title}
                     </m.h3>
                   </div>
 
-                  <m.button
+                  <m.div
                     initial={reduceMotion ? false : { opacity: 0, scale: 0.96 }}
                     animate={{ opacity: 1, scale: 1 }}
                     transition={contentInTransition}
-                    type="button"
-                    onClick={handlePlayMain}
-                    disabled={status === 'unavailable'}
-                    aria-label={`Reproducir ${playTarget.label}`}
-                    className="spotlight-play-cta shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white text-black font-display font-bold text-xs uppercase tracking-wider shadow-elevation-3 motion-safe:[@media(hover:hover)_and_(pointer:fine)]:hover:scale-105 motion-safe:active:scale-[0.97] transition-transform duration-fast ease-smooth-out cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent"
+                    className="shrink-0 max-w-full"
                   >
-                    <IconMediaPlay className="w-3.5 h-3.5 fill-current ml-px" />
-                    <span className="truncate">{playTarget.label}</span>
-                  </m.button>
+                    <Button
+                      intent="primary"
+                      size="sm"
+                      onClick={handlePlayMain}
+                      disabled={status === 'unavailable'}
+                      aria-label={`Reproducir ${playTarget.label}`}
+                      leftIcon={<IconMediaPlay className="w-3.5 h-3.5 fill-current" />}
+                      iconSpacing="0.375rem"
+                      className={cn(
+                        'max-w-full',
+                        !isMinimalist && 'shadow-elevation-3',
+                      )}
+                    >
+                      <span className="truncate">{playTarget.label}</span>
+                    </Button>
+                  </m.div>
                 </div>
               </m.div>
 
@@ -490,10 +515,10 @@ export const TimelineVolumeCard: React.FC<TimelineVolumeCardProps> = memo(
                 initial={reduceMotion ? false : { opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={contentInTransition}
-                className="relative p-3 sm:p-4 flex flex-col gap-3"
+                className="relative p-3 sm:p-4 flex flex-col gap-2.5 sm:gap-3"
               >
                 {/* Franja de Combate Estelar (Sello 4C) */}
-                <div className="px-2.5 py-1.5 rounded-lg bg-gradient-to-r from-[rgb(var(--era)/0.14)] to-transparent border border-[rgb(var(--era)/0.28)] flex flex-wrap items-center justify-between gap-2 text-2xs">
+                <div className="px-2.5 py-1.5 rounded-lg bg-gradient-to-r from-[rgb(var(--era)/0.14)] to-transparent border border-[rgb(var(--era)/0.28)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 sm:gap-2 text-2xs">
                   <div className="flex items-center gap-1.5 min-w-0">
                     <span className="text-[rgb(var(--era-text,var(--era)))] font-mono font-black shrink-0">
                       ⚔️ DUELO
@@ -502,7 +527,7 @@ export const TimelineVolumeCard: React.FC<TimelineVolumeCardProps> = memo(
                       {mainBattle ? `${mainBattle.fighter1} vs ${mainBattle.fighter2}` : volume.narrative.climax.decisiveBattle}
                     </span>
                   </div>
-                  <span className="text-status-success font-semibold truncate shrink-0">
+                  <span className="min-w-0 max-w-full truncate text-status-success font-semibold">
                     {mainBattle?.outcome || volume.narrative.climax.iconicMoment || 'Clímax del lapso'}
                   </span>
                 </div>
@@ -513,7 +538,7 @@ export const TimelineVolumeCard: React.FC<TimelineVolumeCardProps> = memo(
                 </p>
 
                 {/* Barra de Progreso + Fila de Acciones en 1 sola línea limpia */}
-                <div className="pt-1.5 border-t border-[var(--neutral-separator)] flex items-center gap-2.5">
+                <div className="pt-1.5 border-t border-[var(--neutral-separator)] flex items-center gap-2 sm:gap-2.5">
                   <m.div
                     layoutId={reduceMotion ? undefined : `card-progress-${volume.id}`}
                     layout="position"
@@ -532,7 +557,7 @@ export const TimelineVolumeCard: React.FC<TimelineVolumeCardProps> = memo(
                     aria-expanded={showDetails}
                     title="Ver detalles del lapso"
                     className={cn(
-                      'h-7 px-2 rounded-lg flex items-center gap-1 text-xs font-semibold transition-[background-color,border-color,color,transform] duration-fast motion-safe:active:scale-[0.97]',
+                      'rounded-lg transition-[background-color,border-color,color,transform] duration-fast motion-safe:active:scale-[0.97]',
                       showDetails && 'bg-[rgb(var(--era)/0.25)] border-[rgb(var(--era)/0.6)] text-[rgb(var(--era-text,var(--era)))] shadow-[0_0_12px_color-mix(in_srgb,rgb(var(--era))_30%,transparent)]'
                     )}
                     icon={<IconNavigationPanelRightOpen className="w-3.5 h-3.5 text-brand-accent-readable" />}
@@ -544,20 +569,20 @@ export const TimelineVolumeCard: React.FC<TimelineVolumeCardProps> = memo(
                       intent="secondary"
                       size="sm"
                       onClick={() => onMarathon(volume)}
-                      disabled={marathonBusy}
-                      aria-label="Añadir maratón de la era a Mi Lista"
-                      title="Añadir maratón a Mi Lista"
-                      className="w-7 h-7 rounded-lg transition-[background-color,border-color,transform] duration-fast motion-safe:active:scale-[0.97]"
+                      disabled={marathonBusy || volume.episodesCount === 0}
+                      aria-label={volume.episodesCount === 0 ? `${volume.title} omitido en Dragon Ball Z Kai` : `Añadir ${volume.title} a Mi Lista`}
+                      title={volume.episodesCount === 0 ? "Omitido en Dragon Ball Z Kai" : "Añadir este lapso a Mi Lista"}
+                      className="rounded-lg transition-[background-color,border-color,transform] duration-fast motion-safe:active:scale-[0.97]"
                       icon={<IconUiListPlus className="w-3.5 h-3.5" />}
                     />
                   )}
                 </div>
 
-                {/* Móvil (< lg): Acordeón de detalles bajo la tarjeta */}
+                {/* Móvil y tablet/laptop compacto (< xl): Acordeón de detalles bajo la tarjeta */}
                 <div
                   id={`volume-details-${volume.id}`}
                   inert={!showDetails}
-                  className={`lg:hidden grid transition-[grid-template-rows,opacity] duration-medium ease-drawer motion-reduce:transition-none ${
+                  className={`xl:hidden grid transition-[grid-template-rows,opacity] duration-medium ease-drawer motion-reduce:transition-none ${
                     showDetails ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
                   }`}
                 >

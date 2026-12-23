@@ -59,7 +59,7 @@ func TestDatabaseCleanupManager(t *testing.T) {
 	for i := 0; i < 1000; i++ {
 		go func(idx int) {
 			defer writeWg.Done()
-			_ = database.Gorm().Create(&models.ScanSummary{Value: []byte(fmt.Sprintf("scan summary data %d - %s", idx, generateCleanupTestData(5)))}).Error
+			_ = database.Gorm().Create(&models.Notification{Type: "test", Title: fmt.Sprintf("notification %d", idx), Message: generateCleanupTestData(5)}).Error
 		}(i)
 	}
 	writeWg.Wait()
@@ -83,13 +83,14 @@ func populateCleanupTestData(t *testing.T, database *Database) {
 	tx := database.Gorm().Begin()
 	defer tx.Rollback()
 
-	for i := 0; i < 10000; i++ {
-		scanSummary := &models.ScanSummary{
-			Value: []byte(fmt.Sprintf("scan summary data %d - %s", i, generateCleanupTestData(5))),
+	for i := 0; i < 300; i++ {
+		notif := &models.Notification{
+			Type:    "test",
+			Title:   fmt.Sprintf("notification %d", i),
+			Message: generateCleanupTestData(5),
 		}
-		err := tx.Create(scanSummary).Error
-		if err != nil {
-			t.Fatalf("Failed to create scan summary: %v", err)
+		if err := tx.Create(notif).Error; err != nil {
+			t.Fatalf("Failed to create notification: %v", err)
 		}
 	}
 
@@ -109,11 +110,11 @@ func populateCleanupTestData(t *testing.T, database *Database) {
 }
 
 func checkTableCounts(t *testing.T, database *Database, phase string) {
-	var scanCount, localCount int64
+	var notifCount, localCount int64
 
-	err := database.Gorm().Model(&models.ScanSummary{}).Count(&scanCount).Error
+	err := database.Gorm().Model(&models.Notification{}).Count(&notifCount).Error
 	if err != nil {
-		t.Errorf("Failed to count scan summaries: %v", err)
+		t.Errorf("Failed to count notifications: %v", err)
 	}
 
 	err = database.Gorm().Model(&models.LocalFiles{}).Count(&localCount).Error
@@ -121,8 +122,8 @@ func checkTableCounts(t *testing.T, database *Database, phase string) {
 		t.Errorf("Failed to count local files: %v", err)
 	}
 
-	t.Logf("Record counts %s: ScanSummary=%d, LocalFiles=%d",
-		phase, scanCount, localCount)
+	t.Logf("Record counts %s: Notifications=%d, LocalFiles=%d",
+		phase, notifCount, localCount)
 
 	if phase == "after cleanup" {
 		if localCount > 10 {

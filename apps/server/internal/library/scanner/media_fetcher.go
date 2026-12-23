@@ -8,9 +8,7 @@ import (
 	"kamehouse/internal/api/metadata_provider"
 	"kamehouse/internal/database/db"
 	"kamehouse/internal/database/models/dto"
-	"kamehouse/internal/library/anime"
 	librarymetadata "kamehouse/internal/library/metadata"
-	"kamehouse/internal/platforms/platform"
 	"kamehouse/internal/util"
 	"kamehouse/internal/util/limiter"
 	"path/filepath"
@@ -33,7 +31,6 @@ type MediaFetcher struct {
 }
 
 type MediaFetcherOptions struct {
-	PlatformRef            platform.Platform
 	MetadataProviderRef    metadata_provider.Provider
 	MetadataProviders      []librarymetadata.Provider
 	LocalFiles             []*dto.LocalFile
@@ -71,24 +68,6 @@ func newMediaFetcherTMDB(ctx context.Context, opts *MediaFetcherOptions) (*Media
 			Msg("Creating media fetcher (TMDB mode)")
 	}
 
-	// 1. Fetch user's collection if available
-	if !opts.DisableAnimeCollection && opts.PlatformRef != nil {
-		collection, err := opts.PlatformRef.GetAnimeCollection(ctx, false)
-		if err == nil && collection != nil {
-			if c, ok := collection.(*platform.UnifiedCollection); ok {
-				for _, list := range c.Lists {
-					for _, entry := range list.Entries {
-						if entry.Media != nil {
-							norm := anime.NewNormalizedMedia(entry.Media)
-							mf.AllMedia = append(mf.AllMedia, norm)
-							mf.CollectionMediaIds = append(mf.CollectionMediaIds, norm.ID)
-						}
-					}
-				}
-			}
-		}
-	}
-
 	// 2. Parse titles from local files using pure robust name parser
 	// This prevents the bug where generic root library folders like "Series" or "Peliculas" break TMDB
 	libPaths := append([]string{}, opts.SeriesPaths...)
@@ -119,7 +98,7 @@ func newMediaFetcherTMDB(ctx context.Context, opts *MediaFetcherOptions) (*Media
 
 	var mu sync.Mutex
 	eg, egCtx := errgroup.WithContext(ctx)
-	eg.SetLimit(runtime.NumCPU() * 2)
+	eg.SetLimit(runtime.GOMAXPROCS(0) * 2)
 	tmdbLimiter := limiter.NewTmdbLimiter()
 
 	// 3. Initialize Metadata Cache (Persistent)

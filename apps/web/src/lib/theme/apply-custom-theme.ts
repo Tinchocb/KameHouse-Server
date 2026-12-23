@@ -6,12 +6,13 @@ import { usePerformanceStore, selectEffectiveTier } from "@/lib/hardware/perform
 import { useMotionTier } from "@/components/ui/kinetics/motion-tier"
 import { crossfadeThemeChange } from "@/lib/helpers/transitions"
 import { useMediaQuery } from "@/hooks/use-media-query"
+import { isMinimalistThemeReady, loadMinimalistTheme } from "./load-minimalist-theme"
 
 /** Por qué la app está en modo plano (sin transparencia). Si hay varios motivos
  *  manda el más explícito: el interruptor del usuario, el tema (Minimalista es
  *  plano por diseño), el contraste del sistema, el gobernador automático y por
  *  último el perfil de ahorro. */
-export type FlatReason = "manual" | "theme" | "contrast" | "auto" | "eco"
+type FlatReason = "manual" | "theme" | "contrast" | "auto" | "eco"
 
 export function resolveFlatReason(input: {
     blurDisabled: boolean
@@ -127,11 +128,10 @@ export function useApplyCustomTheme() {
     React.useLayoutEffect(() => {
         const root = document.documentElement.style
         const html = document.documentElement
+        const themeEra = resolveFollowedTheme(ts.effectiveMode, ts.themeEra, screenEra)
+        const contract = resolveDomThemeContract(ts.effectiveMode, themeEra, ts.hasEraTheme)
 
         const applyDOMChanges = () => {
-            const themeEra = resolveFollowedTheme(ts.effectiveMode, ts.themeEra, screenEra)
-            const contract = resolveDomThemeContract(ts.effectiveMode, themeEra, ts.hasEraTheme)
-
             // 1. Contrato declarativo de los dos diseños (Minimalista · Por era)
             setDatasetProp(html, "mode", contract.mode)
             setDatasetProp(html, "uiStyle", contract.uiStyle)
@@ -152,9 +152,11 @@ export function useApplyCustomTheme() {
             // gobernador automático o perfil de ahorro. Con flat: 0 backdrop-filter.
             setDatasetProp(html, "flat", flatOn ? "true" : undefined)
 
+            // TODO(liquid-glass): desactivado temporalmente hasta desarrollar la refracción Liquid Glass.
             // Por era usa Liquid Glass según la preferencia guardada; Minimalista siempre es plano.
-            const liquidOn = !flatOn && contract.mode === "era" && Boolean(ts.themeEnableLiquidGlass)
-            setDatasetProp(html, "liquid", liquidOn ? "true" : undefined)
+            // const liquidOn = !flatOn && contract.mode === "era" && Boolean(ts.themeEnableLiquidGlass)
+            // setDatasetProp(html, "liquid", liquidOn ? "true" : undefined)
+            setDatasetProp(html, "liquid", undefined)
 
             // 3. Overrides personalizados de color (cuando están habilitados).
             // Nunca en Por era: cada saga trae su paleta, y un acento o fondo guardado por
@@ -181,6 +183,18 @@ export function useApplyCustomTheme() {
             }
         }
 
+        if (contract.uiStyle === "classic-minimalist" && !isMinimalistThemeReady()) {
+            let cancelled = false
+            void loadMinimalistTheme()
+                .catch(() => {})
+                .finally(() => {
+                    if (!cancelled) applyDOMChanges()
+                })
+            return () => {
+                cancelled = true
+            }
+        }
+
         applyDOMChanges()
     }, [
         ts.effectiveMode,
@@ -189,7 +203,7 @@ export function useApplyCustomTheme() {
         screenEraFade,
         canFade,
         flatOn,
-        ts.themeEnableLiquidGlass,
+        // ts.themeEnableLiquidGlass,
         ts.enableColorSettings,
         ts.hasEraTheme,
         ts.hasCustomBackground,

@@ -13,7 +13,6 @@ import { usePerformanceStore } from "@/lib/hardware/performance-store"
 import { buildApiQuery } from "@/api/client/requests"
 import { API_ENDPOINTS } from "@/api/generated/endpoints"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { SecretField } from "@/components/settings/secret-field"
 import { SessionLogout } from "@/app/server-access-gate"
 const ServerLogsViewer = React.lazy(() =>
     import("@/components/settings/server-logs-viewer").then(m => ({ default: m.ServerLogsViewer }))
@@ -25,7 +24,16 @@ import { useSpringPreset } from "@/components/ui/kinetics/hooks"
 import { useTransientFlag } from "@/components/ui/kinetics/icon-swap"
 import { Modal } from "@/components/ui/modal/modal"
 import { Button } from "@/components/ui/button"
-import { IconUiKey, IconUiRotate, IconUiSpinner, IconStatusArchive, IconUiTrash, IconUiAlert, IconMediaStop, IconUiCheck } from "@/components/ui/icons";
+import {
+    IconUiRotate,
+    IconUiSpinner,
+    IconStatusArchive,
+    IconUiTrash,
+    IconUiAlert,
+    IconMediaStop,
+    IconUiCheck,
+    IconStatusActivity,
+} from "@/components/ui/icons"
 import { OsToggle } from "../components"
 import { SectionBar } from "@/components/ui/sectionbar"
 
@@ -35,31 +43,6 @@ interface SystemTabProps {
 
 function resetStore<T>(store: { getInitialState: () => T; setState: (state: T, replace: true) => unknown }) {
     store.setState(store.getInitialState(), true)
-}
-
-function ApiKeyCard({ name, description, connected, children }: { name: string; description: string; connected: boolean; children: React.ReactNode }) {
-    return (
-        <div className="bg-[var(--neutral-elev-2)] rounded-2xl p-4 sm:p-5 space-y-3.5 border border-[var(--neutral-separator)] border-t-[var(--glass-border-top)] shadow-[shadow:var(--double-bezel-shadow)]">
-            <div className="flex items-center justify-between border-b border-[var(--neutral-separator)] pb-3">
-                <div className="space-y-0.5">
-                    <h3 className="text-xs font-bold text-on-surface">{name}</h3>
-                    <p className="text-xs text-on-surface-variant leading-snug">{description}</p>
-                </div>
-                {connected ? (
-                    <div className="flex items-center gap-1.5 bg-status-success/15 border border-status-success/25 px-2.5 py-0.5 rounded-full shrink-0 animate-fade-in font-bold text-xs text-status-success">
-                        <span key="on" className="w-1.5 h-1.5 rounded-full bg-status-success shadow-[0_0_6px_hsl(var(--brand-success))] animate-success-pop" />
-                        Conectado
-                    </div>
-                ) : (
-                    <div className="flex items-center gap-1.5 bg-[var(--neutral-elev-3)] border border-[var(--neutral-separator)] px-2.5 py-0.5 rounded-full shrink-0 font-medium text-xs text-on-surface-variant">
-                        <span className="w-1.5 h-1.5 rounded-full bg-on-surface-variant/40" />
-                        Sin configurar
-                    </div>
-                )}
-            </div>
-            {children}
-        </div>
-    )
 }
 
 const formatBytes = (bytes: number) => {
@@ -123,7 +106,7 @@ export const SystemTab = React.memo(function SystemTab({ control }: SystemTabPro
 
     /**
      * PATCH parcial inmediato (sin dirty): el backend lo aplica en vivo
-     * (TMDB client y notifier releen por request/evento). Revierte el form si falla.
+     * (el notifier relee por evento). Revierte el form si falla.
      */
     const patchSettingsNow = React.useCallback(async (patch: Record<string, unknown>, revert: () => void) => {
         try {
@@ -152,22 +135,6 @@ export const SystemTab = React.memo(function SystemTab({ control }: SystemTabPro
             setValue(field, prev, { shouldDirty: false })
         ).then(() => toast.success("Notificaciones actualizadas")).catch(() => {})
     }
-
-    // TMDB key con debounce: evita un PATCH por tecla; flush al desmontar.
-    const pendingTmdbKey = React.useRef<string | null>(null)
-    const tmdbPatchTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null)
-    const flushTmdbKey = React.useCallback(() => {
-        const value = pendingTmdbKey.current
-        pendingTmdbKey.current = null
-        if (value === null) return
-        void patchSettingsNow({ library: { tmdbApiKey: value } }, () => {}).then(() =>
-            toast.success(value ? "Clave de API aplicada" : "Clave de API eliminada")
-        ).catch(() => {})
-    }, [patchSettingsNow])
-    React.useEffect(() => () => {
-        if (tmdbPatchTimer.current) clearTimeout(tmdbPatchTimer.current)
-        flushTmdbKey()
-    }, [flushTmdbKey])
 
     const [isRestartModalOpen, setRestartModalOpen] = useState(false)
     const [isResetting, setIsResetting] = useState(false)
@@ -206,10 +173,6 @@ export const SystemTab = React.memo(function SystemTab({ control }: SystemTabPro
             setIsResetting(false)
         }
     }
-
-    // "Conectado" sale del servidor (devuelve la clave enmascarada), no de lo que se
-    // teclea: así el pop de éxito corre cuando el PATCH se aplicó, no 800 ms antes.
-    const tmdbConnected = !!serverSettings?.library?.tmdbApiKey
 
     const { data: cacheStats = null, refetch: fetchCacheStats, isFetchedAfterMount: cacheStatsFetched } = useQuery<CacheStats | null>({
         queryKey: ["system-cache-stats"],
@@ -354,193 +317,165 @@ export const SystemTab = React.memo(function SystemTab({ control }: SystemTabPro
             <SessionLogout />
 
             {/* ═══════════════════════════════════════════════════════════════════
-                1. PROVEEDORES Y CLAVES DE API
-               ═══════════════════════════════════════════════════════════════════ */}
-            <SectionBar
-                variant="content"
-                id="api-providers"
-                label="Proveedores y claves de API"
-                description="Claves para obtener sinopsis, pósters en alta resolución y calificaciones comunitarias."
-                icon={IconUiKey}
-                collapsible
-                defaultOpen={true}
-            >
-                <div>
-                    <ApiKeyCard
-                        name="The Movie Database (TMDB)"
-                        description="Permite descargar pósters, sinopsis y fechas de emisión automáticamente."
-                        connected={tmdbConnected}
-                    >
-                        <Controller
-                            control={control}
-                            name="library.tmdbApiKey"
-                            render={({ field }) => (
-                                <SecretField
-                                    label="Clave de API de TMDB (v3)"
-                                    value={field.value || ""}
-                                    onChange={(v) => {
-                                        setValue("library.tmdbApiKey", v, { shouldDirty: false, shouldValidate: true })
-                                        pendingTmdbKey.current = v
-                                        if (tmdbPatchTimer.current) clearTimeout(tmdbPatchTimer.current)
-                                        tmdbPatchTimer.current = setTimeout(flushTmdbKey, 800)
-                                    }}
-                                    placeholder="Pega tu clave de API de TMDB"
-                                />
-                            )}
-                        />
-                    </ApiKeyCard>
-                </div>
-            </SectionBar>
-
-            {/* ═══════════════════════════════════════════════════════════════════
-                2. MANTENIMIENTO Y NOTIFICACIONES
+                1. ALMACENAMIENTO, CACHÉ Y RESPALDO
                ═══════════════════════════════════════════════════════════════════ */}
             <SectionBar
                 variant="content"
                 id="system-maintenance"
-                label="Mantenimiento y notificaciones"
-                description="Respaldos de base de datos, optimización de caché en disco y avisos de sistema."
+                label="Almacenamiento, caché y respaldo"
+                description="Copias de seguridad de tu base de datos, generación de miniaturas y limpieza de archivos temporales en disco."
                 icon={IconUiRotate}
                 collapsible
                 defaultOpen={true}
             >
-                <div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
-                        <div className="p-4 sm:p-5 rounded-2xl bg-[var(--neutral-elev-2)] border border-[var(--neutral-separator)] border-t-[var(--glass-border-top)] shadow-[shadow:var(--double-bezel-shadow)] flex items-center justify-between gap-3">
-                            <div className="space-y-0.5">
-                                <p className="text-xs font-bold text-on-surface">Copia de seguridad</p>
-                                <p className="text-xs text-on-surface-variant leading-snug">Respalda tu progreso, marcas de tiempo y ajustes.</p>
-                            </div>
-                            <Button
-                                intent="primary"
-                                size="sm"
-                                className="shrink-0"
-                                onClick={handleBackup}
-                                disabled={isBackingUp || isDownloadingBackup}
-                                leftIcon={isBackingUp || isDownloadingBackup ? <IconUiSpinner className="w-3.5 h-3.5 animate-spin" /> : <IconStatusArchive className="w-3.5 h-3.5" />}
-                            >
-                                {isBackingUp ? "Creando…" : isDownloadingBackup ? "Descargando…" : "Crear copia"}
-                            </Button>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="p-4 sm:p-5 rounded-2xl bg-[var(--neutral-elev-2)] border border-[var(--neutral-separator)] border-t-[var(--glass-border-top)] shadow-[shadow:var(--double-bezel-shadow)] flex items-center justify-between gap-3">
+                        <div className="space-y-0.5">
+                            <p className="text-xs font-bold text-on-surface">Copia de seguridad</p>
+                            <p className="text-xs text-on-surface-variant leading-snug">Respalda tu progreso, marcas de tiempo y ajustes.</p>
                         </div>
+                        <Button
+                            intent="primary"
+                            size="sm"
+                            className="shrink-0"
+                            onClick={handleBackup}
+                            disabled={isBackingUp || isDownloadingBackup}
+                            leftIcon={isBackingUp || isDownloadingBackup ? <IconUiSpinner className="w-3.5 h-3.5 animate-spin" /> : <IconStatusArchive className="w-3.5 h-3.5" />}
+                        >
+                            {isBackingUp ? "Creando…" : isDownloadingBackup ? "Descargando…" : "Crear copia"}
+                        </Button>
+                    </div>
 
-                        <div className="p-4 sm:p-5 rounded-2xl bg-[var(--neutral-elev-2)] border border-[var(--neutral-separator)] border-t-[var(--glass-border-top)] shadow-[shadow:var(--double-bezel-shadow)] flex flex-col justify-between">
-                            <div className="flex items-center justify-between gap-3">
-                                <div className="space-y-0.5 min-w-0">
-                                    <p className="text-xs font-bold text-on-surface">Limpieza de caché</p>
-                                    <p className="text-xs text-on-surface-variant truncate font-mono">
-                                        {cacheStats
-                                            ? `${formatBytes(cacheStats.totalDiskSizeBytes)} en disco · ${cacheStats.thumbnails.diskItemCount} miniaturas`
-                                            : "Libera miniaturas y temporales."}
-                                    </p>
-                                </div>
-                                <div className="flex items-center gap-1.5 shrink-0">
-                                    {isWarming ? (
-                                        <Button
-                                            intent="outline"
-                                            size="sm"
-                                            onClick={handleCancelWarm}
-                                            title="Detener la generación de miniaturas"
-                                            aria-label="Detener la generación de miniaturas"
-                                            leftIcon={<IconMediaStop className="w-3.5 h-3.5" />}
-                                            hideTextOnSmallScreen
-                                            className="bg-status-error/10 text-status-error border-status-error/30 hover:bg-status-error/20"
-                                        >
-                                            Detener
-                                        </Button>
-                                    ) : (
-                                        <Button
-                                            intent="outline"
-                                            size="sm"
-                                            onClick={handleWarmCache}
-                                            title="Generar por adelantado las miniaturas de toda la biblioteca"
-                                            aria-label="Generar por adelantado las miniaturas de toda la biblioteca"
-                                            leftIcon={<IconUiRotate className="w-3.5 h-3.5" />}
-                                            hideTextOnSmallScreen
-                                        >
-                                            Generar miniaturas
-                                        </Button>
-                                    )}
+                    <div className="p-4 sm:p-5 rounded-2xl bg-[var(--neutral-elev-2)] border border-[var(--neutral-separator)] border-t-[var(--glass-border-top)] shadow-[shadow:var(--double-bezel-shadow)] flex flex-col justify-between">
+                        <div className="flex items-center justify-between gap-3">
+                            <div className="space-y-0.5 min-w-0">
+                                <p className="text-xs font-bold text-on-surface">Limpieza de caché</p>
+                                <p className="text-xs text-on-surface-variant truncate font-mono">
+                                    {cacheStats
+                                        ? `${formatBytes(cacheStats.totalDiskSizeBytes)} en disco · ${cacheStats.thumbnails.diskItemCount} miniaturas`
+                                        : "Libera miniaturas y temporales."}
+                                </p>
+                            </div>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                                {isWarming ? (
                                     <Button
                                         intent="outline"
                                         size="sm"
-                                        onClick={() => setIsClearModalOpen(true)}
-                                        leftIcon={<IconUiTrash className="w-3.5 h-3.5 text-on-surface-variant" />}
+                                        onClick={handleCancelWarm}
+                                        title="Detener la generación de miniaturas"
+                                        aria-label="Detener la generación de miniaturas"
+                                        leftIcon={<IconMediaStop className="w-3.5 h-3.5" />}
+                                        hideTextOnSmallScreen
+                                        className="bg-status-error/10 text-status-error border-status-error/30 hover:bg-status-error/20"
                                     >
-                                        Gestionar
+                                        Detener
                                     </Button>
-                                </div>
-                            </div>
-
-                            {/* Barra de progreso de pre-generación en vivo */}
-                            <AnimatePresence initial={false}>
-                                {showWarmBlock && warmProgress && (
-                                    <m.div
-                                        key="warm-progress"
-                                        initial={{ height: 0, opacity: 0 }}
-                                        animate={{ height: "auto", opacity: 1 }}
-                                        exit={{ height: 0, opacity: 0 }}
-                                        transition={collapseSpring}
-                                        className="overflow-hidden"
+                                ) : (
+                                    <Button
+                                        intent="outline"
+                                        size="sm"
+                                        onClick={handleWarmCache}
+                                        title="Generar por adelantado las miniaturas de toda la biblioteca"
+                                        aria-label="Generar por adelantado las miniaturas de toda la biblioteca"
+                                        leftIcon={<IconUiRotate className="w-3.5 h-3.5" />}
+                                        hideTextOnSmallScreen
                                     >
-                                        <div className="mt-3 pt-2 border-t border-[var(--neutral-separator)] space-y-1.5">
-                                            <div className="flex items-center justify-between text-xs font-mono text-on-surface-variant">
-                                                {warmFinished ? (
-                                                    <span key="done" className="flex items-center gap-1.5 text-status-success animate-text-swap-in font-bold">
-                                                        <IconUiCheck className="w-3 h-3 animate-success-check" />
-                                                        Miniaturas listas
-                                                    </span>
-                                                ) : (
-                                                    <span key="run" className="flex items-center gap-1.5 text-brand-accent-readable font-medium">
-                                                        <IconUiSpinner className="w-3 h-3 animate-spin" />
-                                                        Generando miniaturas…
-                                                    </span>
-                                                )}
-                                                <span className="tabular-nums font-bold">
-                                                    {warmProgress.processed} / {warmProgress.total} ({warmPercent}%)
-                                                </span>
-                                            </div>
-                                            <div className="w-full bg-[var(--neutral-elev-3)] rounded-full h-1.5 overflow-hidden">
-                                                <div
-                                                    className="bg-brand-accent w-full h-full origin-left transition-transform duration-slow ease-smooth-out"
-                                                    style={{ transform: `scaleX(${warmFinished ? 1 : warmPercent / 100})` }}
-                                                />
-                                            </div>
-                                        </div>
-                                    </m.div>
+                                        Generar miniaturas
+                                    </Button>
                                 )}
-                            </AnimatePresence>
+                                <Button
+                                    intent="outline"
+                                    size="sm"
+                                    onClick={() => setIsClearModalOpen(true)}
+                                    leftIcon={<IconUiTrash className="w-3.5 h-3.5 text-on-surface-variant" />}
+                                >
+                                    Gestionar
+                                </Button>
+                            </div>
                         </div>
-                    </div>
 
-                    <div className="pt-2 border-t border-[var(--neutral-separator)]">
-                        <Controller
-                            control={control}
-                            name="notifications.disableNotifications"
-                            render={({ field }) => (
-                                <OsToggle
-                                    label="Desactivar todas las notificaciones"
-                                    description="Silencia todos los avisos flotantes de la app."
-                                    checked={!!field.value}
-                                    onChange={(v) => applyNotificationsNow("disableNotifications", v)}
-                                />
+                        {/* Barra de progreso de pre-generación en vivo */}
+                        <AnimatePresence initial={false}>
+                            {showWarmBlock && warmProgress && (
+                                <m.div
+                                    key="warm-progress"
+                                    initial={{ height: 0, opacity: 0 }}
+                                    animate={{ height: "auto", opacity: 1 }}
+                                    exit={{ height: 0, opacity: 0 }}
+                                    transition={collapseSpring}
+                                    className="overflow-hidden"
+                                >
+                                    <div className="mt-3 pt-2 border-t border-[var(--neutral-separator)] space-y-1.5">
+                                        <div className="flex items-center justify-between text-xs font-mono text-on-surface-variant">
+                                            {warmFinished ? (
+                                                <span key="done" className="flex items-center gap-1.5 text-status-success animate-text-swap-in font-bold">
+                                                    <IconUiCheck className="w-3 h-3 animate-success-check" />
+                                                    Miniaturas listas
+                                                </span>
+                                            ) : (
+                                                <span key="run" className="flex items-center gap-1.5 text-brand-accent-readable font-medium">
+                                                    <IconUiSpinner className="w-3 h-3 animate-spin" />
+                                                    Generando miniaturas…
+                                                </span>
+                                            )}
+                                            <span className="tabular-nums font-bold">
+                                                {warmProgress.processed} / {warmProgress.total} ({warmPercent}%)
+                                            </span>
+                                        </div>
+                                        <div className="w-full bg-[var(--neutral-elev-3)] rounded-full h-1.5 overflow-hidden">
+                                            <div
+                                                className="bg-brand-accent w-full h-full origin-left transition-transform duration-slow ease-smooth-out"
+                                                style={{ transform: `scaleX(${warmFinished ? 1 : warmPercent / 100})` }}
+                                            />
+                                        </div>
+                                    </div>
+                                </m.div>
                             )}
-                        />
-                        <Controller
-                            control={control}
-                            name="notifications.disableAutoScannerNotifications"
-                            render={({ field }) => (
-                                <OsToggle
-                                    label="Silenciar avisos del escáner automático"
-                                    description={allNotificationsOff
-                                        ? "Ya está todo silenciado por «Desactivar todas las notificaciones»."
-                                        : "No avisa cuando el escáner añade episodios en segundo plano."}
-                                    checked={!!field.value}
-                                    disabled={allNotificationsOff}
-                                    onChange={(v) => applyNotificationsNow("disableAutoScannerNotifications", v)}
-                                />
-                            )}
-                        />
+                        </AnimatePresence>
                     </div>
+                </div>
+            </SectionBar>
+
+            {/* ═══════════════════════════════════════════════════════════════════
+                2. NOTIFICACIONES
+               ═══════════════════════════════════════════════════════════════════ */}
+            <SectionBar
+                variant="content"
+                id="system-notifications"
+                label="Notificaciones"
+                description="Controla los avisos flotantes de la aplicación y las alertas del escáner en segundo plano."
+                icon={IconStatusActivity}
+                collapsible
+                defaultOpen={true}
+            >
+                <div>
+                    <Controller
+                        control={control}
+                        name="notifications.disableNotifications"
+                        render={({ field }) => (
+                            <OsToggle
+                                label="Desactivar todas las notificaciones"
+                                description="Silencia todos los avisos flotantes de la app."
+                                checked={!!field.value}
+                                onChange={(v) => applyNotificationsNow("disableNotifications", v)}
+                            />
+                        )}
+                    />
+                    <Controller
+                        control={control}
+                        name="notifications.disableAutoScannerNotifications"
+                        render={({ field }) => (
+                            <OsToggle
+                                label="Silenciar avisos del escáner automático"
+                                description={allNotificationsOff
+                                    ? "Ya está todo silenciado por «Desactivar todas las notificaciones»."
+                                    : "No avisa cuando el escáner añade episodios en segundo plano."}
+                                checked={!!field.value}
+                                disabled={allNotificationsOff}
+                                onChange={(v) => applyNotificationsNow("disableAutoScannerNotifications", v)}
+                            />
+                        )}
+                    />
                 </div>
             </SectionBar>
 
@@ -554,7 +489,7 @@ export const SystemTab = React.memo(function SystemTab({ control }: SystemTabPro
                 description="Lo que hace el servidor y la app. Revísalos si algo falla al arrancar o al reproducir."
                 icon={IconStatusArchive}
                 collapsible
-                defaultOpen={false}
+                defaultOpen={true}
             >
                 <div className="rounded-2xl border border-[var(--neutral-separator)] border-t-[var(--glass-border-top)] bg-[var(--neutral-elev-2)] shadow-[shadow:var(--double-bezel-shadow)] overflow-hidden">
                     <React.Suspense fallback={<div className="h-48 flex items-center justify-center text-xs text-on-surface-variant">Cargando registros...</div>}>
@@ -564,7 +499,7 @@ export const SystemTab = React.memo(function SystemTab({ control }: SystemTabPro
             </SectionBar>
 
             {/* ═══════════════════════════════════════════════════════════════════
-                4. ZONA DE PELIGRO (CRÍTICO - COLAPSABLE)
+                4. ZONA DE PELIGRO
                ═══════════════════════════════════════════════════════════════════ */}
             <SectionBar
                 variant="content"
@@ -573,7 +508,7 @@ export const SystemTab = React.memo(function SystemTab({ control }: SystemTabPro
                 description="Restablecer ajustes de fábrica o reiniciar el servidor."
                 icon={IconUiAlert}
                 collapsible
-                defaultOpen={false}
+                defaultOpen={true}
                 badge={
                     <span className="text-xs px-2.5 py-0.5 rounded-full bg-status-error/10 text-status-error border border-status-error/20 font-bold">
                         Crítico
@@ -626,7 +561,6 @@ export const SystemTab = React.memo(function SystemTab({ control }: SystemTabPro
             </SectionBar>
 
             {/* Modal informativo: Reiniciar Servidor */}
-
             <Modal
                 open={isRestartModalOpen}
                 onOpenChange={setRestartModalOpen}
@@ -848,4 +782,3 @@ export const SystemTab = React.memo(function SystemTab({ control }: SystemTabPro
         </div>
     )
 })
-

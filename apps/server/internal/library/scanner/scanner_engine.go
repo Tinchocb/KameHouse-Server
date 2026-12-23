@@ -9,7 +9,6 @@ import (
 	"kamehouse/internal/database/models/dto"
 	"kamehouse/internal/events"
 	librarymetadata "kamehouse/internal/library/metadata"
-	"kamehouse/internal/library/summary"
 	"kamehouse/internal/platforms/platform"
 	"kamehouse/internal/util"
 	"time"
@@ -25,13 +24,11 @@ type Scanner struct {
 	SeriesPaths         []string
 	MoviePaths          []string
 	Enhanced            bool
-	PlatformRef         platform.Platform
 	Logger              *zerolog.Logger
 	WSEventManager      events.WSEventManagerInterface
 	ExistingLocalFiles  []*dto.LocalFile
 	SkipLockedFiles     bool
 	SkipIgnoredFiles    bool
-	ScanSummaryLogger   *summary.ScanSummaryLogger
 	ScanLogger          *ScanLogger
 	Database            *db.Database // Used to save LibraryMedia found via NFO
 	MetadataProviderRef metadata_provider.Provider
@@ -70,13 +67,11 @@ type ScannerOptions struct {
 	SeriesPaths          []string
 	MoviePaths           []string
 	Enhanced             bool
-	PlatformRef          platform.Platform
 	Logger               *zerolog.Logger
 	WSEventManager       events.WSEventManagerInterface
 	ExistingLocalFiles   []*dto.LocalFile
 	SkipLockedFiles      bool
 	SkipIgnoredFiles     bool
-	ScanSummaryLogger    *summary.ScanSummaryLogger
 	ScanLogger           *ScanLogger
 	Database             *db.Database
 	MetadataProviderRef  metadata_provider.Provider
@@ -107,13 +102,11 @@ func NewScanner(opts *ScannerOptions) *Scanner {
 		SeriesPaths:          opts.SeriesPaths,
 		MoviePaths:           opts.MoviePaths,
 		Enhanced:             opts.Enhanced,
-		PlatformRef:          opts.PlatformRef,
 		Logger:               opts.Logger,
 		WSEventManager:       opts.WSEventManager,
 		ExistingLocalFiles:   opts.ExistingLocalFiles,
 		SkipLockedFiles:      opts.SkipLockedFiles,
 		SkipIgnoredFiles:     opts.SkipIgnoredFiles,
-		ScanSummaryLogger:    opts.ScanSummaryLogger,
 		ScanLogger:           opts.ScanLogger,
 		Database:             opts.Database,
 		MetadataProviderRef:  opts.MetadataProviderRef,

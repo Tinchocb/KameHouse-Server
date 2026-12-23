@@ -1,10 +1,10 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { LazyMotion, domAnimation } from "framer-motion"
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 import { useQueueStore, type PlaylistItem } from "@/lib/stores/queue-store"
 import { PlayerQueueSidebar } from "./player-queue-sidebar"
 
-afterEach(() => { cleanup(); useQueueStore.setState({ playlistQueue: [], currentQueueIndex: -1 }) })
+afterEach(() => { cleanup(); useQueueStore.setState({ playlistQueue: [], currentQueueIndex: -1, activeQueuePlayItem: null }) })
 
 function Scene() {
     const queue = useQueueStore(s => s.playlistQueue)
@@ -51,5 +51,34 @@ describe("Mi Lista del reproductor: quitar filas", () => {
         expect(document.activeElement?.closest("[role=dialog]")).toBe(screen.getByRole("dialog"))
         expect(document.activeElement?.closest("[inert]")).toBeNull()
         expect(screen.getByText("Tu lista está vacía")).toBeInTheDocument()
+    })
+
+    it("delega en onSelectItem sin mutar activeQueuePlayItem por adelantado cuando se provee", () => {
+        const items: PlaylistItem[] = [1, 2].map(id => ({ id, mediaId: 1, title: `Episodio ${id}`, playableUrl: `/fixture-${id}` }))
+        useQueueStore.setState({ playlistQueue: items, currentQueueIndex: 0, activeQueuePlayItem: null })
+        const onSelectItem = vi.fn()
+        render(
+            <LazyMotion features={domAnimation}>
+                <PlayerQueueSidebar isOpen onClose={vi.fn()} playlistQueue={items} currentQueueIndex={0} onSelectItem={onSelectItem} />
+            </LazyMotion>
+        )
+        fireEvent.click(screen.getByRole("button", { name: "Reproducir Episodio 2" }))
+        expect(onSelectItem).toHaveBeenCalledWith(items[1], 1)
+        expect(useQueueStore.getState().activeQueuePlayItem).toBeNull()
+    })
+
+    it("sin onSelectItem activa el ítem y cierra el panel", () => {
+        const items: PlaylistItem[] = [1, 2].map(id => ({ id, mediaId: 1, title: `Episodio ${id}`, playableUrl: `/fixture-${id}` }))
+        useQueueStore.setState({ playlistQueue: items, currentQueueIndex: 0, activeQueuePlayItem: null })
+        const onClose = vi.fn()
+        render(
+            <LazyMotion features={domAnimation}>
+                <PlayerQueueSidebar isOpen onClose={onClose} playlistQueue={items} currentQueueIndex={0} />
+            </LazyMotion>
+        )
+        fireEvent.click(screen.getByRole("button", { name: "Reproducir Episodio 2" }))
+        expect(useQueueStore.getState().currentQueueIndex).toBe(1)
+        expect(useQueueStore.getState().activeQueuePlayItem).toEqual(items[1])
+        expect(onClose).toHaveBeenCalled()
     })
 })

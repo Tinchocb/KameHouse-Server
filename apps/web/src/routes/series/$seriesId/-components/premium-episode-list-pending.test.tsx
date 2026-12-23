@@ -42,4 +42,76 @@ describe("episodios retenidos al cambiar de saga", () => {
         fireEvent.click(play)
         expect(onPlay).toHaveBeenCalledWith(1)
     })
+
+    it("completa la subida al primer episodio si el cambio de alto interrumpió el scroll mientras precargaba", () => {
+        loading.pending = false
+        const scroller = document.createElement("div")
+        Object.defineProperty(scroller, "scrollTop", { value: 2600, writable: true, configurable: true })
+        const scrollTo = vi.fn()
+        scroller.scrollTo = scrollTo as unknown as typeof scroller.scrollTo
+        scroller.getBoundingClientRect = () =>
+            ({ top: 0, bottom: 800, left: 0, right: 1280, width: 1280, height: 800, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect
+
+        const anchor = document.createElement("div")
+        anchor.getBoundingClientRect = () =>
+            ({
+                top: 900 - scroller.scrollTop,
+                bottom: 2900 - scroller.scrollTop,
+                left: 0,
+                right: 900,
+                width: 900,
+                height: 2000,
+                x: 0,
+                y: 900 - scroller.scrollTop,
+                toJSON: () => ({}),
+            }) as DOMRect
+        const anchorRef = { current: anchor }
+
+        const episodes: PremiumEpisode[] = [{
+            id: "1", number: 1, title: "Prueba", description: "", thumbnailUrl: "",
+            episodeType: "Canon", isWatched: false,
+        }]
+
+        const { rerender } = render(
+            <LazyMotion features={domAnimation}>
+                <PremiumEpisodeList
+                    episodes={episodes}
+                    activeSagaId="saiyajin"
+                    scrollElement={scroller}
+                    scrollTargetRef={anchorRef}
+                />
+            </LazyMotion>,
+        )
+
+        // Cambio a nueva saga mientras precarga (simulamos que scrollTop aún no llegó al destino)
+        loading.pending = true
+        rerender(
+            <LazyMotion features={domAnimation}>
+                <PremiumEpisodeList
+                    episodes={episodes}
+                    activeSagaId="freezer"
+                    scrollElement={scroller}
+                    scrollTargetRef={anchorRef}
+                />
+            </LazyMotion>,
+        )
+        expect(scrollTo).toHaveBeenCalledTimes(1)
+        expect(scrollTo).toHaveBeenLastCalledWith({ top: 812, behavior: "smooth" })
+
+        // La nueva saga termina de precargar y el navegador dejó scrollTop interrumpido en 1500
+        scroller.scrollTop = 1500
+        loading.pending = false
+        rerender(
+            <LazyMotion features={domAnimation}>
+                <PremiumEpisodeList
+                    episodes={[...episodes]}
+                    activeSagaId="freezer"
+                    scrollElement={scroller}
+                    scrollTargetRef={anchorRef}
+                />
+            </LazyMotion>,
+        )
+        expect(scrollTo).toHaveBeenCalledTimes(2)
+        expect(scrollTo).toHaveBeenLastCalledWith({ top: 812, behavior: "smooth" })
+    })
 })

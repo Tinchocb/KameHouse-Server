@@ -1,0 +1,10 @@
+# Caddy termina HTTPS (certificados automáticos de Let's Encrypt) y reenvía a KameHouse.
+# KAMEHOUSE_PUBLIC_HOST viene de .env, por ejemplo kamehouse.duckdns.org.
+{$KAMEHOUSE_PUBLIC_HOST} {
+	encode zstd gzip
+
+	# Sin buffer: el video y el HLS llegan en tramos y deben salir en cuanto estén listos.
+	reverse_proxy kamehouse:43211 {
+		flush_interval -1
+	}
+}

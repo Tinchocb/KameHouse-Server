@@ -31,6 +31,7 @@ export const settingsSchema = z.object({
         autoSkipOutro: z.boolean().default(false),
         autoDisableSubtitlesWhenDubbed: z.boolean().default(true),
         marathonMode: z.boolean().default(false),
+        aspectRatioBySeries: z.record(z.string(), z.enum(["contain", "fill", "cover", "16/9", "21/9"])).nullish().transform(v => v ?? {}),
     }).passthrough().default({}),
     mediaPlayer: z.object({}).passthrough().default({}),
     googleDrive: z.object({

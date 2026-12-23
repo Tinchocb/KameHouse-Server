@@ -43,8 +43,8 @@ func TestProductionOriginPolicyHTTPAndWebSocket(t *testing.T) {
 			e.IPExtractor = echo.ExtractIPDirect()
 			e.HTTPErrorHandler = CustomHTTPErrorHandler
 			e.Use(corsMiddleware(cfg.Server.CorsOrigins))
-			e.Use(crossOriginWriteGuard(cfg.Server.CorsOrigins))
-			e.Use(rateLimitMiddleware)
+			e.Use(crossOriginWriteGuardFor(cfg.Server.CorsOrigins, true))
+			e.Use(rateLimitFor(true))
 			var mutations atomic.Int32
 			e.POST("/api/v1/test-mutation", func(c echo.Context) error { mutations.Add(1); return c.NoContent(http.StatusOK) }, h.OptionalAuthMiddleware)
 			e.GET("/api/v1/ws", h.webSocketEventHandler)

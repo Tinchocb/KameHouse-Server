@@ -5,7 +5,10 @@ interface UsePlayerShortcutsProps {
     isFullscreen: boolean
     skipMode: string | null
     showNextEpisode: boolean
+    showNextCard?: boolean
     onNextEpisode?: () => void
+    hasPreviousEpisode?: boolean
+    onPreviousEpisode?: () => void
     handleSkipIntro: () => void
     onClose: () => void
     skipOpening: () => void
@@ -37,7 +40,10 @@ export function usePlayerShortcuts(props: UsePlayerShortcutsProps) {
                 isFullscreen,
                 skipMode,
                 showNextEpisode,
+                showNextCard,
                 onNextEpisode,
+                hasPreviousEpisode,
+                onPreviousEpisode,
                 handleSkipIntro,
                 onClose,
                 skipOpening,
@@ -190,11 +196,38 @@ export function usePlayerShortcuts(props: UsePlayerShortcutsProps) {
                         handleSkipIntro()
                     }
                     break
+                case "enter": {
+                    const isButtonLike = Boolean(
+                        activeEl &&
+                        (activeEl.tagName === "BUTTON" ||
+                            activeEl.tagName === "A" ||
+                            activeEl.getAttribute("role") === "button" ||
+                            activeEl.getAttribute("role") === "switch" ||
+                            activeEl.getAttribute("role") === "tab" ||
+                            activeEl.getAttribute("role") === "checkbox")
+                    )
+                    if (isButtonLike) break
+                    if (skipMode !== null) {
+                        e.preventDefault()
+                        handleSkipIntro()
+                    } else if (showNextCard && onNextEpisode) {
+                        e.preventDefault()
+                        onNextEpisode()
+                    }
+                    break
+                }
                 case "n":
                 case "medianexttrack":
                     if (showNextEpisode && onNextEpisode) {
                         e.preventDefault()
                         onNextEpisode()
+                    }
+                    break
+                case "p":
+                case "mediaprevioustrack":
+                    if (hasPreviousEpisode && onPreviousEpisode) {
+                        e.preventDefault()
+                        onPreviousEpisode()
                     }
                     break
                 case "o":

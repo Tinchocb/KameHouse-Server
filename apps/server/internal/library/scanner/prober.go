@@ -39,7 +39,7 @@ func (p *FileProber) ProbeFiles(ctx context.Context, files []*dto.LocalFile) {
 		p.probeFile(ctx, files[0])
 		return
 	}
-	parallel.EachTaskLimitContext(ctx, files, min(8, max(2, runtime.NumCPU())), func(lf *dto.LocalFile, _ int) { p.probeFile(ctx, lf) })
+	parallel.EachTaskLimitContext(ctx, files, min(8, max(2, runtime.GOMAXPROCS(0))), func(lf *dto.LocalFile, _ int) { p.probeFile(ctx, lf) })
 }
 
 func (p *FileProber) probeFile(ctx context.Context, lf *dto.LocalFile) {

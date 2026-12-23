@@ -1,0 +1,51 @@
+# KameHouse en Oracle Cloud Always Free (ARM64). Ver README.md en esta carpeta.
+#
+# Dos servicios en una red interna con subred fija. Solo Caddy publica puertos (80 y 443);
+# KameHouse no publica nada al host. KAMEHOUSE_TRUSTED_PROXIES=172.28.0.0/16 en .env cubre
+# la IP fija de Caddy (172.28.0.10).
+name: kamehouse
+
+services:
+  kamehouse:
+    build:
+      context: ../..
+      dockerfile: apps/server/Dockerfile
+    image: kamehouse:cloud
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - kamehouse-data:/data
+    networks:
+      kh-net:
+        ipv4_address: 172.28.0.20
+    # El cierre ordenado puede tardar hasta 45 s; Docker espera antes de forzar la parada.
+    stop_grace_period: 60s
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      - kamehouse
+    environment:
+      KAMEHOUSE_PUBLIC_HOST: ${KAMEHOUSE_PUBLIC_HOST}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks:
+      kh-net:
+        ipv4_address: 172.28.0.10
+
+networks:
+  kh-net:
+    ipam:
+      config:
+        - subnet: 172.28.0.0/16
+
+volumes:
+  kamehouse-data:
+  caddy-data:
+  caddy-config:

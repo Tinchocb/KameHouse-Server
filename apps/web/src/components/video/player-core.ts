@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback } from "react"
-import Hls from "hls.js"
+import type Hls from "hls.js"
 import type JASSUB from "jassub"
 import { usePlayerShortcuts } from "./usePlayerShortcuts"
 import { usePlayerJassub } from "./usePlayerJassub"
@@ -11,12 +11,15 @@ import { usePlayerHls } from "./usePlayerHls"
 import { useWebSocket } from "@/hooks/use-websocket"
 import { useApiWebSocketUrl } from "@/api/client/use-api-websocket-url"
 import { useMediastreamShutdownTranscodeStream, usePreloadMediastreamMediaContainer } from "@/api/hooks/mediastream.hooks"
+import { useGetSettings } from "@/api/hooks/settings.hooks"
 import { usePlayerStore } from "@/lib/store"
 import { persistLibraryPatch } from "@/lib/server/persist-settings"
+import type { AspectRatioMode } from "./video-aspect"
 import { useShallow } from "zustand/react/shallow"
 import type { PlayerCoreProps, PlayerCore, PlayerStats } from "./player-core.types"
 
 import { usePlayerSkip } from "./usePlayerSkip"
+import { isMovieFormat } from "./skip-windows"
 import { usePlayerVolume } from "./usePlayerVolume"
 import { usePlayerTrackSelection } from "./usePlayerTrackSelection"
 import { usePlayerDuration } from "./usePlayerDuration"
@@ -29,6 +32,7 @@ import { usePlayerPlaybackPrefs } from "./usePlayerPlaybackPrefs"
 import { usePlayerControlsVisibility } from "./usePlayerControlsVisibility"
 import { usePlayerVisibilityPause } from "./usePlayerVisibilityPause"
 import { usePlayerHlsLevel } from "./usePlayerHlsLevel"
+import { useEpisodeTransition } from "./useEpisodeTransition"
 
 
 
@@ -41,9 +45,14 @@ export function usePlayerCore(props: PlayerCoreProps): PlayerCore {
         streamUrl,
         backendTracks,
         initialProgressSeconds = 0,
+        isInitialProgressPending = false,
         onClose,
         onNextEpisode,
         hasNextEpisode = false,
+        onPreviousEpisode,
+        hasPreviousEpisode = false,
+        replayNonce = 0,
+        externalPlaybackActive = false,
         mediaId,
         episodeNumber,
         malId,
@@ -51,6 +60,11 @@ export function usePlayerCore(props: PlayerCoreProps): PlayerCore {
         mediaFormat,
         title,
         nextStreamUrl,
+        nextEpisodeNumber,
+        nextMediaId,
+        nextMalId,
+        nextMediaFormat,
+        isQueuePlayback = false,
         streamType,
         onRequestStreamTypeChange,
         onDirectPlayFailed,
@@ -81,7 +95,45 @@ export function usePlayerCore(props: PlayerCoreProps): PlayerCore {
     const { duration, setDuration } = usePlayerDuration(metadataDuration)
     // Volumen con persistencia (hook extraído; ver usePlayerVolume).
     const [status, setStatus] = useState<"loading" | "ready" | "error">("loading")
-    const { volume, isMuted, handleVolume, toggleMute } = usePlayerVolume({ videoRef, status })
+    const [isBuffering, setIsBuffering] = useState(false)
+    const streamInstanceKey = `${playableUrl}__${replayNonce}`
+    const [prevStreamInstanceKey, setPrevStreamInstanceKey] = useState(streamInstanceKey)
+    if (streamInstanceKey !== prevStreamInstanceKey) {
+        setPrevStreamInstanceKey(streamInstanceKey)
+        // Al cambiar de episodio o reiniciar (replayNonce) sin pasar por "", resetear status en este mismo render
+        // para que useEpisodeTransition no confunda el "ready" del episodio anterior.
+        setStatus("loading")
+        setIsBuffering(true)
+    }
+    const isAudioFadingRef = useRef(false)
+    const flushSyncRef = useRef<((options?: { completed?: boolean }) => void) | null>(null)
+    const eagerStartSkipRef = useRef<(() => boolean) | null>(null)
+    const { volume, isMuted, handleVolume, toggleMute } = usePlayerVolume({ videoRef, status, isAudioFadingRef })
+
+    const handleBeforeTransitionCommit = useCallback((options?: { completed?: boolean }) => {
+        flushSyncRef.current?.(options)
+    }, [])
+    const handleNewEpisodeTransitionReady = useCallback(() => {
+        return eagerStartSkipRef.current?.() ?? false
+    }, [])
+
+    const {
+        transition: episodeTransition,
+        phaseRef: transitionPhaseRef,
+        requestNextEpisodeTransition,
+        requestOutroSkipTransition,
+        cancelTransition: cancelEpisodeTransition,
+    } = useEpisodeTransition({
+        videoRef,
+        episodeKey: `${mediaId ?? ""}_${episodeNumber ?? ""}_${playableUrl}_${replayNonce}`,
+        playableUrl,
+        status,
+        volume,
+        isMuted,
+        isAudioFadingRef,
+        onBeforeCommit: handleBeforeTransitionCommit,
+        onNewEpisodeReady: handleNewEpisodeTransitionReady,
+    })
     // Cambios de stream a mitad de reproducción (ver usePlayerStreamSwitch).
     const { isStreamSwitching, streamSwitchReason, setFallbackStreamSwitching, onAudioStreamSwitch, switchSource } = usePlayerStreamSwitch({
         videoRef,
@@ -93,7 +145,6 @@ export function usePlayerCore(props: PlayerCoreProps): PlayerCore {
         onRequestStreamTypeChange,
     })
     const [errorMsg, setErrorMsg] = useState("")
-    const [isBuffering, setIsBuffering] = useState(false)
     const [flash, setFlash] = useState<"play" | "pause" | null>(null)
     const [retryNonce, setRetryNonce] = useState(0)
 
@@ -107,9 +158,6 @@ export function usePlayerCore(props: PlayerCoreProps): PlayerCore {
     const [isJassubLoading, setIsJassubLoading] = useState(false)
     const [isPgsLoading, setIsPgsLoading] = useState(false)
     const { hlsLevels, setHlsLevels, activeHlsLevel, setActiveHlsLevel, setHlsLevel } = usePlayerHlsLevel({ hlsRef })
-
-    // Auto-ocultado de controles y panel de ajustes (ver usePlayerControlsVisibility).
-    const { controlsVisible, setControlsVisible, isSettingsOpen, setIsSettingsOpen, triggerControlsVisibility } = usePlayerControlsVisibility({ isPlaying })
 
     const {
         setFullscreen: setGlobalFullscreen,
@@ -131,7 +179,9 @@ export function usePlayerCore(props: PlayerCoreProps): PlayerCore {
         loopEnabled: loopEnabledPref,
         setLoopEnabled: setLoopEnabledPref,
         autoDisableSubtitlesWhenDubbed,
-        marathonMode,
+        marathonMode: marathonModePref,
+        controlsHideDelayMs,
+        setControlsHideDelayMs,
     } = usePlayerStore(
         // Note: playerVolume/setPlayerVolume already destructured above (D3).
         useShallow(state => ({
@@ -155,18 +205,54 @@ export function usePlayerCore(props: PlayerCoreProps): PlayerCore {
             setLoopEnabled: state.setLoopEnabled,
             autoDisableSubtitlesWhenDubbed: state.autoDisableSubtitlesWhenDubbed,
             marathonMode: state.marathonMode,
+            controlsHideDelayMs: state.controlsHideDelayMs,
+            setControlsHideDelayMs: state.setControlsHideDelayMs,
         }))
     )
+
+    const isMovie = isMovieFormat(mediaFormat)
+    const marathonMode = !isMovie && marathonModePref
+
+    // Auto-ocultado de controles y panel de ajustes (ver usePlayerControlsVisibility).
+    const { controlsVisible, setControlsVisible, isSettingsOpen, setIsSettingsOpen, triggerControlsVisibility } = usePlayerControlsVisibility({
+        isPlaying,
+        hideDelayMs: controlsHideDelayMs,
+    })
     
     const { isFullscreen, toggleFullscreen } = usePlayerFullscreen({ containerRef, videoRef, setGlobalFullscreen })
 
-    // Aspect ratio efectivo: el override de esta serie gana; el global es fallback.
-    // El setter escribe en el mapa por serie cuando hay mediaId, así el ajuste
-    // queda recordado para esta serie sin pisar el de las demás.
-    const aspectRatioPref = (mediaId && aspectRatioBySeries[mediaId]) || globalAspectRatioPref
-    const setAspectRatioPref = useCallback((ratio: "contain" | "fill" | "cover" | "16/9" | "21/9") => {
+    const { data: serverSettings } = useGetSettings()
+    const serverSeriesAspectRaw = mediaId ? serverSettings?.library?.aspectRatioBySeries?.[String(mediaId)] : undefined
+    const serverSeriesAspect: AspectRatioMode | undefined =
+        serverSeriesAspectRaw === "contain" ||
+        serverSeriesAspectRaw === "fill" ||
+        serverSeriesAspectRaw === "cover" ||
+        serverSeriesAspectRaw === "16/9" ||
+        serverSeriesAspectRaw === "21/9"
+            ? serverSeriesAspectRaw
+            : undefined
+
+    // Si el servidor tiene una relación de aspecto guardada para esta serie y el
+    // store local aún no la tenía (ej. nuevo navegador/dispositivo), reflejarla.
+    useEffect(() => {
+        if (mediaId && serverSeriesAspect && !aspectRatioBySeries[mediaId]) {
+            setAspectRatioForSeries(mediaId, serverSeriesAspect)
+        }
+    }, [mediaId, serverSeriesAspect, aspectRatioBySeries, setAspectRatioForSeries])
+
+    // Aspect ratio efectivo: el override de esta serie gana (local o servidor); el global es fallback.
+    // El setter guarda en el store local y persiste en la configuración del servidor.
+    const aspectRatioPref = (mediaId && (aspectRatioBySeries[mediaId] || serverSeriesAspect)) || globalAspectRatioPref
+    const setAspectRatioPref = useCallback((ratio: AspectRatioMode) => {
         if (mediaId) {
             setAspectRatioForSeries(mediaId, ratio)
+            const currentMap = usePlayerStore.getState().aspectRatioBySeries
+            const serialized: Record<string, AspectRatioMode> = {}
+            for (const [k, v] of Object.entries(currentMap)) {
+                serialized[k] = v
+            }
+            serialized[String(mediaId)] = ratio
+            persistLibraryPatch({ aspectRatioBySeries: serialized })
         } else {
             setGlobalAspectRatioPref(ratio)
         }
@@ -208,6 +294,7 @@ export function usePlayerCore(props: PlayerCoreProps): PlayerCore {
         skipTimesOp,
         skipTimesEd,
         skipMode,
+        skipIncludesMergedOpRecap,
         skipRemainingSeconds,
         segmentProgress,
         showNextEpisode,
@@ -223,7 +310,13 @@ export function usePlayerCore(props: PlayerCoreProps): PlayerCore {
         undoSkip,
         showCountdown,
         processTimeUpdates,
-        checkManualSkipOverrides
+        checkManualSkipOverrides,
+        advanceToNextEpisode,
+        tryEagerStartSkip,
+        shouldPrestageNext,
+        autoStartOffset,
+        skipTimesRecap,
+        skipTimesPreview,
     } = usePlayerSkip({
         videoRef,
         playableUrl,
@@ -235,6 +328,9 @@ export function usePlayerCore(props: PlayerCoreProps): PlayerCore {
         autoSkipIntroPref,
         autoSkipOutroPref,
         skipStepSecondsPref,
+        initialProgressSeconds,
+        isInitialProgressPending,
+        replayNonce,
         hasNextEpisode,
         onNextEpisode,
         setAutoSkipIntro,
@@ -242,11 +338,28 @@ export function usePlayerCore(props: PlayerCoreProps): PlayerCore {
         triggerControlsVisibility,
         clientId,
         nextStreamUrl,
+        nextEpisodeNumber,
+        nextMediaId,
+        nextMalId,
+        nextMediaFormat,
+        isQueuePlayback,
         streamType,
         mediaId,
         preferredAudioLang,
         drivePath: streamUrl,
+        onBeforeDirectAdvance: handleBeforeTransitionCommit,
+        requestNextEpisodeTransition,
+        requestOutroSkipTransition,
+        onCancelPendingTransition: cancelEpisodeTransition,
     })
+
+    const hasResumeProgress = Number.isFinite(initialProgressSeconds) && initialProgressSeconds > 0
+    const effectiveInitialProgress = hasResumeProgress
+        ? initialProgressSeconds
+        : (!isInitialProgressPending && autoStartOffset > 0 ? autoStartOffset : 0)
+    const initialProgressSource: "resume" | "autoStart" | "none" = hasResumeProgress
+        ? "resume"
+        : (!isInitialProgressPending && autoStartOffset > 0 ? "autoStart" : "none")
 
     // Seek con throttle y scrub sin inundar de peticiones (ver usePlayerSeek).
     const { progressBarRef, timeTextRef, isSeeking, setIsSeeking, isSeekingRef, handleSeekStart, handleSeek, handleSeekEnd, skipTime } = usePlayerSeek({
@@ -287,10 +400,16 @@ export function usePlayerCore(props: PlayerCoreProps): PlayerCore {
         mediaId,
         episodeNumber,
         filepath: streamUrl || playableUrl,
-        resetKey: playableUrl,
+        resetKey: `${playableUrl}__${replayNonce}`,
         duration,
+        externalPlaybackActive,
         sendJsonMessage,
     })
+
+    useLayoutEffect(() => {
+        flushSyncRef.current = (options?: { completed?: boolean }) => flushBackendSync(true, options)
+        eagerStartSkipRef.current = tryEagerStartSkip
+    }, [flushBackendSync, tryEagerStartSkip])
 
     useEffect(() => {
         return () => {
@@ -307,7 +426,9 @@ export function usePlayerCore(props: PlayerCoreProps): PlayerCore {
         hlsRef,
         playableUrl,
         backendTracks: backendTracks || null,
-        initialProgressSeconds,
+        initialProgressSeconds: effectiveInitialProgress,
+        initialProgressSource,
+        isInitialProgressPending,
         streamSwitchResumeRef,
         setStatus,
         setIsBuffering,
@@ -321,6 +442,7 @@ export function usePlayerCore(props: PlayerCoreProps): PlayerCore {
         onDirectPlayFailed,
         setIsStreamSwitching: setFallbackStreamSwitching,
         retryNonce,
+        replayNonce,
         streamRequestError,
     })
 
@@ -400,13 +522,16 @@ export function usePlayerCore(props: PlayerCoreProps): PlayerCore {
                 })
                 .catch((e) => console.error("Playback failed:", e))
         } else {
+            if (transitionPhaseRef.current === "exiting") {
+                cancelEpisodeTransition()
+            }
             video.pause()
             flushBackendSync(true)
             setIsPlaying(false)
             setFlash("pause")
             flashTimeoutRef.current = setTimeout(() => setFlash(null), 400)
         }
-    }, [status, flushBackendSync])
+    }, [status, flushBackendSync, transitionPhaseRef, cancelEpisodeTransition])
 
 
 
@@ -430,6 +555,8 @@ export function usePlayerCore(props: PlayerCoreProps): PlayerCore {
     })
 
 
+    const canTriggerNext = Boolean(onNextEpisode && hasNextEpisode)
+    const canTriggerPrev = Boolean(onPreviousEpisode && hasPreviousEpisode)
     // Media Session API hook (moved here to ensure togglePlay and skipTime are defined)
     usePlayerMediaSession({
         videoRef,
@@ -438,20 +565,25 @@ export function usePlayerCore(props: PlayerCoreProps): PlayerCore {
         episodeNumber,
         togglePlay,
         skipTime,
-        onNextEpisode,
+        onNextEpisode: canTriggerNext ? advanceToNextEpisode : undefined,
         hasNextEpisode,
     })
 
 
     usePlayerVisibilityPause({ videoRef, setIsPlaying })
 
+    const isShortcutNextCardVisible = showNextEpisode && !(skipMode === "outro" && canTriggerNext) && episodeTransition.phase === "idle"
+
     // Keyboard shortcuts hook
     usePlayerShortcuts({
         videoRef,
         isFullscreen,
         skipMode,
-        showNextEpisode,
-        onNextEpisode,
+        showNextEpisode: canTriggerNext,
+        showNextCard: isShortcutNextCardVisible,
+        onNextEpisode: canTriggerNext ? advanceToNextEpisode : undefined,
+        hasPreviousEpisode: canTriggerPrev,
+        onPreviousEpisode: canTriggerPrev ? onPreviousEpisode : undefined,
         handleSkipIntro,
         onClose,
         skipOpening,
@@ -526,8 +658,10 @@ export function usePlayerCore(props: PlayerCoreProps): PlayerCore {
     }, [handleTimeUpdate])
 
     useEffect(() => {
+        const video = videoRef.current
+        if (!video || (typeof video.readyState === "number" && video.readyState < 1)) return
         handleTimeUpdateRef.current()
-    }, [autoSkipIntroPref, autoSkipOutroPref, marathonMode])
+    }, [autoSkipIntroPref, autoSkipOutroPref, marathonMode, skipTimesOp, skipTimesEd, skipTimesRecap, skipTimesPreview, chapters, isInitialProgressPending, initialProgressSeconds])
 
 
     const domElements = useMemo(() => ({
@@ -540,7 +674,7 @@ export function usePlayerCore(props: PlayerCoreProps): PlayerCore {
     }), [progressBarRef, timeTextRef])
 
     const state = useMemo(() => ({
-        isPlaying, duration, volume, isMuted, isFullscreen, controlsVisible, status, isStreamSwitching, streamSwitchReason, errorMsg, isBuffering, isSeeking, flash, skipMode, skipRemainingSeconds, segmentProgress, showNextEpisode, hasNextEpisode, countdownSeconds, showCountdown, audioTracks, activeAudioIndex, subtitleTracks, activeSubtitleIndex, isJassubLoading, isPgsLoading, isSettingsOpen, remainingProgress, showAutoSkipToast,
+        isPlaying, duration, volume, isMuted, isFullscreen, controlsVisible, controlsHideDelayMs, status, isStreamSwitching, streamSwitchReason, errorMsg, isBuffering, isSeeking, flash, skipMode, skipIncludesMergedOpRecap, skipRemainingSeconds, segmentProgress, showNextEpisode, hasNextEpisode, hasPreviousEpisode: canTriggerPrev, countdownSeconds, showCountdown, audioTracks, activeAudioIndex, subtitleTracks, activeSubtitleIndex, isJassubLoading, isPgsLoading, isSettingsOpen, remainingProgress, showAutoSkipToast,
         autoSkipIntro: autoSkipIntroPref,
         autoSkipOutro: autoSkipOutroPref,
         playbackRate: playbackRatePref,
@@ -558,14 +692,20 @@ export function usePlayerCore(props: PlayerCoreProps): PlayerCore {
         },
         autoDisableSubtitlesWhenDubbed,
         marathonMode,
+        isQueuePlayback,
         skipTimesOp,
         skipTimesEd,
+        skipTimesRecap,
+        skipTimesPreview,
         chapters,
         activeChapter,
-    }), [isPlaying, duration, volume, isMuted, isFullscreen, controlsVisible, status, isStreamSwitching, streamSwitchReason, errorMsg, isBuffering, isSeeking, flash, skipMode, skipRemainingSeconds, segmentProgress, showNextEpisode, hasNextEpisode, countdownSeconds, showCountdown, audioTracks, activeAudioIndex, subtitleTracks, activeSubtitleIndex, isJassubLoading, isPgsLoading, isSettingsOpen, remainingProgress, showAutoSkipToast, autoSkipIntroPref, autoSkipOutroPref, playbackRatePref, aspectRatioPref, subtitleSizePref, loopEnabledPref, showStats, showShortcuts, statsData, hlsLevels, activeHlsLevel, previewManager, autoDisableSubtitlesWhenDubbed, marathonMode, skipTimesOp, skipTimesEd, chapters, activeChapter])
+        episodeTransition,
+        shouldPrestageNext,
+        autoStartOffset,
+    }), [isPlaying, duration, volume, isMuted, isFullscreen, controlsVisible, controlsHideDelayMs, status, isStreamSwitching, streamSwitchReason, errorMsg, isBuffering, isSeeking, flash, skipMode, skipIncludesMergedOpRecap, skipRemainingSeconds, segmentProgress, showNextEpisode, hasNextEpisode, canTriggerPrev, countdownSeconds, showCountdown, audioTracks, activeAudioIndex, subtitleTracks, activeSubtitleIndex, isJassubLoading, isPgsLoading, isSettingsOpen, remainingProgress, showAutoSkipToast, autoSkipIntroPref, autoSkipOutroPref, playbackRatePref, aspectRatioPref, subtitleSizePref, loopEnabledPref, showStats, showShortcuts, statsData, hlsLevels, activeHlsLevel, previewManager, autoDisableSubtitlesWhenDubbed, marathonMode, isQueuePlayback, skipTimesOp, skipTimesEd, skipTimesRecap, skipTimesPreview, chapters, activeChapter, episodeTransition, shouldPrestageNext, autoStartOffset])
 
     const actions = useMemo(() => ({
-        setIsPlaying, setDuration, setIsBuffering, setIsSeeking, setControlsVisible, setIsSettingsOpen, triggerControlsVisibility, togglePlay, handleSeek, handleSeekStart, handleSeekEnd, skipTime, handleVolume, toggleMute, onSelectAudio, onSelectSubtitle, toggleFullscreen, handleSkipIntro, undoSkip, handleTimeUpdate,
+        setIsPlaying, setDuration, setIsBuffering, setIsSeeking, setControlsVisible, setControlsHideDelayMs, setIsSettingsOpen, triggerControlsVisibility, togglePlay, handleSeek, handleSeekStart, handleSeekEnd, skipTime, handleVolume, toggleMute, onSelectAudio, onSelectSubtitle, toggleFullscreen, handleSkipIntro, undoSkip, handleTimeUpdate,
         changePlaybackRate, setShowShortcuts,
         // Los flags de Biblioteca se persisten al servidor: Ajustes sincroniza el
         // store desde el servidor al montarse y, si no, revertía lo cambiado aquí.
@@ -575,12 +715,16 @@ export function usePlayerCore(props: PlayerCoreProps): PlayerCore {
         setAspectRatio: setAspectRatioPref,
         setSubtitleSize: setSubtitleSizePref,
         setLoopEnabled: setLoopEnabledPref,
-        setMarathonMode: (val: boolean) => { handleSetMarathonMode(val); persistLibraryPatch({ marathonMode: val }) },
+        setMarathonMode: (val: boolean) => { if (isMovie) return; handleSetMarathonMode(val); persistLibraryPatch({ marathonMode: val }) },
         setAutoDisableSubtitlesWhenDubbed: (val: boolean) => { usePlayerStore.getState().setAutoDisableSubtitlesWhenDubbed(val); persistLibraryPatch({ autoDisableSubtitlesWhenDubbed: val }) },
         retryStream,
         switchSource,
-        flushProgressSync: () => flushBackendSync(true),
-    }), [switchSource, setDuration, setIsSeeking, setControlsVisible, setIsSettingsOpen, triggerControlsVisibility, togglePlay, handleSeek, handleSeekStart, handleSeekEnd, skipTime, handleVolume, toggleMute, onSelectAudio, onSelectSubtitle, toggleFullscreen, handleSkipIntro, undoSkip, handleTimeUpdate, changePlaybackRate, handleSetAutoSkipIntro, handleSetAutoSkipOutro, setHlsLevel, handleSetMarathonMode, retryStream, flushBackendSync, setAspectRatioPref, setSubtitleSizePref, setLoopEnabledPref])
+        flushProgressSync: (options?: { completed?: boolean }) => flushBackendSync(true, options),
+        cancelEpisodeTransition,
+        advanceToNextEpisode,
+        previousEpisode: onPreviousEpisode,
+        tryEagerStartSkip,
+    }), [isMovie, switchSource, setDuration, setIsSeeking, setControlsVisible, setControlsHideDelayMs, setIsSettingsOpen, triggerControlsVisibility, togglePlay, handleSeek, handleSeekStart, handleSeekEnd, skipTime, handleVolume, toggleMute, onSelectAudio, onSelectSubtitle, toggleFullscreen, handleSkipIntro, undoSkip, handleTimeUpdate, changePlaybackRate, handleSetAutoSkipIntro, handleSetAutoSkipOutro, setHlsLevel, handleSetMarathonMode, retryStream, flushBackendSync, setAspectRatioPref, setSubtitleSizePref, setLoopEnabledPref, cancelEpisodeTransition, advanceToNextEpisode, onPreviousEpisode, tryEagerStartSkip])
 
     return { domElements, state, actions }
 }

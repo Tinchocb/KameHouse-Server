@@ -7,7 +7,12 @@ import React from "react"
 import { IconNavigationHome, IconNavigationRocket } from "@/components/ui/icons"
 import { toast } from "sonner"
 import { useNavigate } from "@tanstack/react-router"
-import { usePlayerStore } from "@/lib/store"
+import { useQueryClient } from "@tanstack/react-query"
+import { API_ENDPOINTS } from "@/api/generated/endpoints"
+import { errorText } from "@/api/client/error-messages"
+import { DRIVE_STATUS_QUERY_KEY } from "@/lib/drive-status"
+import { importBundleFromFile } from "@/lib/share-bundles"
+import { usePlayerStore, useUIStore } from "@/lib/store"
 import { LibraryStep } from "@/components/shared/getting-started-steps/library-step"
 import { AnimatePresence, m } from "framer-motion"
 import { useReducedMotion } from "@/components/ui/kinetics/hooks"
@@ -26,12 +31,14 @@ export function GettingStarted({
 }) {
     const { mutateAsync: saveSetup, isPending } = useGettingStarted()
     const navigate = useNavigate()
+    const queryClient = useQueryClient()
     const reduceMotion = useReducedMotion()
     const isClassic = useIsClassicMode()
     const currentSettings = status?.settings
     const canSkipSetup = !status.setupRequired
 
     const [paths, setPaths] = React.useState<string[]>(() => currentSettings?.library?.seriesPaths ?? [])
+    const [isImportingBundle, setIsImportingBundle] = React.useState(false)
 
     // El player lee maratón del store local, no del servidor:
     // sincronizar al guardar para no quedar divergente hasta pasar por Ajustes.
@@ -56,6 +63,48 @@ export function GettingStarted({
     const removePath = (path: string) => setPaths(prev => prev.filter(p => p !== path))
 
     const canContinue = paths.length > 0
+
+    const handleImportBundle = async (file: File) => {
+        if (isImportingBundle) return
+        setIsImportingBundle(true)
+        try {
+            const outcome = await importBundleFromFile(file)
+            await Promise.all([
+                queryClient.invalidateQueries({ queryKey: [API_ENDPOINTS.STATUS.GetStatus.key] }),
+                queryClient.invalidateQueries({ queryKey: [API_ENDPOINTS.SETTINGS.GetSettings.key] }),
+                queryClient.invalidateQueries({ queryKey: DRIVE_STATUS_QUERY_KEY }),
+                queryClient.invalidateQueries({ queryKey: [API_ENDPOINTS.ANIME_COLLECTION.GetLibraryCollection.key] }),
+            ])
+            if (outcome.kind === "drive-access") {
+                onClose?.()
+                if (outcome.result.requiresAuth) {
+                    useUIStore.getState().setPendingAutoConnectDrive(true)
+                    toast.success(`Acceso a «${outcome.result.folderName || "Google Drive"}» cargado`, {
+                        description: "Inicia sesión con tu cuenta de Google para empezar.",
+                    })
+                } else if (outcome.result.folderAccessDenied) {
+                    toast.warning("Acceso cargado, pero falta permiso en Drive", {
+                        description: outcome.result.folderAccessError,
+                    })
+                } else {
+                    toast.success("Google Drive listo", {
+                        description: outcome.result.scanStarted
+                            ? `Escaneando «${outcome.result.folderName || "Google Drive"}»…`
+                            : undefined,
+                    })
+                }
+                await navigate({ to: "/settings", search: { tab: "library" }, hash: "google-drive-integration" })
+            } else {
+                toast.success("Metadatos importados", {
+                    description: `${outcome.result.media} series/películas y ${outcome.result.episodes} episodios cargados.`,
+                })
+            }
+        } catch (err) {
+            toast.error(errorText(err, "No se pudo cargar el archivo de KameHouse"))
+        } finally {
+            setIsImportingBundle(false)
+        }
+    }
 
     const handleSave = async (source: "local" | "drive") => {
         if (isPending || (source === "local" && !canContinue)) return
@@ -124,7 +173,14 @@ export function GettingStarted({
                 {/* Middle scrollable content */}
                 <div className="w-full flex-1 overflow-y-auto relative z-10 px-4 sm:px-8 py-3 sm:py-5 flex flex-col items-center">
                     <div className="w-full max-w-2xl my-auto">
-                        <LibraryStep paths={paths} onAdd={addPath} onRemove={removePath} onChooseDrive={() => void handleSave("drive")} />
+                        <LibraryStep
+                            paths={paths}
+                            onAdd={addPath}
+                            onRemove={removePath}
+                            onChooseDrive={() => void handleSave("drive")}
+                            onImportBundle={(file) => void handleImportBundle(file)}
+                            isImportingBundle={isImportingBundle}
+                        />
                     </div>
                 </div>
 

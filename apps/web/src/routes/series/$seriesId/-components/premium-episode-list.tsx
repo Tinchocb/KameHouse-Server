@@ -4,18 +4,19 @@ import { EpisodeBadge } from "@/components/ui/episode-badge"
 import { IconStatusFolderPlus, IconNavigationSearch, IconUiClose, IconMediaPlay, IconUiListPlus, IconUiCheck } from "@/components/ui/icons";
 import type { PremiumEpisode } from "@/api/types/series.types"
 import { cn } from "@/components/ui/core/styling"
-import { IconButton } from "@/components/ui/button"
+import { Button, IconButton } from "@/components/ui/button"
 import { useHoverPreload } from "@/hooks/use-hover-preload"
 import { useThemeSettings } from "@/lib/theme/theme-hooks"
 import { useIsMinimalistMode } from "@/lib/theme/use-classic-mode"
 import { DeferredImage } from "@/components/shared/deferred-image"
 import { ElasticCounter, IconSwap } from "@/components/ui/kinetics"
+import { useReducedMotion } from "@/components/ui/kinetics/hooks"
 import { isImageLoaded } from "@/lib/helpers/images"
 import { toast } from "sonner"
 import { useQueueStore } from "@/lib/store"
 import { cleanEpisodeTitle } from "../-hooks/use-series-data"
 import { useSagaEpisodesReady } from "../-hooks/use-saga-episodes-ready"
-import { EpisodeVirtualList, type EpisodeVirtualRowProps } from "./episode-virtual-list"
+import { ARC_SCROLL_PADDING_PX, EpisodeVirtualList, type EpisodeVirtualRowProps } from "./episode-virtual-list"
 
 // Ancho real de la miniatura por breakpoint (w-32 / sm:w-48 / md:w-56 / lg:w-60).
 const THUMBNAIL_SIZES = "(max-width: 639px) 128px, (max-width: 767px) 192px, (max-width: 1023px) 224px, 240px"
@@ -23,6 +24,44 @@ const THUMBNAIL_TRANSITION: React.CSSProperties = {
     transition: "opacity 450ms var(--ease-out), transform 500ms var(--ease-out)",
 }
 const NO_EPISODES: PremiumEpisode[] = []
+
+/**
+ * Sube el contenedor de scroll hasta el inicio del bloque de episodios si el usuario
+ * está scrolleado por debajo de ese punto (evita bajar desde el hero si ya estaba arriba).
+ */
+function scrollUpToElement(
+  targetEl: HTMLElement | null,
+  scrollElement: HTMLElement | null | undefined,
+  behavior: ScrollBehavior,
+  tolerance = 0,
+): boolean {
+  if (!targetEl) return false
+  const scrollEl =
+    scrollElement ??
+    targetEl.closest<HTMLElement>("[data-scroll-container]") ??
+    targetEl.closest<HTMLElement>("main") ??
+    targetEl.parentElement
+  if (!scrollEl) return false
+
+  const targetTop = Math.max(
+    0,
+    Math.round(
+      targetEl.getBoundingClientRect().top -
+        scrollEl.getBoundingClientRect().top +
+        scrollEl.scrollTop -
+        ARC_SCROLL_PADDING_PX,
+    ),
+  )
+
+  if (scrollEl.scrollTop <= targetTop + tolerance) return false
+
+  if (typeof scrollEl.scrollTo === "function") {
+    scrollEl.scrollTo({ top: targetTop, behavior })
+  } else {
+    scrollEl.scrollTop = targetTop
+  }
+  return true
+}
 
 /** Primera carga de la ficha: filas vacías del alto real mientras bajan las miniaturas. */
 function EpisodeListSkeleton() {
@@ -56,6 +95,8 @@ interface PremiumEpisodeListProps {
   seriesMediaId?: number
   /** Elemento contenedor con scroll (para virtualización correcta) */
   scrollElement?: HTMLElement | null
+  /** Ancla superior de la columna de episodios para volver al primer episodio al cambiar de saga */
+  scrollTargetRef?: React.RefObject<HTMLElement | null>
   /** Callback para limpiar el sub-arco activo */
   onClearSubSaga?: () => void
 }
@@ -69,11 +110,17 @@ export const PremiumEpisodeList = React.memo(function PremiumEpisodeList({
   onPreload,
   seriesMediaId,
   scrollElement,
+  scrollTargetRef,
   onClearSubSaga,
 }: PremiumEpisodeListProps) {
   const [searchQuery, setSearchQuery] = React.useState("")
   const [isSearchFocused, setIsSearchFocused] = React.useState(false)
   const searchInputRef = React.useRef<HTMLInputElement>(null)
+  const rootRef = React.useRef<HTMLDivElement>(null)
+  const listMotionRef = React.useRef<HTMLDivElement>(null)
+  const reduceMotion = useReducedMotion()
+  const prevSagaIdRef = React.useRef<string | undefined>(activeSagaId)
+  const pendingSagaScrollRef = React.useRef(false)
   const ts = useThemeSettings()
 
   const hasKeyboard = React.useMemo(
@@ -106,6 +153,45 @@ export const PremiumEpisodeList = React.memo(function PremiumEpisodeList({
     THUMBNAIL_SIZES,
   )
   const shownEpisodes = readyEpisodes ?? NO_EPISODES
+  const sagaDisplayKey = `${seriesMediaId ?? ""}:${activeSagaId ?? "all"}:${activeSubSagaStart ?? ""}-${activeSubSagaEnd ?? ""}`
+  const hasMountedSagaRef = React.useRef(false)
+  const prevSagaDisplayKeyRef = React.useRef(sagaDisplayKey)
+
+  // Al cambiar de saga estando scrolleado abajo, vuelve al comienzo de la lista (primer episodio)
+  // sin bajar desde el hero si el usuario todavía está arriba.
+  const scrollToSagaTop = React.useCallback(
+    (tolerance = 0) =>
+      scrollUpToElement(
+        scrollTargetRef?.current ?? rootRef.current,
+        scrollElement,
+        reduceMotion ? "auto" : "smooth",
+        tolerance,
+      ),
+    [scrollElement, scrollTargetRef, reduceMotion],
+  )
+
+  React.useEffect(() => {
+    const prevSagaId = prevSagaIdRef.current
+    prevSagaIdRef.current = activeSagaId
+
+    // Primera resolución de saga (undefined -> saga inicial): no desplazar la ficha.
+    if (!prevSagaId || !activeSagaId || prevSagaId === activeSagaId) return
+    if (activeSubSagaStart != null) {
+      pendingSagaScrollRef.current = false
+      return
+    }
+
+    const scrolled = scrollToSagaTop()
+    pendingSagaScrollRef.current = scrolled && isSagaPending
+  }, [activeSagaId, activeSubSagaStart, isSagaPending, scrollToSagaTop])
+
+  // Si la saga nueva era más corta y el cambio de alto interrumpió el scroll suave al terminar la precarga, completa la subida.
+  React.useEffect(() => {
+    if (!isSagaPending && pendingSagaScrollRef.current) {
+      pendingSagaScrollRef.current = false
+      scrollToSagaTop(2)
+    }
+  }, [isSagaPending, scrollToSagaTop])
 
   const episodesById = React.useMemo(
     () => new Map(episodes.map((e) => [e.id, e])),
@@ -130,13 +216,36 @@ export const PremiumEpisodeList = React.memo(function PremiumEpisodeList({
     })
   }, [shownEpisodes, searchQuery])
 
+  // Micro-deslizamiento en el compositor al cambiar de saga/sub-arco sin desmontar el virtualizador.
+  React.useLayoutEffect(() => {
+    if (isSagaPending || readyEpisodes === null || filteredEpisodes.length === 0) return
+    if (!hasMountedSagaRef.current) {
+      hasMountedSagaRef.current = true
+      prevSagaDisplayKeyRef.current = sagaDisplayKey
+      return
+    }
+    if (prevSagaDisplayKeyRef.current === sagaDisplayKey) return
+    prevSagaDisplayKeyRef.current = sagaDisplayKey
+
+    const el = listMotionRef.current
+    if (reduceMotion || !el || typeof el.animate !== "function") return
+    const anim = el.animate(
+      [
+        { opacity: 0.45, transform: "translate3d(0, 6px, 0)" },
+        { opacity: 1, transform: "translate3d(0, 0, 0)" },
+      ],
+      { duration: 220, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+    )
+    return () => anim.cancel()
+  }, [sagaDisplayKey, isSagaPending, readyEpisodes, filteredEpisodes.length, reduceMotion])
+
   const hasLocalEpisodes = episodes.length > 0
   const navigate = useNavigate()
 
   // Sin archivos locales: panel SectionBar con CTA (§5.7) en vez de caja dashed.
   if (!hasLocalEpisodes) {
     return (
-      <div className="flex flex-col gap-4 animate-fade-in">
+      <div ref={rootRef} className="flex flex-col gap-4 animate-fade-in">
         <div className="sectionbar flex flex-col items-center justify-center text-center px-6 py-12 md:py-16">
           <div className="w-12 h-12 rounded-2xl bg-brand-accent/10 border border-brand-accent/25 flex items-center justify-center mb-4 shadow-[0_0_12px_hsl(var(--brand-accent)/0.15)]">
             <IconStatusFolderPlus className="w-6 h-6 text-brand-accent" />
@@ -145,20 +254,21 @@ export const PremiumEpisodeList = React.memo(function PremiumEpisodeList({
           <p className="text-xs text-on-surface-variant mt-1.5 max-w-sm leading-relaxed font-medium">
             No encontramos archivos locales {activeSagaId ? "en esta saga" : "en esta serie"}. Agrega los archivos a tu biblioteca y re-escanea para verlos aquí.
           </p>
-          <button
-            type="button"
+          <Button
+            intent="primary"
+            size="md"
             onClick={() => navigate({ to: "/settings" })}
-            className="mt-6 px-6 py-2.5 rounded-full bg-brand-accent text-on-primary font-display text-xs uppercase tracking-widest hover:brightness-110 motion-safe:active:scale-[0.97] transition-[transform,filter] duration-base ease-smooth-out shadow-brand-primary cursor-pointer"
+            className="mt-6"
           >
             Configurar biblioteca
-          </button>
+          </Button>
         </div>
       </div>
     )
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div ref={rootRef} className="flex flex-col gap-4">
       {/* ── Active Sub-saga Indicator ────────────────────────────────────────── */}
       {activeSubSagaStart != null && activeSubSagaEnd != null && (
         <div className="episode-active-subsaga-banner flex items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-brand-accent/[0.08] border border-brand-accent/25">
@@ -242,21 +352,23 @@ export const PremiumEpisodeList = React.memo(function PremiumEpisodeList({
               : "No se encontraron episodios en esta selección."}
           </p>
           {searchQuery && (
-            <button
-              type="button"
+            <Button
+              intent="primary"
+              size="md"
               onClick={() => setSearchQuery("")}
-              className="mt-6 px-6 py-2.5 rounded-full bg-brand-accent text-on-primary font-display text-xs uppercase tracking-widest hover:brightness-110 motion-safe:active:scale-[0.97] transition-[transform,filter] duration-base ease-smooth-out shadow-brand-primary cursor-pointer"
+              className="mt-6"
             >
               Limpiar búsqueda
-            </button>
+            </Button>
           )}
         </div>
       ) : (
         <div
+          ref={listMotionRef}
           aria-busy={isSagaPending || undefined}
           inert={isSagaPending}
           className={cn(
-            "transition-opacity duration-fast ease-out",
+            "transition-opacity duration-base ease-smooth-out",
             isSagaPending && "opacity-60 pointer-events-none",
           )}
         >
@@ -365,14 +477,14 @@ const MemoizedEpisodeRow = React.memo(function MemoizedEpisodeRow({
             return
         }
         // mediaId debe ser el de la SERIE (continuidad/player lo usan para el
-        // sync); el id del episodio es solo número de episodio. El id del item
-        // coincide con el de SeriesHero para que la cola deduplique.
-        const queueMediaId = seriesMediaId && seriesMediaId > 0 ? seriesMediaId : (Number(ep.id) || ep.number)
+        // sync); nunca emitir el id/número del episodio como mediaId.
+        const queueMediaId = seriesMediaId && seriesMediaId > 0 ? seriesMediaId : 0
         useQueueStore.getState().addToQueue({
-            id: queueMediaId,
+            id: queueMediaId > 0 ? queueMediaId : ep.localFilePath,
             title: displayTitle,
             playableUrl: ep.localFilePath,
             thumbnail: currentThumbnail || "",
+            ...(ep.fallbackThumbnailUrl ? { fallbackThumbnail: ep.fallbackThumbnailUrl } : {}),
             mediaId: queueMediaId,
             episodeNumber: ep.number,
         })
@@ -381,7 +493,7 @@ const MemoizedEpisodeRow = React.memo(function MemoizedEpisodeRow({
         setJustQueued(true)
         if (queuedTimerRef.current) clearTimeout(queuedTimerRef.current)
         queuedTimerRef.current = setTimeout(() => setJustQueued(false), 1400)
-    }, [ep.id, ep.number, ep.localFilePath, displayTitle, currentThumbnail, seriesMediaId])
+    }, [ep.number, ep.localFilePath, ep.fallbackThumbnailUrl, displayTitle, currentThumbnail, seriesMediaId])
 
     return (
         <div
@@ -401,16 +513,19 @@ const MemoizedEpisodeRow = React.memo(function MemoizedEpisodeRow({
                         aria-labelledby={`episode-title-${ep.number}`}
                         onMouseEnter={handleMouseEnter}
                         onMouseLeave={handleMouseLeave}
-                        className="ep-row-item select-none flex items-center justify-between gap-3"
+                        className={cn(
+                            "ep-row-item select-none flex items-center justify-between gap-3 sm:gap-4",
+                            isHighlighted && "episode-row-highlighted"
+                        )}
                     >
                         <button
                             type="button"
                             onClick={handlePlay}
                             aria-label={`Reproducir episodio ${ep.number}, ${displayTitle}${ep.isWatched ? ", visto" : ""}`}
-                            className="flex flex-1 min-w-0 items-center gap-3.5 sm:gap-4 text-left cursor-pointer rounded-xl transition-transform duration-fast ease-out-strong motion-safe:active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent p-1"
+                            className="flex flex-1 min-w-0 items-center gap-3.5 sm:gap-5 text-left cursor-pointer rounded-xl transition-transform duration-fast ease-out-strong motion-safe:active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent p-1"
                         >
                             {/* Thumbnail 16/9 con badge de duración y barra de progreso */}
-                            <div className="ep-pic-box relative aspect-[16/9] w-32 sm:w-48 md:w-56 shrink-0 rounded-lg overflow-hidden border border-[var(--neutral-separator)] bg-surface-container-lowest group/thumb shadow-[shadow:var(--double-bezel-ring)]">
+                            <div className="ep-pic-box relative aspect-[16/9] w-32 sm:w-44 md:w-52 shrink-0 rounded-lg overflow-hidden border border-[var(--neutral-separator)] bg-surface-container-lowest group/thumb">
                                 <ThumbnailPlaceholder number={ep.number} loading={Boolean(currentThumbnail) && !thumbnailLoaded} />
                                 {currentThumbnail && (
                                     <DeferredImage
@@ -423,7 +538,7 @@ const MemoizedEpisodeRow = React.memo(function MemoizedEpisodeRow({
                                         placeholderColor="transparent"
                                         className="w-full h-full"
                                         sizes={THUMBNAIL_SIZES}
-                                        imgClassName="w-full h-full object-cover transition-transform duration-300 motion-safe:group-hover/thumb:scale-105"
+                                        imgClassName="w-full h-full object-cover transition-transform duration-base ease-smooth-out motion-safe:[@media(hover:hover)_and_(pointer:fine)]:group-hover/thumb:scale-105"
                                         style={THUMBNAIL_TRANSITION}
                                         showSkeleton={false}
                                         timeoutMs={30000}
@@ -433,7 +548,9 @@ const MemoizedEpisodeRow = React.memo(function MemoizedEpisodeRow({
                                     />
                                 )}
                                 <span className="ep-dur-pill">
-                                    {ep.duration ? `${ep.duration}:00` : "24:00"}
+                                    {ep.durationSeconds && ep.durationSeconds > 0
+                                        ? `${Math.floor(ep.durationSeconds / 60)}:${(ep.durationSeconds % 60).toString().padStart(2, "0")}`
+                                        : ep.duration ? `${ep.duration}:00` : "24:00"}
                                 </span>
                                 {(ep.isWatched || (ep.progressPercent != null && ep.progressPercent > 0)) && (
                                     <div className="ep-progress-line">
@@ -445,7 +562,7 @@ const MemoizedEpisodeRow = React.memo(function MemoizedEpisodeRow({
                             {/* Middle: Status + Title + Synopsis */}
                             <div className="min-w-0 flex-1 flex flex-col justify-center">
                                 <div className="ep-status-line">
-                                    <span className="ep-num-tag text-xs font-mono font-bold">
+                                    <span className="ep-num-tag text-xs font-mono font-semibold tabular-nums">
                                         #{ep.number < 10 ? `0${ep.number}` : ep.number}
                                     </span>
                                     {ep.progressPercent && ep.progressPercent > 0 && !ep.isWatched ? (
@@ -455,40 +572,27 @@ const MemoizedEpisodeRow = React.memo(function MemoizedEpisodeRow({
                                             <IconUiCheck className="w-3 h-3" /> Visto
                                         </span>
                                     ) : ep.episodeType === "Filler" ? (
-                                        <span className="text-amber-400/80 text-xs font-medium">Relleno</span>
+                                        <span className="text-label-2 text-xs font-medium">Relleno</span>
                                     ) : (
                                         <span className="text-xs">Disponible</span>
                                     )}
                                 </div>
                                 <h4
                                     id={`episode-title-${ep.number}`}
-                                    className="ep-name-h4 text-[15px] font-bold text-white transition-colors leading-snug line-clamp-1 sm:line-clamp-2 text-balance"
+                                    className="ep-name-h4 text-sm sm:text-base font-semibold text-on-surface transition-colors leading-snug line-clamp-1 sm:line-clamp-2 text-balance"
                                 >
                                     {displayTitle}
                                 </h4>
                                 {!themeHideEpisodeCardDescription && ep.description && (
-                                    <p className="ep-synopsis-p text-xs sm:text-[13px] text-white/55 line-clamp-2 leading-relaxed mt-1 max-w-2xl">
+                                    <p className="ep-synopsis-p type-caption text-label-2 line-clamp-2 leading-relaxed mt-1 max-w-2xl text-pretty">
                                         {ep.description}
                                     </p>
                                 )}
                             </div>
                         </button>
 
-                        {/* Right: Action Buttons */}
+                        {/* Right: Acción de cola (el clic en la fila reproduce) */}
                         <div className="flex items-center gap-2 shrink-0">
-                            <button
-                                type="button"
-                                onClick={handlePlay}
-                                className={cn(
-                                    "ep-action-btn episode-row-redundant-play",
-                                    ep.progressPercent && ep.progressPercent > 0 && !ep.isWatched ? "solid" : ""
-                                )}
-                            >
-                                <svg width="12" height="12" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                                    <path d="M8 5v14l11-7z" />
-                                </svg>
-                                <span>{ep.progressPercent && ep.progressPercent > 0 && !ep.isWatched ? "Continuar" : "Ver"}</span>
-                            </button>
                             <IconButton
                                 intent="secondary"
                                 size="sm"
@@ -571,7 +675,7 @@ const MemoizedEpisodeRow = React.memo(function MemoizedEpisodeRow({
                                 aria-hidden
                                 className="absolute inset-0 z-20 hidden [@media(hover:hover)_and_(pointer:fine)]:flex items-center justify-center pointer-events-none"
                             >
-                                <span className="w-10 h-10 rounded-full bg-[var(--neutral-elev-2)] border border-[var(--neutral-separator)] border-t-[var(--glass-border-top)] text-white shadow-[shadow:var(--double-bezel-control-shadow)] flex items-center justify-center opacity-0 scale-90 [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-100 motion-safe:[@media(hover:hover)_and_(pointer:fine)]:group-hover:scale-100 group-focus-visible:opacity-100 motion-safe:group-focus-visible:scale-100 transition-[opacity,transform] duration-200 ease-out-strong">
+                                <span className="w-10 h-10 rounded-full bg-[var(--neutral-elev-2)] border border-[var(--neutral-separator)] border-t-[var(--glass-border-top)] text-white shadow-[shadow:var(--double-bezel-control-shadow)] flex items-center justify-center opacity-0 scale-90 [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-100 motion-safe:[@media(hover:hover)_and_(pointer:fine)]:group-hover:scale-100 group-focus-visible:opacity-100 motion-safe:group-focus-visible:scale-100 transition-[opacity,transform] duration-quick ease-out-strong">
                                     <IconMediaPlay className="w-4 h-4 ml-0.5" />
                                 </span>
                             </div>

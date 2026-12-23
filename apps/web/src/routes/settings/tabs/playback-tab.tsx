@@ -17,19 +17,19 @@ import {
     IconUiSpinner,
     IconMediaWand,
     IconStatusHeadphones,
-    IconMediaSkipNext,
     IconMediaQueue,
     IconStatusMusic,
     IconMediaVolume2,
     IconUiCheck,
 } from "@/components/ui/icons"
 import { cn } from "@/components/ui/core/styling"
-import { OsToggle, DirtyOsToggle } from "../components"
+import { OsToggle, DirtyOsToggle, SettingsSubgroupHeader } from "../components"
 import { SectionBar } from "@/components/ui/sectionbar"
 import { useSpringPreset } from "@/components/ui/kinetics/hooks"
 import { useTransientFlag } from "@/components/ui/kinetics/icon-swap"
 import { useShallow } from "zustand/react/shallow"
 import { API_ENDPOINTS } from "@/api/generated/endpoints"
+import { CONTROLS_HIDE_DELAY_OPTIONS } from "@/components/video/usePlayerControlsVisibility"
 
 interface PlaybackTabProps {
     control: Control<SettingsFormInput>
@@ -159,6 +159,8 @@ export const PlaybackTab = React.memo(function PlaybackTab({ control }: Playback
         setAutoDisableSubtitlesWhenDubbed,
         marathonMode,
         setMarathonMode,
+        controlsHideDelayMs,
+        setControlsHideDelayMs,
     } = usePlayerStore(
         useShallow(s => ({
             preferredAudioProfile: s.preferredAudioProfile,
@@ -171,6 +173,8 @@ export const PlaybackTab = React.memo(function PlaybackTab({ control }: Playback
             setAutoDisableSubtitlesWhenDubbed: s.setAutoDisableSubtitlesWhenDubbed,
             marathonMode: s.marathonMode,
             setMarathonMode: s.setMarathonMode,
+            controlsHideDelayMs: s.controlsHideDelayMs,
+            setControlsHideDelayMs: s.setControlsHideDelayMs,
         }))
     )
     const {
@@ -247,13 +251,13 @@ export const PlaybackTab = React.memo(function PlaybackTab({ control }: Playback
         <div className="w-full space-y-4 sm:space-y-5 animate-in fade-in duration-base pb-4 sm:pb-8">
 
             {/* ═════════════════════════════════════════════════════════════════
-                1. DOBLAJE Y PERFIL DE AUDIO
+                1. DOBLAJE, IDIOMA Y SUBTÍTULOS
                ════════════════════════════════════════════════════════════════ */}
             <SectionBar
                 variant="content"
                 id="audio-profile"
-                label="Doblaje e idioma principal"
-                description="Qué pista de audio se elige de forma predeterminada cuando el archivo incluye varios doblajes."
+                label="Doblaje, idioma y subtítulos"
+                description="Qué pista de audio se elige de forma predeterminada y cómo responden los subtítulos."
                 icon={IconStatusHeadphones}
                 collapsible
                 defaultOpen={true}
@@ -310,45 +314,105 @@ export const PlaybackTab = React.memo(function PlaybackTab({ control }: Playback
                             )
                         }}
                     />
+                </div>
 
-                    <div className="pt-2 border-t border-[var(--neutral-separator)]">
-                        <Controller
-                            control={control}
-                            name="library.autoDisableSubtitlesWhenDubbed"
-                            render={({ field }) => (
-                                <OsToggle
-                                    label="Ocultar subtítulos si el audio está doblado"
-                                    description="Desactiva los subtítulos automáticamente al reproducir en español latino o castellano para una experiencia limpia."
-                                    checked={field.value !== undefined ? !!field.value : autoDisableSubtitlesWhenDubbed}
-                                    onChange={(v) => {
-                                        field.onChange(v)
-                                        setAutoDisableSubtitlesWhenDubbed(v)
-                                    }}
-                                />
-                            )}
-                        />
-                    </div>
+                <div className="pt-2">
+                    <Controller
+                        control={control}
+                        name="library.autoDisableSubtitlesWhenDubbed"
+                        render={({ field }) => (
+                            <OsToggle
+                                label="Ocultar subtítulos si el audio está doblado"
+                                description="Desactiva los subtítulos automáticamente al reproducir en español latino o castellano para una experiencia limpia."
+                                checked={field.value !== undefined ? !!field.value : autoDisableSubtitlesWhenDubbed}
+                                onChange={(v) => {
+                                    field.onChange(v)
+                                    setAutoDisableSubtitlesWhenDubbed(v)
+                                }}
+                            />
+                        )}
+                    />
                 </div>
             </SectionBar>
 
             {/* ══════════════════════════════════════════════════════════════════
-                2. SALTO INTELIGENTE (SMART SKIP)
+                2. CONTINUIDAD, MARATÓN Y SALTOS AUTOMÁTICOS
                ═══════════════════════════════════════════════════════════════════ */}
             <SectionBar
                 variant="content"
-                id="smart-skip"
-                label="Saltos automáticos"
-                description="Salta intros y créditos sin interrupciones y detecta marcas de tiempo en segundo plano."
-                icon={IconMediaSkipNext}
+                id="playback-continuity"
+                label="Continuidad, maratón y saltos"
+                description="Progreso entre dispositivos, encadenado de episodios y omisión automática de intros y créditos."
+                icon={IconMediaQueue}
                 badge={
                     <span className="text-xs px-2 py-0.5 rounded-full bg-brand-accent/10 text-brand-accent-readable border border-brand-accent/25 font-bold">
-                        {[autoSkipIntro, autoSkipOutro].filter(Boolean).length === 1 ? "1 activo" : `${[autoSkipIntro, autoSkipOutro].filter(Boolean).length} activos`}
+                        {marathonMode
+                            ? "Maratón activo"
+                            : [autoSkipIntro, autoSkipOutro].filter(Boolean).length === 1
+                            ? "1 salto activo"
+                            : `${[autoSkipIntro, autoSkipOutro].filter(Boolean).length} saltos activos`}
                     </span>
                 }
                 collapsible
                 defaultOpen={true}
             >
+                {/* Subgrupo 1: Progreso y paso entre episodios */}
                 <div>
+                    <SettingsSubgroupHeader
+                        title="Progreso y paso entre episodios"
+                        description="Qué ocurre al terminar un episodio y cómo se recuerda tu punto de reproducción."
+                    />
+                    <Controller
+                        control={control}
+                        name="library.enableWatchContinuity"
+                        render={({ field }) => (
+                            <DirtyOsToggle
+                                control={control}
+                                name="library.enableWatchContinuity"
+                                label="Guardar tu progreso"
+                                description="Recuerda el punto exacto para que continúes donde lo dejaste, en cualquier dispositivo."
+                                checked={!!field.value}
+                                onChange={field.onChange}
+                            />
+                        )}
+                    />
+                    <Controller
+                        control={control}
+                        name="library.autoPlayNextEpisode"
+                        render={({ field }) => (
+                            <DirtyOsToggle
+                                control={control}
+                                name="library.autoPlayNextEpisode"
+                                label="Reproducir el siguiente episodio solo"
+                                description="Empieza el siguiente episodio al terminar el actual sin volver a la ficha."
+                                checked={!!field.value}
+                                onChange={field.onChange}
+                            />
+                        )}
+                    />
+                    <Controller
+                        control={control}
+                        name="library.marathonMode"
+                        render={({ field }) => (
+                            <OsToggle
+                                label="Modo maratón continuo"
+                                description="Encadena episodios sin pausas, sin pantallas de confirmación intermedias y saltando automáticamente intros y créditos."
+                                checked={field.value !== undefined ? !!field.value : marathonMode}
+                                onChange={(v) => {
+                                    field.onChange(v)
+                                    setMarathonMode(v)
+                                }}
+                            />
+                        )}
+                    />
+                </div>
+
+                {/* Subgrupo 2: Saltos automáticos de intro y créditos */}
+                <div id="smart-skip" className="pt-3">
+                    <SettingsSubgroupHeader
+                        title="Saltos automáticos de intro y créditos"
+                        description="Omite aperturas y cierres cuando el episodio tiene marcas detectadas."
+                    />
                     <Controller
                         control={control}
                         name="library.autoSkipIntro"
@@ -379,6 +443,45 @@ export const PlaybackTab = React.memo(function PlaybackTab({ control }: Playback
                             />
                         )}
                     />
+                </div>
+
+                {/* Subgrupo: Controles del reproductor */}
+                <div className="pt-3 space-y-2.5">
+                    <SettingsSubgroupHeader
+                        title="Controles del reproductor"
+                        description="Cuánto tiempo permanecen visibles los botones mientras se reproduce un video."
+                    />
+                    <div
+                        role="radiogroup"
+                        aria-label="Tiempo para ocultar los controles del reproductor"
+                        className="flex flex-wrap gap-2 px-1"
+                    >
+                        {CONTROLS_HIDE_DELAY_OPTIONS.map((opt) => {
+                            const isSelected = controlsHideDelayMs === opt.value
+                            return (
+                                <Button
+                                    key={opt.value}
+                                    type="button"
+                                    intent={isSelected ? "primary" : "secondary"}
+                                    size="xs"
+                                    role="radio"
+                                    aria-checked={isSelected}
+                                    onClick={() => setControlsHideDelayMs(opt.value)}
+                                    className="tabular-nums"
+                                >
+                                    {opt.label}
+                                </Button>
+                            )
+                        })}
+                    </div>
+                </div>
+
+                {/* Subgrupo 3: Detección de marcas de tiempo */}
+                <div className="pt-3 space-y-2">
+                    <SettingsSubgroupHeader
+                        title="Detección de marcas de tiempo en la biblioteca"
+                        description="Análisis de audio y subtítulos en el servidor para localizar intros y créditos."
+                    />
                     <Controller
                         control={control}
                         name="library.autoDetectSkipTimes"
@@ -387,251 +490,198 @@ export const PlaybackTab = React.memo(function PlaybackTab({ control }: Playback
                                 control={control}
                                 name="library.autoDetectSkipTimes"
                                 label="Detectar intros y créditos en segundo plano"
-                                description="Analiza el audio y los subtítulos de los episodios para ubicar marcas de salto."
+                                description="Analiza automáticamente los episodios nuevos al añadirlos a la biblioteca."
                                 checked={!!field.value}
                                 onChange={field.onChange}
                             />
                         )}
                     />
-                    <div className="pt-2 border-t border-[var(--neutral-separator)]">
+                    <div className="pt-1">
                         <LibrarySkipScanRow />
                     </div>
                 </div>
             </SectionBar>
 
-            {/* ══════════════════════════════════════════════════════════════════
-                3. CONTINUIDAD Y MODO MARATÓN
-               ═══════════════════════════════════════════════════════════════════ */}
-            <SectionBar
-                variant="content"
-                id="playback-continuity"
-                label="Continuidad y modo maratón"
-                description="Qué pasa al terminar un episodio, cómo se guarda tu progreso y reproducción continua."
-                icon={IconMediaQueue}
-                collapsible
-                defaultOpen={true}
-            >
-                <div>
-                    <Controller
-                        control={control}
-                        name="library.autoPlayNextEpisode"
-                        render={({ field }) => (
-                            <DirtyOsToggle
-                                control={control}
-                                name="library.autoPlayNextEpisode"
-                                label="Reproducir el siguiente episodio solo"
-                                description="Empieza el siguiente episodio al terminar el actual sin volver a la ficha."
-                                checked={!!field.value}
-                                onChange={field.onChange}
-                            />
-                        )}
-                    />
-                    <Controller
-                        control={control}
-                        name="library.enableWatchContinuity"
-                        render={({ field }) => (
-                            <DirtyOsToggle
-                                control={control}
-                                name="library.enableWatchContinuity"
-                                label="Guardar tu progreso"
-                                description="Recuerda el punto exacto para que continúes donde lo dejaste, en cualquier dispositivo."
-                                checked={!!field.value}
-                                onChange={field.onChange}
-                            />
-                        )}
-                    />
-                    <div className="pt-2 border-t border-[var(--neutral-separator)]">
-                        <Controller
-                            control={control}
-                            name="library.marathonMode"
-                            render={({ field }) => (
-                                <OsToggle
-                                    label="Modo maratón continuo"
-                                    description="Encadena episodios sin pausas, sin pantallas de confirmación intermedias y saltando automáticamente intros y créditos."
-                                    checked={field.value !== undefined ? !!field.value : marathonMode}
-                                    onChange={(v) => {
-                                        field.onChange(v)
-                                        setMarathonMode(v)
-                                    }}
-                                />
-                            )}
-                        />
-                    </div>
-                </div>
-            </SectionBar>
-
             {/* ═══════════════════════════════════════════════════════════════════
-                4. AUDIO DE INTERFAZ Y MÚSICA AMBIENTAL
+                3. SONIDOS DE LA INTERFAZ Y MÚSICA AMBIENTAL
                ════════════════════════════════════════════════════════════════════ */}
             <SectionBar
                 variant="content"
                 id="ui-audio"
                 label="Sonidos de la interfaz y música ambiental"
-                description="Sonidos y música ambiental. Los cambios se prueban al instante y se guardan al pulsar Guardar o salir de Ajustes."
+                description="Efectos táctiles y banda sonora del catálogo. Los cambios se prueban al instante y se guardan al pulsar Guardar o salir."
                 icon={IconStatusMusic}
                 collapsible
                 defaultOpen={true}
             >
+                {/* Subgrupo 1: Efectos de la interfaz */}
                 <div>
-                    <div>
-                        <Controller
-                            control={control}
-                            name="theme.uiSoundsEnabled"
-                            render={({ field }) => (
-                                <OsToggle
-                                    label="Sonidos de la interfaz"
-                                    description="Efectos táctiles suaves al pulsar botones, abrir menús o seleccionar opciones."
-                                    checked={field.value !== undefined ? !!field.value : uiSoundsEnabled}
-                                    onChange={(v) => {
-                                        field.onChange(v)
-                                        setUiSoundsEnabled(v)
-                                    }}
-                                />
-                            )}
-                        />
-                        <AnimatePresence initial={false}>
-                            {uiSoundsEnabled && (
-                                <m.div
-                                    key="ui-sounds"
-                                    initial={{ height: 0, opacity: 0 }}
-                                    animate={{ height: "auto", opacity: 1 }}
-                                    exit={{ height: 0, opacity: 0 }}
-                                    transition={collapseSpring}
-                                    className="overflow-hidden"
-                                >
-                                    <div className="mt-3.5 border-t border-[var(--neutral-separator)]">
+                    <SettingsSubgroupHeader
+                        title="Efectos de la interfaz"
+                        description="Respuesta sonora al navegar por botones, pestañas y menús."
+                    />
+                    <Controller
+                        control={control}
+                        name="theme.uiSoundsEnabled"
+                        render={({ field }) => (
+                            <OsToggle
+                                label="Sonidos de la interfaz"
+                                description="Efectos táctiles suaves al pulsar botones, abrir menús o seleccionar opciones."
+                                checked={field.value !== undefined ? !!field.value : uiSoundsEnabled}
+                                onChange={(v) => {
+                                    field.onChange(v)
+                                    setUiSoundsEnabled(v)
+                                }}
+                            />
+                        )}
+                    />
+                    <AnimatePresence initial={false}>
+                        {uiSoundsEnabled && (
+                            <m.div
+                                key="ui-sounds"
+                                initial={{ height: 0, opacity: 0 }}
+                                animate={{ height: "auto", opacity: 1 }}
+                                exit={{ height: 0, opacity: 0 }}
+                                transition={collapseSpring}
+                                className="overflow-hidden"
+                            >
+                                <div className="mt-2 border-t border-[var(--neutral-separator)]">
+                                    <Controller
+                                        control={control}
+                                        name="theme.uiSoundsVolume"
+                                        render={({ field }) => (
+                                            <RangeSlider
+                                                label="Volumen de los sonidos"
+                                                min={0}
+                                                max={1}
+                                                step={0.05}
+                                                value={field.value !== undefined ? field.value : uiSoundsVolume}
+                                                onChange={(v) => {
+                                                    field.onChange(v)
+                                                    setUiSoundsVolume(v)
+                                                }}
+                                                formatValue={(v) => `${Math.round(v * 100)}%`}
+                                            />
+                                        )}
+                                    />
+                                </div>
+                            </m.div>
+                        )}
+                    </AnimatePresence>
+                </div>
+
+                {/* Subgrupo 2: Música de fondo del catálogo */}
+                <div className="pt-3">
+                    <SettingsSubgroupHeader
+                        title="Música de fondo del catálogo"
+                        description="Ambientación musical mientras exploras series, películas y cronología."
+                    />
+                    <Controller
+                        control={control}
+                        name="theme.bgMusicEnabled"
+                        render={({ field }) => (
+                            <OsToggle
+                                label="Música de fondo"
+                                description="Reproduce música ambiental mientras exploras el catálogo de KameHouse."
+                                checked={field.value !== undefined ? !!field.value : bgMusicEnabled}
+                                onChange={(v) => {
+                                    field.onChange(v)
+                                    setBgMusicEnabled(v)
+                                }}
+                            />
+                        )}
+                    />
+                    <AnimatePresence initial={false}>
+                        {bgMusicEnabled && (
+                            <m.div
+                                key="bg-music"
+                                initial={{ height: 0, opacity: 0 }}
+                                animate={{ height: "auto", opacity: 1 }}
+                                exit={{ height: 0, opacity: 0 }}
+                                transition={collapseSpring}
+                                className="overflow-hidden"
+                            >
+                                <div className="mt-2 pt-2 border-t border-[var(--neutral-separator)] space-y-3.5">
+                                    <Controller
+                                        control={control}
+                                        name="theme.seriesSoundtrackMode"
+                                        render={({ field }) => (
+                                            <OsToggle
+                                                label="Banda sonora según la serie"
+                                                description="Reproduce el opening instrumental de cada serie al expandir su tarjeta o explorar sus episodios."
+                                                checked={field.value !== undefined ? !!field.value : seriesSoundtrackMode}
+                                                onChange={(v) => {
+                                                    field.onChange(v)
+                                                    setSeriesSoundtrackMode(v)
+                                                }}
+                                            />
+                                        )}
+                                    />
+                                    <div className="space-y-3">
                                         <Controller
                                             control={control}
-                                            name="theme.uiSoundsVolume"
+                                            name="theme.bgMusicVolume"
                                             render={({ field }) => (
                                                 <RangeSlider
-                                                    label="Volumen de los sonidos"
+                                                    label="Volumen de la música de fondo"
                                                     min={0}
                                                     max={1}
                                                     step={0.05}
-                                                    value={field.value !== undefined ? field.value : uiSoundsVolume}
+                                                    value={field.value !== undefined ? field.value : bgMusicVolume}
                                                     onChange={(v) => {
                                                         field.onChange(v)
-                                                        setUiSoundsVolume(v)
+                                                        setBgMusicVolume(v)
                                                     }}
                                                     formatValue={(v) => `${Math.round(v * 100)}%`}
                                                 />
                                             )}
                                         />
-                                    </div>
-                                </m.div>
-                            )}
-                        </AnimatePresence>
-                    </div>
-
-                    <div className="pt-2 border-t border-[var(--neutral-separator)]">
-                        <Controller
-                            control={control}
-                            name="theme.bgMusicEnabled"
-                            render={({ field }) => (
-                                <OsToggle
-                                    label="Música de fondo"
-                                    description="Reproduce música ambiental mientras exploras el catálogo de KameHouse."
-                                    checked={field.value !== undefined ? !!field.value : bgMusicEnabled}
-                                    onChange={(v) => {
-                                        field.onChange(v)
-                                        setBgMusicEnabled(v)
-                                    }}
-                                />
-                            )}
-                        />
-                        <AnimatePresence initial={false}>
-                            {bgMusicEnabled && (
-                                <m.div
-                                    key="bg-music"
-                                    initial={{ height: 0, opacity: 0 }}
-                                    animate={{ height: "auto", opacity: 1 }}
-                                    exit={{ height: 0, opacity: 0 }}
-                                    transition={collapseSpring}
-                                    className="overflow-hidden"
-                                >
-                                    <div className="mt-3.5 pt-2 border-t border-[var(--neutral-separator)] space-y-3.5">
-                                        <Controller
-                                            control={control}
-                                            name="theme.seriesSoundtrackMode"
-                                            render={({ field }) => (
-                                                <OsToggle
-                                                    label="Banda sonora según la serie"
-                                                    description="Reproduce el opening instrumental de cada serie al expandir su tarjeta o explorar sus episodios."
-                                                    checked={field.value !== undefined ? !!field.value : seriesSoundtrackMode}
-                                                    onChange={(v) => {
-                                                        field.onChange(v)
-                                                        setSeriesSoundtrackMode(v)
-                                                    }}
-                                                />
-                                            )}
-                                        />
-                                        <div className="space-y-3">
-                                            <Controller
-                                                control={control}
-                                                name="theme.bgMusicVolume"
-                                                render={({ field }) => (
-                                                    <RangeSlider
-                                                        label="Volumen de la música de fondo"
-                                                        min={0}
-                                                        max={1}
-                                                        step={0.05}
-                                                        value={field.value !== undefined ? field.value : bgMusicVolume}
-                                                        onChange={(v) => {
-                                                            field.onChange(v)
-                                                            setBgMusicVolume(v)
-                                                        }}
-                                                        formatValue={(v) => `${Math.round(v * 100)}%`}
+                                        <div className="mx-4 sm:mx-5 p-4 bg-[var(--neutral-elev-2)] rounded-2xl border border-[var(--neutral-separator)] border-t-[var(--glass-border-top)] shadow-[shadow:var(--double-bezel-shadow)] space-y-2.5">
+                                            <div className="flex items-center justify-between">
+                                                <p className="text-xs font-bold text-on-surface">Carpeta de música personalizada</p>
+                                                <span className="text-xs px-2 py-0.5 rounded bg-[var(--neutral-elev-3)] text-on-surface-variant border border-[var(--neutral-separator)] font-mono">
+                                                    Local
+                                                </span>
+                                            </div>
+                                            <div className="flex flex-col sm:flex-row items-stretch gap-2">
+                                                <div className="flex-1">
+                                                    <Controller
+                                                        control={control}
+                                                        name="theme.bgMusicDir"
+                                                        render={({ field }) => (
+                                                            <DirectorySelector
+                                                                value={field.value !== undefined ? field.value : bgMusicDir}
+                                                                onSelect={(path) => {
+                                                                    field.onChange(path)
+                                                                    setBgMusicDir(path)
+                                                                }}
+                                                                onChange={(e) => {
+                                                                    field.onChange(e.target.value)
+                                                                    setBgMusicDir(e.target.value)
+                                                                }}
+                                                                placeholder="Carpeta con archivos MP3, FLAC u OGG"
+                                                            />
+                                                        )}
                                                     />
-                                                )}
-                                            />
-                                            <div className="mx-4 sm:mx-5 p-4 bg-[var(--neutral-elev-2)] rounded-2xl border border-[var(--neutral-separator)] border-t-[var(--glass-border-top)] shadow-[shadow:var(--double-bezel-shadow)] space-y-2.5">
-                                                <div className="flex items-center justify-between">
-                                                    <p className="text-xs font-bold text-on-surface">Carpeta de música personalizada</p>
-                                                    <span className="text-xs px-2 py-0.5 rounded bg-[var(--neutral-elev-3)] text-on-surface-variant border border-[var(--neutral-separator)] font-mono">
-                                                        Local
-                                                    </span>
                                                 </div>
-                                                <div className="flex flex-col sm:flex-row items-stretch gap-2">
-                                                    <div className="flex-1">
-                                                        <Controller
-                                                            control={control}
-                                                            name="theme.bgMusicDir"
-                                                            render={({ field }) => (
-                                                                <DirectorySelector
-                                                                    value={field.value !== undefined ? field.value : bgMusicDir}
-                                                                    onSelect={(path) => {
-                                                                        field.onChange(path)
-                                                                        setBgMusicDir(path)
-                                                                    }}
-                                                                    onChange={(e) => {
-                                                                        field.onChange(e.target.value)
-                                                                        setBgMusicDir(e.target.value)
-                                                                    }}
-                                                                    placeholder="Carpeta con archivos MP3, FLAC u OGG"
-                                                                />
-                                                            )}
-                                                        />
-                                                    </div>
-                                                    <Button
-                                                        type="button"
-                                                        intent="secondary"
-                                                        size="sm"
-                                                        onClick={handleScanMusic}
-                                                        disabled={isScanningMusic}
-                                                        className="shrink-0"
-                                                    >
-                                                        {isScanningMusic ? <IconUiSpinner className="w-3.5 h-3.5 animate-spin" /> : <IconMediaVolume2 className="w-3.5 h-3.5" />}
-                                                        <span>{isScanningMusic ? "Buscando…" : "Buscar pistas"}</span>
-                                                    </Button>
-                                                </div>
+                                                <Button
+                                                    type="button"
+                                                    intent="secondary"
+                                                    size="sm"
+                                                    onClick={handleScanMusic}
+                                                    disabled={isScanningMusic}
+                                                    className="shrink-0"
+                                                >
+                                                    {isScanningMusic ? <IconUiSpinner className="w-3.5 h-3.5 animate-spin" /> : <IconMediaVolume2 className="w-3.5 h-3.5" />}
+                                                    <span>{isScanningMusic ? "Buscando…" : "Buscar pistas"}</span>
+                                                </Button>
                                             </div>
                                         </div>
                                     </div>
-                                </m.div>
-                            )}
-                        </AnimatePresence>
-                    </div>
+                                </div>
+                            </m.div>
+                        )}
+                    </AnimatePresence>
                 </div>
             </SectionBar>
 

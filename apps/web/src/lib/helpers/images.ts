@@ -223,10 +223,11 @@ export const isImageLoaded = (url: string | null | undefined): boolean => {
     return loadedUrls.has(url)
 }
 
-/** Descarga y decodifica una imagen por turno de la cola compartida. */
+/** Descarga y decodifica una imagen por turno de la cola compartida, siempre vía proxy local para TMDB. */
 export const prewarmImages = (urls: (string | null | undefined)[]) => {
     if (typeof window === "undefined" || isDataSavingEnabled()) return
-    for (const url of urls) {
+    for (const rawUrl of urls) {
+        const url = localImage(rawUrl)
         if (!url || prewarmedUrls.has(url)) continue
         if (prewarmedUrls.size >= MAX_PREWARMED_URLS) {
             const first = prewarmedUrls.values().next().value

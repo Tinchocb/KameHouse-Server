@@ -1,9 +1,9 @@
 package skipdetect
 
 import (
-	"bufio"
 	"context"
 	"io"
+	"math"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -132,6 +132,7 @@ func (d *Detector) extractSubsOnDemand(ctx context.Context, videoPath string) bo
 		return false
 	}
 	extractor := videofile.NewMediaInfoExtractor(d.fileCacher, d.logger)
+	defer extractor.Close()
 	mi, err := extractor.GetInfoContext(ctx, d.ffprobePath, videoPath)
 	if err != nil {
 		return false
@@ -173,72 +174,17 @@ func ParseASSHints(r io.Reader, fileDur float64) SubHint {
 }
 
 func parseASSEvents(r io.Reader) []assEvent {
-	var events []assEvent
-	scanner := bufio.NewScanner(r)
-	scanner.Buffer(make([]byte, 0, 64*1024), 1024*1024)
-
-	inEvents := false
-	var idxStart, idxEnd, idxStyle, idxEffect, idxText, nfields int
-	idxStart, idxEnd, idxStyle, idxEffect, idxText = -1, -1, -1, -1, -1
-
-	for scanner.Scan() {
-		line := strings.TrimSpace(scanner.Text())
-		if strings.HasPrefix(line, "[") {
-			inEvents = strings.EqualFold(line, "[Events]")
-			continue
-		}
-		if !inEvents {
-			continue
-		}
-		if strings.HasPrefix(line, "Format:") {
-			cols := strings.Split(strings.TrimSpace(line[len("Format:"):]), ",")
-			nfields = len(cols)
-			for i, c := range cols {
-				switch strings.ToLower(strings.TrimSpace(c)) {
-				case "start":
-					idxStart = i
-				case "end":
-					idxEnd = i
-				case "style":
-					idxStyle = i
-				case "effect":
-					idxEffect = i
-				case "text":
-					idxText = i
-				}
-			}
-			continue
-		}
-		if !strings.HasPrefix(line, "Dialogue:") {
-			continue
-		}
-		if idxStart < 0 || idxEnd < 0 || idxText < 0 {
-			continue
-		}
-
-		// Text es el último campo y puede contener comas → split acotado a nfields.
-		body := strings.TrimSpace(line[len("Dialogue:"):])
-		parts := strings.SplitN(body, ",", nfields)
-		if len(parts) < nfields {
-			continue
-		}
-
-		start, ok1 := parseASSTime(parts[idxStart])
-		end, ok2 := parseASSTime(parts[idxEnd])
-		if !ok1 || !ok2 {
-			continue
-		}
-		ev := assEvent{start: start, end: end, text: parts[idxText]}
-		if idxStyle >= 0 && idxStyle < len(parts) {
-			ev.style = parts[idxStyle]
-		}
-		if idxEffect >= 0 && idxEffect < len(parts) {
-			ev.effect = parts[idxEffect]
-		}
-		ev.isKaraoke = karaokeStyleRe.MatchString(ev.style) ||
-			karaokeStyleRe.MatchString(ev.effect) ||
-			karaokeTagRe.MatchString(ev.text)
-		events = append(events, ev)
+	parsed := ParseASSEvents(r)
+	events := make([]assEvent, 0, len(parsed))
+	for _, ev := range parsed {
+		events = append(events, assEvent{
+			start:     ev.Start,
+			end:       ev.End,
+			style:     ev.Style,
+			effect:    ev.Effect,
+			text:      ev.Text,
+			isKaraoke: ev.IsKaraoke,
+		})
 	}
 	return events
 }
@@ -246,14 +192,22 @@ func parseASSEvents(r io.Reader) []assEvent {
 // parseASSTime convierte "H:MM:SS.cc" a segundos.
 func parseASSTime(s string) (float64, bool) {
 	s = strings.TrimSpace(s)
+	if strings.HasPrefix(s, "-") {
+		return 0, false
+	}
 	parts := strings.Split(s, ":")
 	if len(parts) != 3 {
 		return 0, false
 	}
+	for _, p := range parts {
+		if strings.HasPrefix(strings.TrimSpace(p), "-") {
+			return 0, false
+		}
+	}
 	h, err1 := strconv.Atoi(parts[0])
 	m, err2 := strconv.Atoi(parts[1])
 	sec, err3 := strconv.ParseFloat(parts[2], 64)
-	if err1 != nil || err2 != nil || err3 != nil {
+	if err1 != nil || err2 != nil || err3 != nil || h < 0 || m < 0 || m >= 60 || sec < 0 || sec >= 60 || math.IsNaN(sec) || math.IsInf(sec, 0) {
 		return 0, false
 	}
 	return float64(h)*3600 + float64(m)*60 + sec, true
@@ -313,7 +267,8 @@ func spanOf(events []assEvent) *[2]float64 {
 func dialogueGap(events []assEvent, zoneSec float64) *[2]float64 {
 	var dlg []assEvent
 	for _, e := range events {
-		if !e.isKaraoke && e.start <= zoneSec {
+		clean := cleanSubText(e.text, true)
+		if !e.isKaraoke && !hasMusicMarker(clean) && clean != "" && !isNonDialogueOverlayStyle(e.style) && e.start <= zoneSec {
 			dlg = append(dlg, e)
 		}
 	}

@@ -1,6 +1,7 @@
 // Prevents additional console window on Windows in release, DO NOT REMOVE!!
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod bundles;
 mod sidecar;
 mod settings;
 #[path = "window.rs"]
@@ -8,14 +9,16 @@ mod window_manager;
 mod tray;
 mod ipc;
 mod mpv;
+mod mpv_install;
 #[cfg(target_os = "windows")]
 mod updates;
 
 use std::path::PathBuf;
 use std::sync::Arc;
-use tauri::Manager;
+use tauri::{Listener, Manager};
 use tauri_plugin_log::{RotationStrategy, Target, TargetKind};
 
+use bundles::PendingBundleManager;
 use sidecar::SidecarManager;
 use window_manager::WindowManager;
 use tray::TrayManager;
@@ -36,31 +39,27 @@ pub(crate) fn shared_logs_dir(is_dev: bool) -> PathBuf {
 }
 
 pub fn run() {
-    #[cfg(target_os = "windows")]
-    if std::env::var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS").is_err() {
-        std::env::set_var(
-            "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS",
-            "--enable-gpu-rasterization --enable-zero-copy --ignore-gpu-blocklist --disable-frame-rate-limit --enable-blink-features=AudioVideoTracks",
-        );
-    }
-
     let sidecar_manager = Arc::new(SidecarManager::new());
     let settings_manager = Arc::new(SettingsManager::new());
     let window_manager = Arc::new(WindowManager::new(settings_manager.clone()));
     let tray_manager = Arc::new(TrayManager::new());
     let mpv_manager = Arc::new(MpvManager::new());
+    let bundle_manager = Arc::new(PendingBundleManager::new());
+    bundle_manager.enqueue_from_args(std::env::args());
 
     let single_instance_window_manager = window_manager.clone();
+    let single_instance_bundle_manager = bundle_manager.clone();
     let setup_settings_manager = settings_manager.clone();
     let setup_window_manager = window_manager.clone();
     let setup_sidecar_manager = sidecar_manager.clone();
+    let setup_mpv_manager = mpv_manager.clone();
 
     // Registro en la carpeta del servidor (ver shared_logs_dir). Antes: LogDir con
     // rotación KeepOne y 40 KB, es decir, solo sobrevivía el último tramo del log.
     let logs_dir = shared_logs_dir(cfg!(debug_assertions));
     let _ = std::fs::create_dir_all(&logs_dir);
 
-    tauri::Builder::default()
+    let builder = tauri::Builder::default()
         .plugin(
             tauri_plugin_log::Builder::default()
                 .targets([
@@ -78,18 +77,28 @@ pub fn run() {
         )
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
-        .plugin(tauri_plugin_single_instance::init(move |app, _args, _cwd| {
+        .plugin(tauri_plugin_single_instance::init(move |app, args, _cwd| {
+            let loaded = single_instance_bundle_manager.enqueue_from_args(args);
             single_instance_window_manager.show_main_window(app);
-        }))
-        .plugin(tauri_plugin_updater::Builder::new().build())
+            if loaded > 0 {
+                single_instance_window_manager.emit_to_main(app, bundles::PENDING_BUNDLE_EVENT, ());
+            }
+        }));
+
+    #[cfg(target_os = "windows")]
+    let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
+
+    builder
         .manage(sidecar_manager.clone())
         .manage(settings_manager.clone())
         .manage(window_manager.clone())
         .manage(tray_manager.clone())
         .manage(mpv_manager.clone())
+        .manage(bundle_manager.clone())
         .invoke_handler(tauri::generate_handler![
             ipc::get_local_server_port,
             ipc::startup_renderer_ready,
+            ipc::take_pending_bundles,
             ipc::shell_open,
             ipc::mpv_play,
             ipc::mpv_stop,
@@ -98,6 +107,10 @@ pub fn run() {
         ])
         .setup(move |app| {
             let handle = app.handle().clone();
+
+            app.listen("web-error", |event| {
+                log::error!("[WebError] {}", event.payload());
+            });
 
             // Initialize logging
             if cfg!(debug_assertions) {
@@ -115,7 +128,7 @@ pub fn run() {
             // NOTE: this targets the webview (which does the heavy blur/animation
             // rendering), not the Go sidecar — the sidecar does not render anything.
             #[cfg(target_os = "windows")]
-            {
+            if std::env::var_os("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS").is_none() {
                 // AudioVideoTracks expone `video.audioTracks`: el player cambia de pista
                 // de audio en direct play sin pasar al transcode (cambio instantáneo).
                 let mut webview_args: Vec<&str> = vec!["--enable-blink-features=AudioVideoTracks"];
@@ -135,12 +148,16 @@ pub fn run() {
                         webview_args.push("--enable-gpu-memory-buffer-video-frames");
                     }
                 }
-                if !webview_args.is_empty() {
+                if !webview_args.is_empty() && std::env::var_os("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS").is_none() {
                     let joined = webview_args.join(" ");
                     log::info!("[WebView2] Applying browser args: {}", joined);
                     std::env::set_var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", joined);
                 }
             }
+
+            app.listen("web-error", |event| {
+                log::error!("[WebError] {}", event.payload());
+            });
 
             // Initialize window manager
             let dev_mode = cfg!(debug_assertions);
@@ -153,6 +170,10 @@ pub fn run() {
             if !dev_mode {
                 updates::check(handle.clone(), setup_sidecar_manager.clone());
             }
+
+            // Prepara mpv portátil automáticamente en segundo plano (Windows x64) si no
+            // está instalado, para que "Abrir en mpv" funcione al instante sin configuración.
+            setup_mpv_manager.warm_install_background(handle.clone(), settings.mpv_path.clone());
 
             // Initialize sidecar
             let sidecar_mgr = setup_sidecar_manager.clone();

@@ -7,6 +7,7 @@ import { useWebSocket } from "@/hooks/use-websocket"
 import { useApiWebSocketUrl } from "@/api/client/use-api-websocket-url"
 import { WSEvents, type WebSocketMessage } from "@/lib/server/ws-events"
 import { API_ENDPOINTS } from "@/api/generated/endpoints"
+import { CONTROLS_HIDE_DELAY_MS, CONTROLS_HIDE_DELAY_OPTIONS } from "@/components/video/usePlayerControlsVisibility"
 
 interface PlaybackSettingsProps {
     playbackRate: number
@@ -22,6 +23,8 @@ interface PlaybackSettingsProps {
     mediaFormat?: string | null
     marathonMode?: boolean
     onMarathonModeChange?: (enabled: boolean) => void
+    controlsHideDelayMs?: number
+    onControlsHideDelayMsChange?: (ms: number) => void
     mediaId?: number | null
 }
 
@@ -135,6 +138,7 @@ function ToggleRow({
             onPointerDown={() => !disabled && setIsPressing(true)}
             onPointerUp={() => setIsPressing(false)}
             onPointerLeave={() => setIsPressing(false)}
+            onPointerCancel={() => setIsPressing(false)}
             disabled={disabled}
             role="switch"
             aria-checked={enabled}
@@ -179,9 +183,12 @@ export function PlaybackSettings({
     mediaFormat,
     marathonMode,
     onMarathonModeChange,
+    controlsHideDelayMs = CONTROLS_HIDE_DELAY_MS,
+    onControlsHideDelayMsChange = () => {},
     mediaId,
 }: PlaybackSettingsProps) {
-    const isMovie = mediaFormat?.toUpperCase() === "MOVIE"
+    const formatUpper = mediaFormat?.toUpperCase()
+    const isMovie = formatUpper === "MOVIE" || formatUpper === "SPECIAL" || formatUpper === "OVA"
 
     return (
         <div className="py-4">
@@ -202,6 +209,28 @@ export function PlaybackSettings({
                                 className="tabular-nums"
                             >
                                 {rate}x
+                            </Button>
+                        )
+                    })}
+                </div>
+            </div>
+
+            {/* Tiempo para ocultar controles */}
+            <div className="px-3 py-2">
+                <div className="text-xs font-semibold text-label-2 mb-3">Ocultar controles</div>
+                <div className="flex flex-wrap gap-1.5">
+                    {CONTROLS_HIDE_DELAY_OPTIONS.map((option) => {
+                        const isActive = controlsHideDelayMs === option.value
+                        return (
+                            <Button
+                                key={option.value}
+                                intent={isActive ? "primary" : "secondary"}
+                                size="xs"
+                                aria-pressed={isActive}
+                                onClick={() => onControlsHideDelayMsChange(option.value)}
+                                className="tabular-nums"
+                            >
+                                {option.label}
                             </Button>
                         )
                     })}

@@ -3,6 +3,7 @@ package drive
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"golang.org/x/oauth2"
 	"golang.org/x/oauth2/google"
@@ -11,6 +12,17 @@ import (
 const (
 	DriveReadOnlyScope = "https://www.googleapis.com/auth/drive.readonly"
 )
+
+// HasDriveScope reports whether the space-separated OAuth scope string granted by Google
+// includes read access to Google Drive files.
+func HasDriveScope(grantedScopes string) bool {
+	for _, s := range strings.Fields(grantedScopes) {
+		if s == DriveReadOnlyScope || s == "https://www.googleapis.com/auth/drive" {
+			return true
+		}
+	}
+	return false
+}
 
 // GetOAuthConfig builds an oauth2.Config for Google Drive.
 func GetOAuthConfig(clientID, clientSecret, redirectURI string) *oauth2.Config {
@@ -34,8 +46,8 @@ func GetAuthURL(clientID, clientSecret, redirectURI, state string) string {
 	return config.AuthCodeURL(
 		state,
 		oauth2.AccessTypeOffline,
-		oauth2.ApprovalForce,
 		oauth2.SetAuthURLParam("prompt", "consent"),
+		oauth2.SetAuthURLParam("include_granted_scopes", "true"),
 	)
 }
 

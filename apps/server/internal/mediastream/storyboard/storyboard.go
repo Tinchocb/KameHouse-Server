@@ -2,6 +2,7 @@
 package storyboard
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"errors"
@@ -10,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
 
 	"kamehouse/internal/util"
@@ -104,11 +106,13 @@ func Ensure(ctx context.Context, cacheDir, key, input, ffmpeg string, sheet int)
 	filter := fmt.Sprintf("select='isnan(prev_selected_t)+gte(t-prev_selected_t,%d)',scale=%d:%d:force_original_aspect_ratio=decrease,pad=%d:%d:(ow-iw)/2:(oh-ih)/2,tile=%dx%d", Interval, Width, Height, Width, Height, Columns, Rows)
 	cmd := util.NewCmdCtx(bg, ffmpeg, "-hide_banner", "-loglevel", "error", "-nostdin", "-threads", "1", "-ss", strconv.Itoa(sheet*Span), "-t", strconv.Itoa(Span), "-i", input, "-an", "-sn", "-dn", "-vf", filter, "-filter_threads", "1", "-frames:v", "1", "-threads", "1", "-q:v", "5", "-y", name)
 	cmd.WaitDelay = 2 * time.Second
+	stderr := &boundedBuffer{max: stderrLimit}
+	cmd.Stderr = stderr
 	if err = cmd.Run(); err != nil {
 		if bg.Err() != nil {
 			return nil, ErrBusy
 		}
-		return nil, errors.New("storyboard extraction failed")
+		return nil, extractionError("storyboard extraction failed", err, stderr)
 	}
 	data, err := readSheet(name)
 	if err != nil {
@@ -123,4 +127,34 @@ func Ensure(ctx context.Context, cacheDir, key, input, ffmpeg string, sheet int)
 		return nil, err
 	}
 	return data, nil
+}
+
+// stderrLimit acota lo que se guarda de ffmpeg: con -loglevel error escribe poco, y el
+// comienzo alcanza para saber por qué falló.
+const stderrLimit = 2 << 10
+
+// boundedBuffer guarda hasta max bytes de stderr y descarta el resto sin cortar la escritura:
+// si devolviera menos bytes de los recibidos, exec dejaría de leer y ffmpeg podría trabarse.
+type boundedBuffer struct {
+	buf bytes.Buffer
+	max int
+}
+
+func (b *boundedBuffer) Write(p []byte) (int, error) {
+	n := len(p)
+	if room := b.max - b.buf.Len(); room > 0 {
+		if len(p) > room {
+			p = p[:room]
+		}
+		b.buf.Write(p)
+	}
+	return n, nil
+}
+
+// extractionError conserva el error de ffmpeg y lo que escribió, para que el log diga la causa.
+func extractionError(what string, err error, stderr *boundedBuffer) error {
+	if msg := strings.TrimSpace(stderr.buf.String()); msg != "" {
+		return fmt.Errorf("%s: %w: %s", what, err, msg)
+	}
+	return fmt.Errorf("%s: %w", what, err)
 }

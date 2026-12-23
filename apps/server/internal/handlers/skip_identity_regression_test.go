@@ -3,6 +3,7 @@ package handlers
 import (
 	"encoding/json"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -105,4 +106,78 @@ func TestSkipTimesPropagatesByLibraryFKAndAbsoluteSeasonNumbers(t *testing.T) {
 	rec = skipIdentityRequest(t, h, "POST", "", `{"mediaId":123,"episodeNumber":900,"opEnd":150,"source":"manual","confidence":1,"applyToSeason":true}`)
 	require.Contains(t, rec.Body.String(), `"appliedToSeason":false`)
 	require.Contains(t, rec.Body.String(), `"seasonError"`)
+}
+
+func TestResolveMALMapsDragonBallKai(t *testing.T) {
+	for _, tmdbID := range []int{61709, 42705} {
+		h, media := newChronologyQueryFixture(t)
+		media.TmdbID = tmdbID
+		media.MyanimelistId = 0
+		require.NoError(t, h.App.Database.Gorm().Save(media).Error)
+		lf := models.LocalFile{
+			Path:           "/kai/ep01.mkv",
+			Name:           "ep01.mkv",
+			MediaID:        tmdbID,
+			LibraryMediaId: media.ID,
+		}
+		require.NoError(t, h.App.Database.Gorm().Create(&lf).Error)
+
+		req := httptest.NewRequest("GET", "/api/v1/mediastream/skip-times/resolve-mal?mediaId="+strconv.Itoa(tmdbID), nil)
+		rec := httptest.NewRecorder()
+		c := echo.New().NewContext(req, rec)
+		require.NoError(t, h.HandleResolveMAL(c))
+		require.Equal(t, 200, rec.Code, rec.Body.String())
+
+		var response struct {
+			Data struct {
+				MalID int `json:"malId"`
+			} `json:"data"`
+		}
+		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &response))
+		require.Equal(t, 6033, response.Data.MalID)
+
+		var refreshed models.LibraryMedia
+		require.NoError(t, h.App.Database.Gorm().First(&refreshed, media.ID).Error)
+		require.Equal(t, 6033, refreshed.MyanimelistId)
+	}
+}
+
+func TestFillForwardHeuristicDurationAwareED(t *testing.T) {
+	siblings := []models.EpisodeSkipTime{
+		{MediaID: 55, EpisodeNumber: 1, OpStart: 0, OpEnd: 90, EdOffset: 1350, EdEnd: 1440},
+		{MediaID: 55, EpisodeNumber: 2, OpStart: 0, OpEnd: 90, EdOffset: 1380, EdEnd: 1470},
+	}
+	durations := map[int]float64{
+		1: 1440,
+		2: 1470,
+		3: 1500,
+	}
+
+	got := fillForwardHeuristicWithDurations(siblings, 3, durations)
+	require.NotNil(t, got)
+	require.Equal(t, float64(0), got.OpStart)
+	require.Equal(t, float64(90), got.OpEnd)
+	require.Equal(t, float64(1410), got.EdOffset)
+	require.Equal(t, float64(1500), got.EdEnd)
+}
+
+func TestSkipTimesCacheInvalidatedOnSeriesUpdated(t *testing.T) {
+	h, _ := newChronologyQueryFixture(t)
+	defer invalidateSkipTimesCache(777)
+
+	// Prime negative cache with empty DB slice.
+	initial := h.getOrLoadSkipTimes(777)
+	require.Empty(t, initial)
+
+	require.NoError(t, h.App.Database.Gorm().Create(&models.EpisodeSkipTime{
+		MediaID: 777, EpisodeNumber: 1, OpStart: 0, OpEnd: 90, EdOffset: 1350, EdEnd: 1440, Source: "subtitle",
+	}).Error)
+
+	// Stale cache still returns empty until invalidated.
+	require.Empty(t, h.getOrLoadSkipTimes(777))
+
+	invalidateSkipTimesCache(777)
+	refreshed := h.getOrLoadSkipTimes(777)
+	require.Len(t, refreshed, 1)
+	require.Equal(t, float64(1440), refreshed[0].EdEnd)
 }

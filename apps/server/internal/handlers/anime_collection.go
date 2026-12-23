@@ -107,8 +107,10 @@ func (h *Handler) HandleGetLibraryCollection(c echo.Context) error {
 func (h *Handler) buildLibraryCollection(ctx context.Context, version uint64) (*anime.LibraryCollection, error) {
 	// Si algo invalida la cache mientras se arma (escaneo, cambio de ajustes), lo armado ya es
 	// viejo: se entrega a quienes lo esperan pero no se guarda.
-	if _, err := h.App.GetAnimeCollection(false); err != nil {
-		return nil, err
+	if h.collectionBuildHook != nil {
+		if err := h.collectionBuildHook(ctx); err != nil {
+			return nil, err
+		}
 	}
 
 	var lfs []*dto.LocalFile
@@ -120,7 +122,6 @@ func (h *Handler) buildLibraryCollection(ctx context.Context, version uint64) (*
 
 	libraryCollection, err := anime.NewLibraryCollection(ctx, &anime.NewLibraryCollectionOptions{
 		Database:            h.App.Database,
-		PlatformRef:         h.App.Metadata.Platform,
 		LocalFiles:          lfs,
 		MetadataProviderRef: h.App.Metadata.Provider,
 	})

@@ -3,6 +3,8 @@ import { persist } from "zustand/middleware"
 import { subscribeWithSelector } from "zustand/middleware"
 import { devtools } from "zustand/middleware"
 import { languageFamily } from "@/components/video/track-selection"
+import { CONTROLS_HIDE_DELAY_MS } from "@/components/video/usePlayerControlsVisibility"
+import type { NormalizedBounds } from "@/components/video/video-aspect"
 
 
 interface PlayerState {
@@ -31,6 +33,8 @@ interface PlayerState {
     setAspectRatio: (ratio: "contain" | "fill" | "cover" | "16/9" | "21/9") => void
     aspectRatioBySeries: Record<number, "contain" | "fill" | "cover" | "16/9" | "21/9">
     setAspectRatioForSeries: (mediaId: number, ratio: "contain" | "fill" | "cover" | "16/9" | "21/9") => void
+    contentBoundsBySeries: Record<number, NormalizedBounds>
+    setContentBoundsForSeries: (mediaId: number, bounds: NormalizedBounds) => void
     subtitleSize: number
     setSubtitleSize: (size: number) => void
     loopEnabled: boolean
@@ -39,6 +43,8 @@ interface PlayerState {
     setAutoDisableSubtitlesWhenDubbed: (auto: boolean) => void
     marathonMode: boolean
     setMarathonMode: (enabled: boolean) => void
+    controlsHideDelayMs: number
+    setControlsHideDelayMs: (ms: number) => void
 }
 
 export const usePlayerStore = create<PlayerState>()(
@@ -75,6 +81,10 @@ export const usePlayerStore = create<PlayerState>()(
                     setAspectRatioForSeries: (mediaId, ratio) => set((state) => ({
                         aspectRatioBySeries: { ...state.aspectRatioBySeries, [mediaId]: ratio }
                     })),
+                    contentBoundsBySeries: {},
+                    setContentBoundsForSeries: (mediaId, bounds) => set((state) => ({
+                        contentBoundsBySeries: { ...state.contentBoundsBySeries, [mediaId]: bounds }
+                    })),
                     subtitleSize: 100,
                     setSubtitleSize: (subtitleSize) => set({ subtitleSize }),
                     loopEnabled: false,
@@ -83,6 +93,8 @@ export const usePlayerStore = create<PlayerState>()(
                     setAutoDisableSubtitlesWhenDubbed: (autoDisableSubtitlesWhenDubbed) => set({ autoDisableSubtitlesWhenDubbed }),
                     marathonMode: false,
                     setMarathonMode: (marathonMode) => set({ marathonMode }),
+                    controlsHideDelayMs: CONTROLS_HIDE_DELAY_MS,
+                    setControlsHideDelayMs: (controlsHideDelayMs) => set({ controlsHideDelayMs }),
                 }),
                 {
                     name: "kamehouse-player-settings",
@@ -95,6 +107,14 @@ export const usePlayerStore = create<PlayerState>()(
                         // preferido: no identifica ningún idioma, así que se descarta y vuelve el valor por defecto.
                         if (typeof saved.preferredSubtitleLang === "string" && !languageFamily(saved.preferredSubtitleLang)) {
                             delete saved.preferredSubtitleLang
+                        }
+                        if (
+                            saved.controlsHideDelayMs !== undefined &&
+                            (typeof saved.controlsHideDelayMs !== "number" ||
+                                !Number.isFinite(saved.controlsHideDelayMs) ||
+                                saved.controlsHideDelayMs < 0)
+                        ) {
+                            delete saved.controlsHideDelayMs
                         }
                         return { ...current, ...saved }
                     },
@@ -112,9 +132,11 @@ export const usePlayerStore = create<PlayerState>()(
                         autoDisableSubtitlesWhenDubbed: state.autoDisableSubtitlesWhenDubbed,
                         aspectRatio: state.aspectRatio,
                         aspectRatioBySeries: state.aspectRatioBySeries,
+                        contentBoundsBySeries: state.contentBoundsBySeries,
                         subtitleSize: state.subtitleSize,
                         loopEnabled: state.loopEnabled,
                         marathonMode: state.marathonMode,
+                        controlsHideDelayMs: state.controlsHideDelayMs,
                     }),
                 }
             )

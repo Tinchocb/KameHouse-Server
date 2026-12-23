@@ -126,7 +126,7 @@ export function SagaSelector({
 
   const isMinimalist = useIsMinimalistMode()
 
-  // ── Modo Minimalista (Mockup Figma Screen 3) ──────────────────────────────
+  // ── Modo Minimalista ──────────────────────────────────────────────────────
   if (isMinimalist) {
     if (isCollapsed) {
       return (
@@ -139,7 +139,7 @@ export function SagaSelector({
               title="Expandir panel de sagas"
               aria-label="Expandir panel de sagas"
               className="mb-2"
-              icon={<IconNavigationChevronRight className="w-3.5 h-3.5 text-white/50" />}
+              icon={<IconNavigationChevronRight className="w-3.5 h-3.5 text-label-2" />}
             />
           )}
           <div className="flex flex-col items-center gap-1.5 pt-1">
@@ -149,19 +149,30 @@ export function SagaSelector({
               const orderFormatted = orderNum < 10 ? `0${orderNum}` : `${orderNum}`
               const localSaga = localSagas?.find(s => s.id === saga.id)
               const title = stripFillerSuffix(localSaga?.title || saga.name)
+              const hasArcs = (saga.subSagas?.length || localSaga?.subSagas?.length || 0) > 0
 
               return (
                 <Button
                   key={saga.id}
-                  intent={isActive ? "primary" : "ghost"}
+                  intent="ghost"
                   size="icon"
-                  onClick={() => onSelectSaga(saga.id)}
+                  onClick={() => {
+                    if (hasArcs && isActive && onToggleCollapse) {
+                      setIsSubMenuOpen(true)
+                      onToggleCollapse()
+                      return
+                    }
+                    onSelectSaga(saga.id)
+                  }}
                   title={title}
                   aria-label={title}
                   aria-current={isActive ? "true" : undefined}
+                  aria-pressed={isActive}
                   className={cn(
-                    "w-9 h-9 rounded-lg font-mono text-xs font-bold",
-                    isActive ? "text-amber-400" : "text-white/60 hover:text-white"
+                    "w-9 h-9 rounded-lg font-mono text-xs font-semibold tabular-nums",
+                    isActive
+                      ? "bg-[var(--minimal-fill-3)] text-[var(--minimal-text-1)] border border-[var(--minimal-line-4)]"
+                      : "text-[var(--minimal-text-2)] hover:text-[var(--minimal-text-hi)]"
                   )}
                 >
                   {orderFormatted}
@@ -173,21 +184,24 @@ export function SagaSelector({
       )
     }
 
+    const isModalMinimal = variant === "modal"
     return (
-      <aside className={cn("sagas-sidebar-sticky w-full flex flex-col gap-1.5 select-none", className)}>
-        <div className="flex items-center justify-between pl-3 pr-1 mb-1">
-          <span className="sidebar-header-label !mb-0 !pl-0">Sagas</span>
-          {onToggleCollapse && (
-            <IconButton
-              intent="ghost"
-              size="sm"
-              onClick={onToggleCollapse}
-              title="Colapsar panel de sagas"
-              aria-label="Colapsar panel de sagas"
-              icon={<IconNavigationChevronLeft className="w-3.5 h-3.5 text-white/50" />}
-            />
-          )}
-        </div>
+      <aside className={cn(isModalMinimal ? "w-full flex flex-col gap-1.5 select-none" : "sagas-sidebar-sticky w-full flex flex-col gap-1.5 select-none", className)}>
+        {!isModalMinimal && (
+          <div className="flex items-center justify-between pl-3 pr-1 mb-1">
+            <span className="sidebar-header-label !mb-0 !pl-0">Sagas</span>
+            {onToggleCollapse && (
+              <IconButton
+                intent="ghost"
+                size="sm"
+                onClick={onToggleCollapse}
+                title="Colapsar panel de sagas"
+                aria-label="Colapsar panel de sagas"
+                icon={<IconNavigationChevronLeft className="w-3.5 h-3.5 text-label-2" />}
+              />
+            )}
+          </div>
+        )}
         <div className="flex flex-col gap-1">
           {sagas.map((saga, index) => {
             const isActive = saga.id === activeSagaId
@@ -199,17 +213,41 @@ export function SagaSelector({
             const startEp = saga.startEp || localSaga?.startEp
             const endEp = saga.endEp || localSaga?.endEp
             const epRange = (startEp && endEp) ? `Eps. ${startEp}–${endEp}` : (saga.episodeRange ? `Eps. ${saga.episodeRange}` : "")
+            const subList = saga.subSagas ?? []
 
             return (
-              <button
-                key={saga.id}
-                type="button"
-                onClick={() => onSelectSaga(saga.id)}
-                className={cn("saga-sidebar-item", isActive && "on")}
-              >
-                <strong>{orderFormatted} · {title}</strong>
-                {epRange && <span>{epRange}</span>}
-              </button>
+              <div key={saga.id} className="flex flex-col gap-1">
+                <button
+                  type="button"
+                  aria-current={isActive ? "true" : undefined}
+                  onClick={() => onSelectSaga(saga.id)}
+                  onMouseEnter={() => handleHoverSaga(saga.id)}
+                  className={cn("saga-sidebar-item", isActive && "on")}
+                >
+                  <strong>{orderFormatted} · {title}</strong>
+                  {epRange && <span>{epRange}</span>}
+                </button>
+                {isActive && subList.length > 0 && onSelectSubSaga && (
+                  <div className="ml-3 pl-2.5 border-l border-[var(--minimal-line-2)] flex flex-col gap-0.5 py-0.5">
+                    {subList.map((sub) => {
+                      const isSubActive = sub.id === activeSubSagaId
+                      const localSub = localSaga?.subSagas?.find(ss => ss.id === sub.id)
+                      const subTitle = stripFillerSuffix(localSub?.title || sub.name)
+                      return (
+                        <button
+                          key={sub.id}
+                          type="button"
+                          aria-pressed={isSubActive}
+                          onClick={() => onSelectSubSaga(isSubActive ? "" : sub.id)}
+                          className={cn("saga-sidebar-subitem", isSubActive && "on")}
+                        >
+                          <span className="truncate">{subTitle}</span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
             )
           })}
         </div>
@@ -316,7 +354,7 @@ export function SagaSelector({
           <div
             key="main-menu"
             className="w-full h-full flex flex-col min-h-0 animate-slide-right"
-            style={{ animationDuration: "var(--duration-medium)", animationTimingFunction: "var(--ease-in-out)" }}
+            style={{ animationDuration: "var(--duration-base)", animationTimingFunction: "var(--ease-smooth-out)" }}
           >
             <div className="sectionbar-header mb-3 flex-shrink-0 min-h-8">
               <div className="flex items-center gap-3">
@@ -409,7 +447,7 @@ export function SagaSelector({
           <div
             key="sub-menu"
             className="w-full h-full flex flex-col min-h-0 animate-slide-left"
-            style={{ animationDuration: "var(--duration-medium)", animationTimingFunction: "var(--ease-in-out)" }}
+            style={{ animationDuration: "var(--duration-base)", animationTimingFunction: "var(--ease-smooth-out)" }}
           >
             <div className="flex items-center gap-2 mb-3 px-1 flex-shrink-0">
               <Button

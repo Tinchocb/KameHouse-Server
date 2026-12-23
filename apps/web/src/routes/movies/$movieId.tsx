@@ -49,7 +49,7 @@ export const Route = createFileRoute("/movies/$movieId")({
                     const title = media.titleSpanish || media.titleEnglish || media.titleRomaji || media.titleOriginal || ""
                     return getSeriesIdFromMedia(media, title) === seriesTarget
                 })
-                const numericId = Number(match?.mediaId || match?.media?.id || 0)
+                const numericId = Number(match?.mediaId || match?.media?.tmdbId || match?.media?.id || 0)
                 if (Number.isFinite(numericId) && numericId > 0) resolvedId = numericId
             } catch {
                 resolvedId = null

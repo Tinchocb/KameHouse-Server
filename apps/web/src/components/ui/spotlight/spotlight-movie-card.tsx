@@ -106,7 +106,7 @@ export const SpotlightMovieCard = React.memo(function SpotlightMovieCard({
             {/* Contenedor Superior: Altura fija calibrada para póster 2:3 */}
             <div
                 className={cn(
-                    "movie-box relative rounded-2xl bg-surface-container-lowest border overflow-hidden flex transition-[border-color,box-shadow] duration-300",
+                    "movie-box relative rounded-2xl bg-surface-container-lowest border overflow-hidden flex transition-[border-color] duration-base ease-smooth-out",
                     showDrawerAlways
                         ? "h-[225px] sm:h-[240px] [@media(hover:hover)_and_(pointer:fine)]:hover:border-[var(--movie-hover-border,transparent)] [@media(hover:hover)_and_(pointer:fine)]:hover:shadow-[shadow:var(--movie-hover-shadow,none)] group-focus-visible:border-[var(--movie-hover-border,transparent)] group-focus-visible:shadow-[shadow:var(--movie-hover-shadow,none)] group-has-[:focus-visible]:border-[var(--movie-hover-border,transparent)] group-has-[:focus-visible]:shadow-[shadow:var(--movie-hover-shadow,none)]"
                         : "h-[250px] sm:h-[265px]",
@@ -125,7 +125,7 @@ export const SpotlightMovieCard = React.memo(function SpotlightMovieCard({
                 {/* Póster de Alta Resolución */}
                 <div
                     className={cn(
-                        "relative h-full shrink-0 overflow-hidden bg-surface-container-lowest transition-[width] duration-300 ease-smooth-out",
+                        "relative h-full shrink-0 overflow-hidden bg-surface-container-lowest transition-[width] duration-base ease-smooth-out",
                         showDrawerAlways
                             ? "w-[150px] sm:w-[160px]"
                             : (isActive ? "w-[170px] sm:w-[176px]" : "w-full [@media(hover:hover)_and_(pointer:fine)]:group-hover:w-[170px] sm:[@media(hover:hover)_and_(pointer:fine)]:group-hover:w-[176px] group-focus-visible:w-[170px] sm:group-focus-visible:w-[170px] group-has-[:focus-visible]:w-[170px] sm:group-has-[:focus-visible]:w-[176px]")
@@ -136,7 +136,7 @@ export const SpotlightMovieCard = React.memo(function SpotlightMovieCard({
                         alt={movie.title}
                         priority={priority}
                         sizes="160px"
-                        className="movie-poster-img w-full h-full object-cover [filter:saturate(1.1)_contrast(1.04)] transition-transform duration-500 motion-safe:[@media(hover:hover)_and_(pointer:fine)]:group-hover:scale-105 motion-safe:group-focus-visible:scale-105 motion-safe:group-has-[:focus-visible]:scale-105"
+                        className="movie-poster-img w-full h-full object-cover [filter:saturate(1.1)_contrast(1.04)] transition-transform duration-medium ease-smooth-out motion-safe:[@media(hover:hover)_and_(pointer:fine)]:group-hover:scale-105 motion-safe:group-focus-visible:scale-105 motion-safe:group-has-[:focus-visible]:scale-105"
                     />
                     {movie.watched && (
                         <div className="absolute bottom-0 inset-x-0 h-[3px] bg-black/55 z-20 pointer-events-none overflow-hidden">
@@ -151,7 +151,7 @@ export const SpotlightMovieCard = React.memo(function SpotlightMovieCard({
                 {/* Side-Drawer Lateral de la Película a la derecha (al expandirse adopta la paleta de la portada) */}
                 <div
                     className={cn(
-                        "drawer-panel flex-1 flex flex-col justify-between overflow-hidden border-l transition-[opacity,padding] duration-250 ease-out min-w-0",
+                        "drawer-panel flex-1 flex flex-col justify-between overflow-hidden border-l transition-[opacity,padding] duration-base ease-smooth-out min-w-0",
                         showDrawerAlways
                             ? "opacity-100 pointer-events-auto p-3.5 sm:p-4"
                             : (isActive

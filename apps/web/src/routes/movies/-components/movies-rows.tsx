@@ -1,6 +1,8 @@
 import * as React from "react"
 import { IconButton } from "@/components/ui/button"
 import { IconNavigationChevronLeft, IconNavigationChevronRight } from "@/components/ui/icons"
+import { cn } from "@/components/ui/core/styling"
+import { useScrollReveal } from "@/components/ui/kinetics/scroll-reveal"
 import type { Continuity_WatchHistory } from "@/api/generated/types"
 import { MovieCard } from "../-MovieCard"
 import type { MovieEntry } from "../index"
@@ -20,6 +22,8 @@ interface MovieShelfProps {
  * navegador desplaza la fila hasta la tarjeta enfocada.
  */
 function MovieShelf({ title, count, children }: MovieShelfProps) {
+    const sectionRef = React.useRef<HTMLElement>(null)
+    useScrollReveal(sectionRef)
     const scrollerRef = React.useRef<HTMLDivElement>(null)
     const edgesRafRef = React.useRef<number>(0)
     const [edges, setEdges] = React.useState({ start: true, end: true })
@@ -64,7 +68,7 @@ function MovieShelf({ title, count, children }: MovieShelfProps) {
     const canScroll = !(edges.start && edges.end)
 
     return (
-        <section aria-labelledby={headingId} className="relative group/shelf">
+        <section ref={sectionRef} aria-labelledby={headingId} className="relative group/shelf">
             <div className="flex items-center justify-between gap-3 mb-1 px-1 min-h-8">
                 <h2 id={headingId} className="text-base sm:text-lg font-semibold text-on-surface">
                     {title}
@@ -83,6 +87,7 @@ function MovieShelf({ title, count, children }: MovieShelfProps) {
                                 tabIndex={-1}
                                 disabled={edges.start}
                                 onClick={() => scrollByPage(-1)}
+                                className="transition-opacity duration-base ease-smooth-out"
                                 icon={<IconNavigationChevronLeft className="w-4 h-4" />}
                             />
                             <IconButton
@@ -92,6 +97,7 @@ function MovieShelf({ title, count, children }: MovieShelfProps) {
                                 tabIndex={-1}
                                 disabled={edges.end}
                                 onClick={() => scrollByPage(1)}
+                                className="transition-opacity duration-base ease-smooth-out"
                                 icon={<IconNavigationChevronRight className="w-4 h-4" />}
                             />
                         </div>
@@ -99,14 +105,32 @@ function MovieShelf({ title, count, children }: MovieShelfProps) {
                 </div>
             </div>
 
-            <div
-                ref={scrollerRef}
-                onScroll={updateEdges}
-                role="list"
-                // Relleno arriba y a los lados: el overflow-x recorta también en vertical y comería la elevación en hover.
-                className="flex gap-3.5 overflow-x-auto snap-x snap-mandatory scroll-px-2 pt-3 pb-3 -mx-2 px-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden overscroll-x-contain"
-            >
-                {children}
+            <div className="relative">
+                <div
+                    ref={scrollerRef}
+                    onScroll={updateEdges}
+                    role="list"
+                    // Relleno arriba y a los lados: el overflow-x recorta también en vertical y comería la elevación en hover.
+                    className="flex gap-3.5 overflow-x-auto snap-x snap-mandatory scroll-px-2 pt-3 pb-3 -mx-2 px-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden overscroll-x-contain"
+                >
+                    {children}
+                </div>
+                <div
+                    aria-hidden="true"
+                    className={cn(
+                        "pointer-events-none absolute inset-y-0 -left-2 w-10 z-10 transition-opacity duration-base ease-smooth-out motion-reduce:transition-none",
+                        !edges.start ? "opacity-100" : "opacity-0",
+                    )}
+                    style={{ background: "linear-gradient(to right, color-mix(in srgb, var(--bg-primary, #08080a) 75%, transparent), transparent)" }}
+                />
+                <div
+                    aria-hidden="true"
+                    className={cn(
+                        "pointer-events-none absolute inset-y-0 -right-2 w-10 z-10 transition-opacity duration-base ease-smooth-out motion-reduce:transition-none",
+                        !edges.end ? "opacity-100" : "opacity-0",
+                    )}
+                    style={{ background: "linear-gradient(to left, color-mix(in srgb, var(--bg-primary, #08080a) 75%, transparent), transparent)" }}
+                />
             </div>
         </section>
     )

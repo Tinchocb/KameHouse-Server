@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/icons"
 import { useReducedMotion } from "@/components/ui/kinetics/hooks"
 import { useFocusTrap } from "@/hooks/use-focus-trap"
+import { useIsMinimalistMode } from "@/lib/theme/use-classic-mode"
 import { PLAYER_GLASS, PLAYER_ICON_BTN, FOCUS_RING } from "./player-theme"
 
 interface Episode {
@@ -48,6 +49,7 @@ export const PlayerEpisodesSidebar = React.memo(function PlayerEpisodesSidebar({
     onSelectEpisode,
 }: PlayerEpisodesSidebarProps) {
     const reduceMotion = useReducedMotion()
+    const isMinimalist = useIsMinimalistMode()
     const dialogRef = useRef<HTMLDivElement>(null)
     const scrollRef = useRef<HTMLDivElement>(null)
     const edgesRafRef = useRef<number>(0)
@@ -354,7 +356,12 @@ export const PlayerEpisodesSidebar = React.memo(function PlayerEpisodesSidebar({
                                                         )}
                                                         {isCurrent && (
                                                             <span className="absolute inset-0 flex items-center justify-center bg-black/50">
-                                                                <span className="flex items-center gap-1.5 h-7 px-3 rounded-full bg-[var(--selected-bg)] text-[var(--selected-fg)] text-xs font-semibold tracking-wide">
+                                                                <span className={cn(
+                                                                    "flex items-center gap-1.5 h-7 px-3 rounded-full border text-xs font-semibold tracking-wide",
+                                                                    isMinimalist
+                                                                        ? "bg-[var(--minimal-fill-4)] border-[var(--minimal-line-4)] text-[var(--minimal-text-1)]"
+                                                                        : "bg-[var(--selected-bg)] border-[var(--selected-border,transparent)] text-[var(--selected-fg)]"
+                                                                )}>
                                                                     <IconMediaPlay className="w-3 h-3 fill-current" />
                                                                     Viendo
                                                                 </span>

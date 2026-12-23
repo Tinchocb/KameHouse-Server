@@ -7,8 +7,7 @@
 [data-ui-style="classic-minimalist"]:not([data-tv="true"]) :is(
   .floating-nav-island,
   .glass-frosted-pill,
-  [data-era-selector="rail"] .glass-frosted-pill,
-  [data-era-selector="bar"] .glass-frosted-pill
+  [data-era-selector="rail"] .glass-frosted-pill
 ) {
   background: var(--minimal-surface) !important;
   border: 1px solid var(--minimal-line-3) !important;
@@ -66,24 +65,7 @@
   border-radius: var(--minimal-radius-sm) !important;
 }
 
-/* Selector de eras: barra mate estructurada, monocromo con relieve sutil */
-[data-ui-style="classic-minimalist"]:not([data-tv="true"]) [data-era-selector="rail"] span[style*="left: 0"] {
-  background: var(--minimal-accent) !important;
-}
-
-[data-ui-style="classic-minimalist"]:not([data-tv="true"]) [data-era-selector] .font-kanji {
-  color: var(--minimal-text-1) !important;
-}
-
-[data-ui-style="classic-minimalist"]:not([data-tv="true"]) [data-era-selector] .era-row-active .font-kanji {
-  color: var(--minimal-text-hi) !important;
-}
-
-[data-ui-style="classic-minimalist"]:not([data-tv="true"]) :is(.era-selector-indicator, [data-era-progress-fill]) {
-  background: var(--minimal-accent) !important;
-}
-
-/* Barra de eras: dock mate estructurado con relieve sutil y emblemas visibles */
+/* Selector de eras: conserva su excepción de color de era sobre superficie mate sólida */
 [data-ui-style="classic-minimalist"]:not([data-tv="true"]) [data-era-selector="bar"] .glass-frosted-pill {
   background: var(--minimal-surface) !important;
   border: 1px solid var(--minimal-line-2) !important;
@@ -92,7 +74,9 @@
 }
 
 [data-ui-style="classic-minimalist"]:not([data-tv="true"]) [data-era-selector="bar"] .era-row-active {
-  color: var(--era-item-accent);
+  background: var(--minimal-fill-3) !important;
+  border: 1px solid var(--minimal-line-4) !important;
+  color: var(--minimal-text-1) !important;
 }
 
 /* Navegación principal: ítems con contraste nítido y selección tenue con texto claro */
@@ -120,6 +104,10 @@
     white-space: nowrap;
   }
 
+  [data-ui-style="classic-minimalist"]:not([data-tv="true"]) .floating-nav-strip nav :is(a, button) {
+    font-size: var(--minimal-font-sm) !important;
+  }
+
   [data-ui-style="classic-minimalist"]:not([data-tv="true"]) .floating-nav-strip-tools {
     width: 144px;
     justify-content: flex-end;
@@ -129,6 +117,7 @@
   [data-ui-style="classic-minimalist"]:not([data-tv="true"]) .floating-nav-strip .expandable-search-field > button {
     min-width: var(--minimal-hit);
     height: var(--minimal-hit);
+    border-radius: var(--minimal-radius-md) !important;
   }
 
   [data-ui-style="classic-minimalist"]:not([data-tv="true"]) .floating-nav-strip .expandable-search[data-expanded="true"] {

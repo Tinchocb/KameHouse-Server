@@ -146,25 +146,37 @@ describe("PlayerSettingsMenu", () => {
         expect(screen.queryByRole("button", { name: /^Audio/ })).toBeNull()
     })
 
+    it.each(["MOVIE", "OVA", "SPECIAL"])("oculta el modo maratón en películas (%s)", (mediaFormat) => {
+        mockViewport(true)
+        renderMenu({ mediaFormat, marathonMode: true, onMarathonModeChange: vi.fn() })
+        const playbackRow = screen.getByRole("button", { name: /^Reproducción/ })
+        expect(playbackRow).not.toHaveTextContent(/Maratón/)
+        fireEvent.click(playbackRow)
+        expect(screen.queryByText("Maratón")).toBeNull()
+    })
+
     it("Más opciones conserva audio y subtítulos y no expone saltos de tiempo redundantes", () => {
         mockViewport(true)
         renderMenu({ title: "Más opciones" })
         expect(screen.getByRole("dialog", { name: "Más opciones" })).toBeInTheDocument()
         expect(screen.getByRole("button", { name: /^Audio/ })).toBeInTheDocument()
         expect(screen.getByRole("button", { name: /^Subtítulos/ })).toBeInTheDocument()
-        expect(screen.queryByRole("button", { name: /Retroceder 10 segundos/ })).toBeNull()
-        expect(screen.queryByRole("button", { name: /Adelantar 10 segundos/ })).toBeNull()
+        expect(screen.queryByRole("button", { name: /Retroceder 10 s/ })).toBeNull()
+        expect(screen.queryByRole("button", { name: /Avanzar 10 s/ })).toBeNull()
     })
 
-    it("cierra el menú antes de abrir Mi lista o entregar la reproducción a mpv", () => {
+    it("cierra el menú antes de abrir Episodios, Mi lista o entregar la reproducción a mpv", () => {
         mockViewport(true)
+        const onOpenEpisodes = vi.fn()
         const onOpenQueue = vi.fn()
         const onOpenChange = vi.fn()
-        const props = renderMenu({ onOpenQueue, onOpenChange, onOpenInMpv: vi.fn() })
+        const props = renderMenu({ onOpenEpisodes, onOpenQueue, onOpenChange, onOpenInMpv: vi.fn() })
+        fireEvent.click(screen.getByRole("button", { name: /Episodios/ }))
+        expect(props.onOpenEpisodes).toHaveBeenCalledOnce()
+        expect(props.onOpenChange).toHaveBeenCalledWith(false)
+        expect(onOpenChange.mock.invocationCallOrder[0]).toBeLessThan(onOpenEpisodes.mock.invocationCallOrder[0])
         fireEvent.click(screen.getByRole("button", { name: /Mi lista/ }))
         expect(props.onOpenQueue).toHaveBeenCalledOnce()
-        expect(props.onOpenChange).toHaveBeenCalledWith(false)
-        expect(onOpenChange.mock.invocationCallOrder[0]).toBeLessThan(onOpenQueue.mock.invocationCallOrder[0])
         fireEvent.click(screen.getByRole("button", { name: /Abrir en mpv/ }))
         expect(props.onOpenInMpv).toHaveBeenCalledOnce()
     })
@@ -211,5 +223,52 @@ describe("PlayerSettingsMenu", () => {
         fireEvent.click(screen.getByRole("button", { name: "Cerrar menú" }))
         await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
         await waitFor(() => expect(trigger).toHaveFocus())
+    })
+
+    it("permite configurar el tiempo para ocultar los controles en Reproducción", () => {
+        mockViewport(true)
+        const onControlsHideDelayMsChange = vi.fn()
+        renderMenu({ controlsHideDelayMs: 3000, onControlsHideDelayMsChange })
+        fireEvent.click(screen.getByRole("button", { name: /Reproducción/ }))
+        for (const label of ["2 s", "3 s", "5 s", "10 s", "Nunca"]) {
+            expect(screen.getByRole("button", { name: label })).toBeInTheDocument()
+        }
+        fireEvent.click(screen.getByRole("button", { name: "5 s" }))
+        expect(onControlsHideDelayMsChange).toHaveBeenCalledWith(5000)
+        fireEvent.click(screen.getByRole("button", { name: "Nunca" }))
+        expect(onControlsHideDelayMsChange).toHaveBeenCalledWith(0)
+    })
+
+    it("en modo maratón muestra Maratón en el resumen y bloquea saltos individuales sin alterar su estado", () => {
+        mockViewport(true)
+        const onMarathonModeChange = vi.fn()
+        const onAutoSkipIntroChange = vi.fn()
+        const onAutoSkipOutroChange = vi.fn()
+        renderMenu({
+            mediaFormat: "TV",
+            marathonMode: true,
+            autoSkipIntro: false,
+            autoSkipOutro: true,
+            onMarathonModeChange,
+            onAutoSkipIntroChange,
+            onAutoSkipOutroChange,
+        })
+        const playbackRow = screen.getByRole("button", { name: /^Reproducción/ })
+        expect(playbackRow).toHaveTextContent("Maratón")
+        fireEvent.click(playbackRow)
+
+        const marathonSwitch = screen.getByRole("switch", { name: "Maratón" })
+        const introSwitch = screen.getByRole("switch", { name: "Saltar intro automáticamente" })
+        const outroSwitch = screen.getByRole("switch", { name: "Saltar créditos automáticamente" })
+        expect(marathonSwitch).toHaveAttribute("aria-checked", "true")
+        expect(introSwitch).toBeDisabled()
+        expect(introSwitch).toHaveAttribute("aria-checked", "true")
+        expect(outroSwitch).toBeDisabled()
+        expect(outroSwitch).toHaveAttribute("aria-checked", "true")
+
+        fireEvent.click(marathonSwitch)
+        expect(onMarathonModeChange).toHaveBeenCalledWith(false)
+        expect(onAutoSkipIntroChange).not.toHaveBeenCalled()
+        expect(onAutoSkipOutroChange).not.toHaveBeenCalled()
     })
 })

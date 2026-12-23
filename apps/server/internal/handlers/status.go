@@ -46,7 +46,6 @@ type Status struct {
 	MediastreamSettings *models.MediastreamSettings `json:"mediastreamSettings"`
 	Updating            bool                        `json:"updating"`         // If true, a new screen will be displayed
 	IsDesktopSidecar    bool                        `json:"isDesktopSidecar"` // The server is running as a desktop sidecar
-	FeatureFlags        core.FeatureFlags           `json:"featureFlags"`
 	DisabledFeatures    []core.FeatureKey           `json:"disabledFeatures"`
 	ServerReady         bool                        `json:"serverReady"`
 	ServerHasPassword   bool                        `json:"serverHasPassword"`
@@ -99,7 +98,6 @@ func (h *Handler) NewStatus(c echo.Context) *Status {
 		MediastreamSettings: h.App.MediastreamSettingsSnapshot(),
 		Updating:            false,
 		IsDesktopSidecar:    h.App.IsDesktopSidecar,
-		FeatureFlags:        h.App.FeatureFlags,
 		ServerReady:         h.App.ServerReady,
 		ServerHasPassword:   h.App.Config.Server.Password != "",
 		DisabledFeatures:    h.App.FeatureManager.GetDisabledFeatures(),
@@ -123,7 +121,6 @@ func (h *Handler) NewStatus(c echo.Context) *Status {
 		status.ThemeSettings = nil
 		status.MediastreamSettings = nil
 		status.Settings = &models.Settings{}
-		status.FeatureFlags = core.FeatureFlags{}
 	}
 
 	// Sin ajustes guardados (ID 0, también para clientes no autorizados) o con el primer
@@ -305,10 +302,6 @@ func (h *Handler) latestServerLogPath() (string, error) {
 //	@route /api/v1/logs/latest [GET]
 //	@returns string
 func (h *Handler) HandleGetLatestLogContent(c echo.Context) error {
-	if h.App.OnFlushLogs != nil {
-		h.App.OnFlushLogs()
-		time.Sleep(100 * time.Millisecond)
-	}
 	logPath, err := h.latestServerLogPath()
 	if err != nil {
 		if err.Error() == "logs dir not configured" || err.Error() == "no log files found" {
@@ -550,6 +543,9 @@ func (h *Handler) HandleForceGC(c echo.Context) error {
 //	@route /api/v1/shutdown [POST]
 //	@returns status message
 func (h *Handler) HandleShutdown(c echo.Context) error {
+	if h.App.Cloud.Enabled {
+		return h.RespondWithCodeError(c, http.StatusNotFound, fmt.Errorf("el apagado remoto no está disponible en modo nube"))
+	}
 	remoteHost, _, err := net.SplitHostPort(c.Request().RemoteAddr)
 	if err != nil {
 		remoteHost = c.Request().RemoteAddr

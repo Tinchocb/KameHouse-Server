@@ -32,19 +32,13 @@ export function iconSwapStates(tier: MotionTier): { hidden: TargetAndTransition;
     }
 }
 
-/**
- * Cambio de ícono por estado (p. ej. "+" → "✓" al confirmar una acción).
- * Ambos íconos ocupan la misma celda: el nuevo entra desde scale 0.9 (con un
- * blur leve en tier "full") mientras el viejo sale igual, sin saltos de layout.
- * Con movimiento reducido solo hace fade.
- */
-export function IconSwap({ swapKey, children, className, subtle = false }: IconSwapProps) {
+function AnimatedIconSwap({ swapKey, children, className, subtle = false }: IconSwapProps) {
     const tier = useMotionTier()
     const spring = useSpringPreset("iconSwap")
     const { hidden, shown } = iconSwapStates(subtle ? "off" : tier)
     return (
         <span className={cn("inline-grid place-items-center", className)}>
-            <AnimatePresence initial={false}>
+            <AnimatePresence initial={true}>
                 <m.span
                     key={swapKey}
                     className="col-start-1 row-start-1 inline-flex"
@@ -57,6 +51,35 @@ export function IconSwap({ swapKey, children, className, subtle = false }: IconS
                 </m.span>
             </AnimatePresence>
         </span>
+    )
+}
+
+/**
+ * Cambio de ícono por estado (p. ej. "+" → "✓" al confirmar una acción).
+ * Ambos íconos ocupan la misma celda: el nuevo entra desde scale 0.9 (con un
+ * blur leve en tier "full") mientras el viejo sale igual, sin saltos de layout.
+ * Con movimiento reducido solo hace fade. No monta Framer Motion hasta el primer cambio.
+ */
+export function IconSwap({ swapKey, children, className, subtle = false }: IconSwapProps) {
+    const [initialKey] = React.useState(swapKey)
+    const [engaged, setEngaged] = React.useState(false)
+
+    if (!engaged && swapKey !== initialKey) {
+        setEngaged(true)
+    }
+
+    if (!engaged) {
+        return (
+            <span className={cn("inline-grid place-items-center", className)}>
+                <span className="col-start-1 row-start-1 inline-flex">{children}</span>
+            </span>
+        )
+    }
+
+    return (
+        <AnimatedIconSwap swapKey={swapKey} subtle={subtle} className={className}>
+            {children}
+        </AnimatedIconSwap>
     )
 }
 

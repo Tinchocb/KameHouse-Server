@@ -13,9 +13,10 @@ import (
 	"golang.org/x/sync/singleflight"
 )
 
-// A short metadata TTL avoids one Google API request per media range while
-// bounding detection of replacements during playback to five seconds.
-const driveRevisionTTL = 5 * time.Second
+// A metadata TTL avoids hitting Google Drive on every media range while still
+// detecting replaced files within half a minute and keeping preloaded metadata
+// warm between opening a detail page and clicking Play.
+const driveRevisionTTL = 30 * time.Second
 
 type driveRevisionKey struct {
 	client *drive.Client
@@ -72,9 +73,14 @@ func (h *Handler) currentDriveFile(ctx context.Context, fileID string) (*drive.D
 }
 
 func (h *Handler) refreshDriveRevision(ctx context.Context, fileID string) (string, error) {
+	_, revision, err := h.refreshDriveFile(ctx, fileID)
+	return revision, err
+}
+
+func (h *Handler) refreshDriveFile(ctx context.Context, fileID string) (*drive.DriveFile, string, error) {
 	f, err := h.currentDriveFile(ctx, fileID)
 	if err != nil {
-		return "", err
+		return nil, "", err
 	}
 	revision := driveFileRevision(f)
 	if h.App.Config != nil && h.App.Config.Cache.Dir != "" {
@@ -85,5 +91,5 @@ func (h *Handler) refreshDriveRevision(ctx context.Context, fileID string) (stri
 	if repo := h.App.MediastreamRepository; repo != nil {
 		repo.SetDriveRevision(fileID, revision)
 	}
-	return revision, nil
+	return f, revision, nil
 }

@@ -57,6 +57,10 @@ function prefersReducedMotion(): boolean {
     return Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches)
 }
 
+function hasActiveVideoStage(): boolean {
+    return typeof document !== "undefined" && Boolean(document.querySelector('[data-video-stage="true"]'))
+}
+
 /** Opacidad actual de la salida (1 si todavía no se pintó ningún cuadro). */
 function exitOpacityOf(exit: Animation | null): number | null {
     const progress = exit?.effect?.getComputedTiming().progress
@@ -176,7 +180,7 @@ export function PageTransition({ children, className, ...rest }: PageTransitionP
             focusRef.current = restoreFocusWhenReady(key, container, getDeparture(key), FOCUS_RESTORE_MS)
         }
 
-        if (!el || typeof el.animate !== "function" || pending.autoplay || prefersReducedMotion()) {
+        if (!el || typeof el.animate !== "function" || pending.autoplay || prefersReducedMotion() || hasActiveVideoStage()) {
             ghost?.destroy()
             return
         }
@@ -215,6 +219,7 @@ export function PageTransition({ children, className, ...rest }: PageTransitionP
         // funde desde su propia opacidad (si el contenedor también bajara, el primer cuadro quedaría a 0,6 × 0,6).
         const startOpacity = entryStartOpacity(exitOpacity)
         const blocks = !shared && el.firstElementChild instanceof HTMLElement ? staggerBlocksOf(el.firstElementChild) : []
+        el.style.willChange = "transform, opacity"
         const animation = el.animate(enterKeyframes(nav, startOpacity, shared, blocks.length > 0), {
             duration: NAV_ENTER_MS,
             easing: NAV_EASING,
@@ -233,6 +238,7 @@ export function PageTransition({ children, className, ...rest }: PageTransitionP
         const done = () => {
             if (!token.live) return
             if (--entryCountdown.remaining > 0) return
+            el.style.willChange = ""
             container?.removeAttribute(PAGE_ENTERING_ATTR)
             window.dispatchEvent(new Event(PAGE_ENTERED_EVENT))
         }
@@ -285,6 +291,7 @@ export function PageTransition({ children, className, ...rest }: PageTransitionP
         }
         cancelEntryRef.current = () => {
             token.live = false
+            el.style.willChange = ""
             if (returnRaf) {
                 cancelAnimationFrame(returnRaf)
                 ghost?.destroy()
@@ -338,7 +345,7 @@ export function PageTransition({ children, className, ...rest }: PageTransitionP
         }
 
         // La página vieja sigue a la vista mientras se monta la nueva: responde al clic ya.
-        if (el && typeof el.animate === "function" && !isAutoplay && !prefersReducedMotion()) {
+        if (el && typeof el.animate === "function" && !isAutoplay && !prefersReducedMotion() && !hasActiveVideoStage()) {
             if (!exitRef.current) {
                 exitRef.current = el.animate(exitKeyframes(), { duration: NAV_EXIT_MS, easing: NAV_EASING, fill: "forwards" })
             }

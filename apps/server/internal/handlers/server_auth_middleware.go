@@ -149,6 +149,8 @@ var sensitiveMethodRoutes = map[string][]string{
 	"/api/v1/mediastream/settings": {http.MethodPatch},
 	"/api/v1/drive/disconnect":     {http.MethodPost},
 	"/api/v1/drive/auth-url":       {http.MethodGet},
+	"/api/v1/drive/export-share":   {http.MethodGet},
+	"/api/v1/metadata/export":      {http.MethodGet},
 }
 
 // lanWriteRoutes son las únicas rutas de escritura (POST/PUT/PATCH/DELETE) que
@@ -158,13 +160,16 @@ var sensitiveMethodRoutes = map[string][]string{
 // restringido a este equipo; una ruta nueva nace cerrada hasta sumarla acá.
 var lanWriteRoutes = map[string]bool{
 	"/api/v1/continuity/item":                true,
-	"/api/v1/notifications/read":             true,
 	"/api/v1/tmdb/search":                    true,
 	"/api/v1/library/anime-entry/progress":   true,
 	"/api/v1/mediastream/request":            true,
 	"/api/v1/mediastream/preload":            true,
 	"/api/v1/mediastream/shutdown-transcode": true,
 	"/api/v1/mediastream/skip-times":         true,
+	"/api/v1/drive/subtitles/title-card":     true,
+	"/api/v1/drive/subtitles/window":         true,
+	"/api/v1/drive/subtitles/extract":        true,
+	"/api/v1/drive/subtitles/cancel":         true,
 }
 
 // isRestrictedWrite indica si el pedido modifica estado y no figura entre las

@@ -97,6 +97,66 @@ describe("classic-minimalist · tokens globales", () => {
         }
         expect(assigned(scope).get("--label-2")).toBe("var(--minimal-text-2)")
         expect(assigned(scope).get("--flat-1")).toBe("var(--minimal-surface)")
+
+        // En [data-flat="true"], --glass-highlight-* no puede volver a `none` (invalida listas de box-shadow)
+        // y --glass-frosted-shadow conserva la sombra de menú para superficies flotantes.
+        const flatProps = assigned(`${scope}[data-flat="true"]`)
+        expect(flatProps.get("--glass-highlight-sm")).toBe("inset 0 0 0 0 transparent")
+        expect(flatProps.get("--glass-highlight-md")).toBe("inset 0 0 0 0 transparent")
+        expect(flatProps.get("--glass-highlight-lg")).toBe("inset 0 0 0 0 transparent")
+        expect(flatProps.get("--glass-frosted-shadow")).toBe("var(--minimal-shadow-menu)")
+    })
+
+    it("index.html aplica el contrato pre-paint de Minimalista antes del primer pintado", () => {
+        const indexHtml = readFileSync(join(__dirname, "../../..", "index.html"), "utf8")
+        expect(indexHtml).toContain('visual.themeMode === "classic-minimalist"')
+        expect(indexHtml).toContain('html.dataset.uiStyle = "classic-minimalist"')
+        expect(indexHtml).toMatch(/html\[data-ui-style="classic-minimalist"\]\s*\{\s*background-color:\s*#08080A;?\s*\}/i)
+    })
+
+    it("series-detail.css usa flex en .ep-row-item para coincidir con sus dos bloques hijos", () => {
+        const seriesDetailCss = files.get("series-detail.css") ?? ""
+        let epRowDisplay: string | undefined
+        postcss.parse(seriesDetailCss).walkRules(rule => {
+            if (rule.selector.endsWith(".ep-row-item")) {
+                rule.walkDecls("display", decl => { epRowDisplay = decl.value })
+            }
+        })
+        expect(epRowDisplay).toBe("flex")
+    })
+
+    it("player.css mantiene var(--minimal-radius-pill) en .player-center-flash", () => {
+        const playerCss = files.get("player.css") ?? ""
+        let centerFlashRadius: string | undefined
+        postcss.parse(playerCss).walkRules(rule => {
+            if (rule.selector.endsWith(".player-center-flash")) {
+                rule.walkDecls("border-radius", decl => { centerFlashRadius = decl.value })
+            }
+        })
+        expect(centerFlashRadius).toBe("var(--minimal-radius-pill)")
+    })
+
+    it("components.css protege secciones de era, foco de diálogo aleatorio y alertas de acceso", () => {
+        const componentsCss = files.get("components.css") ?? ""
+        const parsed = postcss.parse(componentsCss)
+
+        let hasEraNotSection = false
+        let randomPlayFocusShadow: string | undefined
+        let hasServerAccessNotAlert = false
+
+        parsed.walkRules(rule => {
+            if (rule.selector.includes('[id^="era-"]:not(section)')) hasEraNotSection = true
+            if (rule.selector.includes('[aria-labelledby="random-play-dialog-title"]') && rule.selector.includes(":focus-visible")) {
+                rule.walkDecls("box-shadow", decl => { randomPlayFocusShadow = decl.value })
+            }
+            if (rule.selector.includes('[aria-labelledby="server-access-title"]') && rule.selector.includes(':not([role="alert"])')) {
+                hasServerAccessNotAlert = true
+            }
+        })
+
+        expect(hasEraNotSection).toBe(true)
+        expect(randomPlayFocusShadow).toBe("var(--minimal-focus-ring)")
+        expect(hasServerAccessNotAlert).toBe(true)
     })
 })
 

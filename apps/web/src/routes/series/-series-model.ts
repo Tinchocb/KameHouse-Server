@@ -122,9 +122,11 @@ export function buildSeriesList(
         const rawDesc = media?.description?.replace(/<[^>]*>?/gm, '').trim();
         const desc = canonicalInfo?.description || ((rawDesc && rawDesc.toLowerCase() !== 'sin descripción') ? rawDesc : 'Sin sinopsis disponible.');
 
-        const posterImg = seriesId === 'dragon_ball_daima'
-            ? DAIMA_VERTICAL_POSTER
-            : (media?.posterImage || media?.bannerImage || canonicalInfo?.poster || '');
+        const posterImg = canonicalInfo?.poster
+            || (seriesId === 'dragon_ball_daima' ? DAIMA_VERTICAL_POSTER : '')
+            || media?.posterImage
+            || media?.bannerImage
+            || '';
         const bannerImg = media?.bannerImage || media?.posterImage || canonicalInfo?.banner || '';
 
         return {

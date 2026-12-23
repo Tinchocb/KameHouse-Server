@@ -13,7 +13,6 @@ import {
     IconStatusActivity,
     IconUiShield,
     IconUiRefresh,
-    IconStatusServer,
     IconUiSpinner,
     IconUiDownload,
     IconMediaGauge,
@@ -24,7 +23,7 @@ import { Button } from "@/components/ui/button"
 import { toast } from "sonner"
 import { RadioCardGroup } from "@/components/settings/radio-card-group"
 import { SectionBar } from "@/components/ui/sectionbar/sectionbar"
-import { OsToggle, DirtyOsSelect, DirtyOsInput, DirtyPill } from "../components"
+import { OsToggle, DirtyOsSelect, DirtyOsInput, DirtyPill, SettingsSubgroupHeader } from "../components"
 import { useSpringPreset } from "@/components/ui/kinetics/hooks"
 
 interface PerformanceTabProps {
@@ -83,6 +82,7 @@ export const PerformanceTab = React.memo(function PerformanceTab({ control }: Pe
     const msDirty = (dirtyFields as Record<string, Record<string, unknown> | undefined>)?.mediastream
     const engineDirty = !!(msDirty?.transcodeHwAccel || msDirty?.transcodePreset)
     const policyDirty = !!(msDirty?.transcodeEnabled || msDirty?.directPlayOnly || msDirty?.disableAutoSwitchToDirectPlay)
+    const binariesDirty = !!(msDirty?.ffmpegPath || msDirty?.ffprobePath)
     const {
         hardwareSpecs,
         isDetecting,
@@ -128,13 +128,13 @@ export const PerformanceTab = React.memo(function PerformanceTab({ control }: Pe
         <div className="w-full space-y-4 sm:space-y-5 animate-in fade-in duration-base pb-4 sm:pb-8">
 
             {/* ═══════════════════════════════════════════════════════════════════
-                1. DIAGNÓSTICO DE HARDWARE Y PERFIL PRINCIPAL
+                1. HARDWARE Y PERFIL DE RENDIMIENTO
                ═══════════════════════════════════════════════════════════════════ */}
             <SectionBar
                 variant="content"
                 id="hardware-profile"
-                label="Perfil de rendimiento y telemetría"
-                description="Equilibrio entre fidelidad visual y consumo de recursos en tu equipo."
+                label="Hardware y perfil de rendimiento"
+                description="Telemetría detectada en este equipo y equilibrio entre fidelidad visual y consumo de recursos."
                 icon={IconStatusZap}
                 badge={
                     <div className="flex items-center gap-2">
@@ -159,8 +159,8 @@ export const PerformanceTab = React.memo(function PerformanceTab({ control }: Pe
                 collapsible
                 defaultOpen={true}
             >
-                <div className="space-y-4">
-                    {/* Tarjetas de Telemetría */}
+                {/* Subgrupo 1: Tarjetas de Telemetría */}
+                <div>
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                         <div className="p-3.5 rounded-2xl bg-[var(--neutral-elev-2)] border border-[var(--neutral-separator)] border-t-[var(--glass-border-top)] shadow-[shadow:var(--double-bezel-ring)] transition-[border-color,background-color] duration-fast ease-smooth-out space-y-1">
                             <span className="text-xs font-semibold text-label-2 block">GPU</span>
@@ -197,8 +197,14 @@ export const PerformanceTab = React.memo(function PerformanceTab({ control }: Pe
                             <span className="text-xs text-status-warning font-bold">En uso</span>
                         </div>
                     </div>
+                </div>
 
-                    {/* Selector de Perfiles */}
+                {/* Subgrupo 2: Selector de Perfiles y Gobernador */}
+                <div className="pt-3 space-y-3">
+                    <SettingsSubgroupHeader
+                        title="Perfil visual y gobernador automático"
+                        description="Nivel de efectos gráficos y respuesta ante sobrecarga sostenida."
+                    />
                     <Controller
                         control={control}
                         name="mediastream.performanceProfile"
@@ -261,38 +267,36 @@ export const PerformanceTab = React.memo(function PerformanceTab({ control }: Pe
                         }}
                     />
 
-                    <div className="pt-2 border-t border-[var(--neutral-separator)]">
-                        <Controller
-                            control={control}
-                            name="mediastream.autoGovernorEnabled"
-                            render={({ field }) => (
-                                <OsToggle
-                                    label="Ahorro automático"
-                                    description="Desactiva la transparencia solo si la app detecta sobrecarga sostenida y la recupera al mejorar la fluidez."
-                                    checked={field.value !== undefined ? !!field.value : autoGovernorEnabled}
-                                    onChange={(v) => {
-                                        field.onChange(v)
-                                        setAutoGovernorEnabled(v)
-                                    }}
-                                />
-                            )}
-                        />
-                    </div>
+                    <Controller
+                        control={control}
+                        name="mediastream.autoGovernorEnabled"
+                        render={({ field }) => (
+                            <OsToggle
+                                label="Ahorro automático"
+                                description="Desactiva la transparencia solo si la app detecta sobrecarga sostenida y la recupera al mejorar la fluidez."
+                                checked={field.value !== undefined ? !!field.value : autoGovernorEnabled}
+                                onChange={(v) => {
+                                    field.onChange(v)
+                                    setAutoGovernorEnabled(v)
+                                }}
+                            />
+                        )}
+                    />
                 </div>
             </SectionBar>
 
             {/* ═══════════════════════════════════════════════════════════════════
-                2. MOTOR DE VIDEO Y TRANSCODIFICACIÓN
+                2. MOTOR DE VIDEO, TRANSCODIFICACIÓN Y FFMPEG
                ═══════════════════════════════════════════════════════════════════ */}
             <SectionBar
                 variant="content"
                 id="video-engine"
-                label="Motor de video y transcodificación"
-                description="Política de reproducción original/convertido, aceleración por GPU y velocidad de compresión."
+                label="Motor de video, transcodificación y FFmpeg"
+                description="Política de reproducción original o convertida, aceleración por GPU y binarios del servidor."
                 icon={IconStatusSparkles}
                 badge={
                     <span className="flex items-center gap-1.5">
-                        <DirtyPill show={engineDirty || policyDirty} />
+                        <DirtyPill show={engineDirty || policyDirty || binariesDirty} />
                         <span className="text-xs font-mono px-2 py-0.5 rounded-full bg-brand-accent/10 text-brand-accent-readable border border-brand-accent/20 font-bold">
                             {transcodeHwAccel?.toUpperCase() || "AUTO"}
                         </span>
@@ -301,65 +305,60 @@ export const PerformanceTab = React.memo(function PerformanceTab({ control }: Pe
                 collapsible
                 defaultOpen={true}
             >
-                <div className="space-y-4">
-                    {/* Selector de Política de Reproducción */}
-                    <div className="space-y-2">
-                        <div className="flex items-center justify-between">
-                            <span className="text-xs font-bold text-label-1">Política de reproducción</span>
-                            <span className="text-xs text-label-2">Formato de salida del reproductor</span>
-                        </div>
-                        <PlaybackPolicyPicker control={control} />
-                    </div>
-
-                    <div className="pt-2 border-t border-[var(--neutral-separator)] space-y-4">
-                        <Controller
-                            control={control}
-                            name="mediastream.transcodeHwAccel"
-                            render={({ field }) => (
-                                <RadioCardGroup
-                                    name="transcodeHwAccel"
-                                    label="Aceleración por GPU"
-                                    options={HW_ACCEL_OPTIONS}
-                                    value={field.value === "none" ? "disabled" : (field.value || "auto")}
-                                    onChange={field.onChange}
-                                    className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"
-                                />
-                            )}
-                        />
-
-                        <Controller
-                            control={control}
-                            name="mediastream.transcodePreset"
-                            render={({ field }) => (
-                                <DirtyOsSelect
-                                    control={control}
-                                    name="mediastream.transcodePreset"
-                                    value={field.value || "fast"}
-                                    onChange={field.onChange}
-                                    options={PRESET_OPTIONS}
-                                    label="Velocidad de conversión"
-                                    description="Qué tan rápido convierte FFmpeg el video. Más rápido usa menos CPU; más lento comprime con mayor calidad."
-                                    icon={IconMediaGauge}
-                                />
-                            )}
-                        />
-                    </div>
+                {/* Subgrupo 1: Política de reproducción */}
+                <div className="space-y-2">
+                    <SettingsSubgroupHeader
+                        title="Política de reproducción"
+                        description="Cuándo reproducir el archivo directo y cuándo convertirlo en el servidor."
+                    />
+                    <PlaybackPolicyPicker control={control} />
                 </div>
-            </SectionBar>
 
-            {/* ═══════════════════════════════════════════════════════════════════
-                3. BINARIOS DEL SISTEMA (FFMPEG)
-               ═══════════════════════════════════════════════════════════════════ */}
-            <SectionBar
-                variant="content"
-                id="system-binaries"
-                label="Binarios y herramientas (FFmpeg)"
-                description="Herramientas del sistema que usa el servidor para leer, demuxear y convertir video."
-                icon={IconStatusServer}
-                collapsible
-                defaultOpen={false}
-            >
-                <div className="space-y-4">
+                {/* Subgrupo 2: Conversión y aceleración por GPU */}
+                <div className="pt-3 space-y-4">
+                    <SettingsSubgroupHeader
+                        title="Conversión y aceleración por GPU"
+                        description="Codificador de hardware y velocidad de compresión cuando se requiere transcodificar."
+                    />
+                    <Controller
+                        control={control}
+                        name="mediastream.transcodeHwAccel"
+                        render={({ field }) => (
+                            <RadioCardGroup
+                                name="transcodeHwAccel"
+                                label="Aceleración por GPU"
+                                options={HW_ACCEL_OPTIONS}
+                                value={field.value === "none" ? "disabled" : (field.value || "auto")}
+                                onChange={field.onChange}
+                                className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"
+                            />
+                        )}
+                    />
+
+                    <Controller
+                        control={control}
+                        name="mediastream.transcodePreset"
+                        render={({ field }) => (
+                            <DirtyOsSelect
+                                control={control}
+                                name="mediastream.transcodePreset"
+                                value={field.value || "fast"}
+                                onChange={field.onChange}
+                                options={PRESET_OPTIONS}
+                                label="Velocidad de conversión"
+                                description="Qué tan rápido convierte FFmpeg el video. Más rápido usa menos CPU; más lento comprime con mayor calidad."
+                                icon={IconMediaGauge}
+                            />
+                        )}
+                    />
+                </div>
+
+                {/* Subgrupo 3: Binarios de FFmpeg */}
+                <div id="system-binaries" className="pt-3 space-y-3">
+                    <SettingsSubgroupHeader
+                        title="Binarios y herramientas (FFmpeg)"
+                        description="Herramientas que usa el servidor para leer pistas de audio, subtítulos y convertir video."
+                    />
                     <FFmpegStatusSection />
 
                     <div className="sectionbar-divide rounded-2xl bg-[var(--neutral-elev-2)] border border-[var(--neutral-separator)] overflow-hidden">

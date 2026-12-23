@@ -4,7 +4,6 @@ go 1.26.6
 
 require (
 	github.com/5rahim/habari v0.1.12
-	github.com/Masterminds/semver/v3 v3.4.0
 	github.com/PuerkitoBio/goquery v1.11.0
 	github.com/adrg/strutil v0.3.1
 	github.com/davecgh/go-spew v1.1.2-0.20180830191138-d8f796af33cc

@@ -5,7 +5,7 @@ import { CheckCircle2, Clock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { eraTextChannels, eraTextColor } from './utils/eraColor';
 import { DragonBallMeter } from './DragonBallMeter';
-import { useIsClassicMode, useIsEraMode } from '@/lib/theme/use-classic-mode';
+import { useIsClassicMode, useIsEraMode, useIsMinimalistMode } from '@/lib/theme/use-classic-mode';
 import { useMotionTier } from '@/components/ui/kinetics/hooks';
 
 interface EraHeroProps {
@@ -54,6 +54,7 @@ export const EraHero: React.FC<EraHeroProps> = memo(({
   const progressPercent = totalVolumes > 0 ? Math.round((readVolumes / totalVolumes) * 100) : 0;
   const isComplete = totalVolumes > 0 && readVolumes === totalVolumes;
   const isClassic = useIsClassicMode();
+  const isMinimalist = useIsMinimalistMode();
   // Las esferas son un guiño de Por era: se apagan con movimiento reducido y en equipos en ahorro.
   const isEraMode = useIsEraMode();
   const motionTier = useMotionTier();
@@ -115,9 +116,9 @@ export const EraHero: React.FC<EraHeroProps> = memo(({
       </div>
 
       {/* Content */}
-      <div className="relative z-10 p-5 sm:p-7 flex flex-col gap-4">
+      <div className="relative z-10 p-4 sm:p-6 flex flex-col gap-3.5 sm:gap-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 min-w-0 flex-1">
             {/* Era Kanji Avatar */}
             <div
               className="w-12 h-12 rounded-xl flex items-center justify-center font-kanji font-black text-xl shadow-inner border select-none shrink-0"
@@ -138,8 +139,8 @@ export const EraHero: React.FC<EraHeroProps> = memo(({
               {emblem}
             </div>
 
-            <div className="flex flex-col">
-              <h2 className="font-display font-black text-xl sm:text-2xl text-on-surface uppercase tracking-wider text-balance">
+            <div className="flex flex-col min-w-0">
+              <h2 className="font-display font-black text-lg sm:text-2xl text-on-surface uppercase tracking-wider text-balance">
                 {seriesTag}
               </h2>
               <span className="text-xs text-label-2 font-semibold tabular-nums">
@@ -181,14 +182,14 @@ export const EraHero: React.FC<EraHeroProps> = memo(({
         </div>
 
         {/* Progress line (en Por era, con las 7 esferas del Dragón como hitos) */}
-        <div className="flex w-full items-center gap-3">
-          <div className="min-w-0 flex-1 bg-white/10 rounded-full h-1.5 overflow-hidden">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 w-full">
+          <div className="min-w-0 w-full sm:flex-1 bg-white/10 rounded-full h-1.5 overflow-hidden">
             {/* scaleX en vez de width: avanza por el compositor, sin recalcular layout */}
             <div
               className="h-full w-full rounded-full origin-left transition-[transform,background-color] duration-very-slow ease-out-strong"
               style={{
                 transform: `scaleX(${progressPercent / 100})`,
-                backgroundColor: isClassic ? 'var(--selected-bg)' : isComplete ? 'var(--status-success)' : accentHex,
+                backgroundColor: isMinimalist ? 'var(--minimal-accent)' : isClassic ? 'var(--selected-bg)' : isComplete ? 'var(--status-success)' : accentHex,
               }}
             />
           </div>

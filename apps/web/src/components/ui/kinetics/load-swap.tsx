@@ -3,6 +3,7 @@ import * as React from "react"
 import { AnimatePresence, m, useIsPresent, type HTMLMotionProps, type Variants } from "framer-motion"
 import { useMotionTier } from "./motion-tier"
 import { useReducedMotion } from "./hooks"
+import { MOTION_DURATION, MOTION_EASE } from "./tokens"
 import { cn } from "@/components/ui/core/styling"
 
 interface LoadSwapProps {
@@ -82,15 +83,15 @@ export function LoadSwap({
             opacity: 1,
             y: 0,
             transition: {
-                duration: reducedMotion ? 0.15 : 0.25,
-                ease: [0.22, 1, 0.36, 1],
+                duration: reducedMotion ? MOTION_DURATION.quick : MOTION_DURATION.base,
+                ease: MOTION_EASE.smoothOut,
             },
         },
         exit: {
             opacity: 0,
             y: 0,
             transition: {
-                duration: 0.15,
+                duration: MOTION_DURATION.quick,
                 ease: "easeOut",
             },
         },

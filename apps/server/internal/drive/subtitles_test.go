@@ -79,3 +79,16 @@ func TestServiceSiblingSubtitleFilesCachesAndReads(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, data, 5, "lee maxBytes+1 para que el llamador detecte el exceso")
 }
+
+func TestSiblingSubtitleFilesInParentSkipsFileLookup(t *testing.T) {
+	var calls atomic.Int32
+	srv := fakeSubtitleDrive(t, &calls)
+	logger := zerolog.Nop()
+	svc := &Service{logger: &logger, enabled: true, folderID: "root", client: testClient(srv)}
+
+	// Passing parentID directly avoids GET /files/{fileID}?fields=parents (1 call instead of 2).
+	files, err := svc.SiblingSubtitleFilesInParent(context.Background(), "vid-not-in-server", "folderA")
+	require.NoError(t, err)
+	require.Len(t, files, 2)
+	require.Equal(t, int32(1), calls.Load(), "debe listar solo la carpeta sin pedir parents")
+}

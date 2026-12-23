@@ -7,8 +7,64 @@ import { IconNavigationChevronDown, IconUiDelete, IconUiPlus, IconUiCheck, IconU
 import { DirectorySelector } from "@/components/shared/directory-selector"
 import { useDirectorySelector } from "@/api/hooks/directory_selector.hooks"
 import { useReducedMotion, useSpringPreset } from "@/components/ui/kinetics/hooks"
+import { useIsMinimalistMode } from "@/lib/theme/use-classic-mode"
 import { type Control, type FieldValues, useFormState } from "react-hook-form"
 import { get } from "react-hook-form"
+
+// ─── SettingsSubgroupHeader ────────────────────────────────────────────────────
+// Encabezado semántico para separar y rotular subgrupos dentro de un SectionBar.
+
+interface SettingsSubgroupHeaderProps {
+    id?: string
+    title: string
+    description?: string
+    badge?: React.ReactNode
+    action?: React.ReactNode
+    className?: string
+}
+
+export function SettingsSubgroupHeader({
+    id,
+    title,
+    description,
+    badge,
+    action,
+    className,
+}: SettingsSubgroupHeaderProps) {
+    return (
+        <div
+            id={id}
+            className={cn(
+                "flex flex-wrap items-center justify-between gap-2 px-4 sm:px-5 pt-2 pb-1",
+                className
+            )}
+        >
+            <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                    <h3 className="text-xs font-bold text-label-2 tracking-tight">
+                        {title}
+                    </h3>
+                    {typeof badge === "string" ? (
+                        <span
+                            data-settings-local-badge=""
+                            className="text-xs font-mono px-2 py-0.5 rounded-full bg-[var(--neutral-elev-2)] text-on-surface-variant border border-[var(--neutral-separator)] shrink-0"
+                        >
+                            {badge}
+                        </span>
+                    ) : (
+                        badge
+                    )}
+                </div>
+                {description && (
+                    <p className="text-xs text-label-3 leading-snug mt-0.5">
+                        {description}
+                    </p>
+                )}
+            </div>
+            {action && <div className="shrink-0">{action}</div>}
+        </div>
+    )
+}
 
 // ─── DirtyBadge ─────────────────────────────────────────────────────────────────
 // Pill "Requiere Guardar" para controles Solo-RHF (sin efecto hasta Guardar).
@@ -83,6 +139,8 @@ interface OsToggleProps {
     disabled?: boolean
     icon?: React.ElementType
     className?: string
+    /** Insignia contextual (ej. "En este equipo") fuera del nombre accesible. */
+    badge?: React.ReactNode
     /** Muestra pill "Requiere Guardar". Solo para controles Solo-RHF. */
     dirty?: boolean
 }
@@ -95,6 +153,7 @@ export const OsToggle = React.memo(function OsToggle({
     disabled = false,
     icon: Icon,
     className,
+    badge,
     dirty = false,
 }: OsToggleProps) {
     const [isRowPressing, setIsRowPressing] = React.useState(false)
@@ -152,6 +211,16 @@ export const OsToggle = React.memo(function OsToggle({
                 <div className="space-y-0.5 min-w-0 flex-1 py-0.5">
                     <p className="settings-field-label text-xs font-bold text-on-surface tracking-tight leading-snug [@media(hover:hover)_and_(pointer:fine)]:group-hover:text-label-1 transition-colors duration-fast ease-smooth-out flex items-center gap-2 flex-wrap">
                         <span id={labelId}>{label}</span>
+                        {typeof badge === "string" ? (
+                            <span
+                                data-settings-local-badge=""
+                                className="text-xs font-mono font-medium px-2 py-0.5 rounded-full bg-[var(--neutral-elev-2)] text-on-surface-variant border border-[var(--neutral-separator)] shrink-0"
+                            >
+                                {badge}
+                            </span>
+                        ) : (
+                            badge
+                        )}
                         <DirtyPill show={dirty} />
                     </p>
                     {description && (
@@ -220,6 +289,7 @@ export const OsSelect = React.memo(function OsSelect({
     const chevronSpring = useSpringPreset("tabIndicator")
     const dotSpring = useSpringPreset("press")
     const reduceMotion = useReducedMotion()
+    const isMinimalist = useIsMinimalistMode()
 
     return (
         <div className="flex flex-col sm:flex-row sm:items-center justify-between px-5 py-4 gap-3">
@@ -325,7 +395,8 @@ export const OsSelect = React.memo(function OsSelect({
                                         )}
                                     >
                                         <span className={cn(
-                                            "w-5 h-5 rounded-full border flex items-center justify-center shrink-0 transition-[background-color,border-color,color,transform,box-shadow] duration-fast ease-bounce-spring",
+                                            "w-5 h-5 rounded-full border flex items-center justify-center shrink-0 transition-[background-color,border-color,color,transform,box-shadow] duration-fast",
+                                            isMinimalist ? "ease-out" : "ease-bounce-spring",
                                             isActive
                                                 ? "bg-[var(--selected-bg)] text-[var(--selected-fg)] border-[var(--selected-bg)] scale-100"
                                                 : "border-[var(--neutral-separator)] bg-transparent text-transparent scale-90"

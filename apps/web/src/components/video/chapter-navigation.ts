@@ -27,11 +27,29 @@ const SKIPPABLE_KEYWORDS = [
 
 const SKIPPABLE_TYPES = new Set(["sponsor", "recap", "preview"])
 
+const MIN_ACTIVE_CHAPTER_DURATION_S = 1
+
 export const getChapterSkipKey = (c: Chapter): string => `${c.name}_${c.startTime}`
 
-/** Capítulo que contiene a `curr` (para resaltar el activo). */
+/**
+ * Capítulo que contiene a `curr` (para resaltar el activo).
+ * Ignora capítulos degenerados (< 1s) y, cuando varios se solapan, elige el más
+ * específico (menor duración) para que un capítulo contenedor del episodio completo
+ * no oculte los capítulos reales.
+ */
 export function findActiveChapter(chapters: Chapter[], curr: number): Chapter | null {
-    return chapters.find((c) => curr >= c.startTime && curr < c.endTime) ?? null
+    let best: Chapter | null = null
+    let bestDuration = Infinity
+    for (const c of chapters) {
+        if (!Number.isFinite(c.startTime) || !Number.isFinite(c.endTime)) continue
+        const duration = c.endTime - c.startTime
+        if (duration < MIN_ACTIVE_CHAPTER_DURATION_S) continue
+        if (curr >= c.startTime && curr < c.endTime && duration < bestDuration) {
+            best = c
+            bestDuration = duration
+        }
+    }
+    return best
 }
 
 interface SkippablePrefs {
@@ -52,6 +70,8 @@ export function findSkippableChapter(
     prefs: SkippablePrefs,
 ): Chapter | null {
     return chapters.find((c) => {
+        if (!Number.isFinite(c.startTime) || !Number.isFinite(c.endTime)) return false
+        if (c.endTime - c.startTime < MIN_ACTIVE_CHAPTER_DURATION_S) return false
         if (!(curr >= c.startTime && curr < c.endTime - 0.5)) return false
         if (skipped.has(getChapterSkipKey(c))) return false
         if (isIntroChapter(c)) return prefs.autoSkipIntroPref && isValidOpeningWindow(c)

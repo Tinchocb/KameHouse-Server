@@ -6,11 +6,12 @@ import { toast } from "sonner"
 import { IconTimeClock, IconUiRotateCcw } from "@/components/ui/icons"
 import { useSaveChronologyMomentTime } from "@/api/hooks/chronology.hooks"
 import { formatSecondsToTime } from "@/components/chronology/data/spansToVolumes"
-import { IconStatusMonitorPlay, IconUiClose, IconUiSpinner } from "@/components/ui/icons"
+import { IconUiClose, IconUiSpinner } from "@/components/ui/icons"
 import { AnimatedTooltip } from "@/components/ui/kinetics/animated-tooltip"
 import { LoadSwap } from "@/components/ui/kinetics/load-swap"
 import { cn } from "@/components/ui/core/styling"
 import { Button } from "@/components/ui/button"
+import { useIsMinimalistMode } from "@/lib/theme/use-classic-mode"
 import { PLAYER_EYEBROW, PLAYER_GLASS, PLAYER_ICON_BTN } from "./player-theme"
 
 interface PlayerTopBarProps {
@@ -19,9 +20,7 @@ interface PlayerTopBarProps {
     episodeNumber?: number
     mediaFormat?: string | null
     onClose: () => void
-    onOpenInMpv?: () => void
-    /** mpv está conectando (hasta ~10 s): el botón se bloquea y muestra carga en vez de aceptar otro clic. */
-    mpvPending?: boolean
+    controlsVisible?: boolean
     momentKey?: string
     momentTitle?: string
     mediaElementRef?: React.RefObject<HTMLVideoElement | null>
@@ -49,14 +48,14 @@ export const PlayerTopBar = React.memo(function PlayerTopBar({
     episodeNumber,
     mediaFormat,
     onClose,
-    onOpenInMpv,
-    mpvPending,
+    controlsVisible = true,
     momentKey,
     momentTitle,
     mediaElementRef,
 }: PlayerTopBarProps) {
     const entranceSpring = useSpringPreset("entrance")
     const reduceMotion = useReducedMotion()
+    const isMinimalist = useIsMinimalistMode()
     const saveMomentMutation = useSaveChronologyMomentTime()
 
     const handleFixMoment = React.useCallback((e: React.MouseEvent) => {
@@ -120,7 +119,7 @@ export const PlayerTopBar = React.memo(function PlayerTopBar({
             transition={reduceMotion ? { duration: 0.15 } : entranceSpring}
             className="absolute inset-x-0 top-0 flex items-start justify-between gap-4 px-4 sm:px-8 pt-4 pb-8 pointer-events-none z-player-ui bg-gradient-to-b from-black/65 via-black/25 to-transparent"
         >
-            <div className="flex flex-col min-w-0 pl-1 pt-1 gap-1.5 pointer-events-auto select-none">
+            <div className={cn("flex flex-col min-w-0 pl-1 pt-1 gap-1.5 select-none", controlsVisible ? "pointer-events-auto" : "pointer-events-none")}>
                 <span className={cn(PLAYER_EYEBROW, "tabular-nums truncate")}>
                     {/* Serie · E5 (AVKit): contexto arriba, título del episodio debajo */}
                     {isMovie
@@ -128,13 +127,16 @@ export const PlayerTopBar = React.memo(function PlayerTopBar({
                         : [cleanTitle && cleanTitle !== displayTitle ? cleanTitle : null, episodeNumber != null ? `E${episodeNumber}` : null]
                             .filter(Boolean).join(" · ") || "Serie"}
                 </span>
-                <h2 className="font-display text-label-1 text-lg sm:text-xl font-medium tracking-tight leading-tight truncate [text-shadow:0_2px_8px_rgba(0,0,0,0.6)]">
+                <h2 className={cn(
+                    "font-display text-label-1 text-lg sm:text-xl font-medium tracking-tight leading-tight truncate",
+                    !isMinimalist && "[text-shadow:0_2px_8px_rgba(0,0,0,0.6)]"
+                )}>
                     {displayTitle}
                 </h2>
                 {momentKey && (
                     <div className="flex items-center gap-2 flex-wrap pt-0.5">
                         <span className={cn("inline-flex items-center gap-1.5 px-3 h-8 rounded-full text-label-1 text-xs font-semibold", PLAYER_GLASS)}>
-                            <span className="w-1.5 h-1.5 rounded-full bg-brand-accent animate-pulse motion-reduce:animate-none" />
+                            <span className={cn("w-1.5 h-1.5 rounded-full bg-brand-accent", !isMinimalist && "animate-pulse motion-reduce:animate-none")} />
                             <span className="truncate max-w-[200px] sm:max-w-xs">
                                 {momentTitle ? `Momento: ${momentTitle}` : "Momento de la cronología"}
                             </span>
@@ -170,24 +172,7 @@ export const PlayerTopBar = React.memo(function PlayerTopBar({
                     </div>
                 )}
             </div>
-            <div className={cn("flex items-center shrink-0 gap-0.5 p-1 rounded-full pointer-events-auto", PLAYER_GLASS)}>
-                {onOpenInMpv && (
-                    <AnimatedTooltip content={mpvPending ? "Abriendo en mpv…" : "Abrir en mpv"} side="bottom">
-                        <button
-                            type="button"
-                            tabIndex={0}
-                            disabled={mpvPending}
-                            aria-busy={mpvPending || undefined}
-                            onClick={(e) => { e.stopPropagation(); onOpenInMpv(); }}
-                            aria-label={mpvPending ? "Abriendo en mpv" : "Abrir en mpv"}
-                            className={cn(iconBtn, "player-mpv-btn", mpvPending && "cursor-wait")}
-                        >
-                            {mpvPending
-                                ? <IconUiSpinner className="w-4 h-4 animate-spin motion-reduce:animate-none" />
-                                : <IconStatusMonitorPlay className="w-4 h-4" />}
-                        </button>
-                    </AnimatedTooltip>
-                )}
+            <div className={cn("flex items-center shrink-0 gap-0.5 p-1 rounded-full", controlsVisible ? "pointer-events-auto" : "pointer-events-none", PLAYER_GLASS)}>
                 <AnimatedTooltip content="Cerrar reproductor [Esc]" side="bottom">
                     <button
                         type="button"

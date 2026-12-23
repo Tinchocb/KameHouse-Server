@@ -7,11 +7,15 @@ import { createRouter, RouterProvider } from "@tanstack/react-router"
 import ReactDOM from "react-dom/client"
 import { routeTree } from "./routeTree.gen"
 import { loadMotionFeatures } from "@/lib/motion-features-loader"
+import { loadMinimalistTheme } from "@/lib/theme/load-minimalist-theme"
 import { RoutePending } from "@/components/shared/route-pending"
 
 // Pedir ya el chunk de animaciones, en paralelo con el arranque: el splash lo
 // espera antes de retirarse (routes/__root.tsx).
 void loadMotionFeatures()
+if (typeof document !== "undefined" && document.documentElement.dataset.uiStyle === "classic-minimalist") {
+    void loadMinimalistTheme().catch(() => {})
+}
 import "@fontsource-variable/outfit/wght.css"
 import "@fontsource/space-mono/400.css"
 import "@fontsource/space-mono/700.css"

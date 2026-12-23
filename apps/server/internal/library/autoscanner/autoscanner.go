@@ -12,10 +12,8 @@ import (
 	"kamehouse/internal/database/models"
 	"kamehouse/internal/events"
 	"kamehouse/internal/library/scanner"
-	"kamehouse/internal/library/summary"
 	"kamehouse/internal/notifier"
 
-	"kamehouse/internal/platforms/platform"
 	"kamehouse/internal/util"
 	"sync"
 	"sync/atomic"
@@ -33,7 +31,6 @@ type (
 		waitTime            time.Duration
 		enabled             bool
 		settings            models.LibrarySettings
-		platform            platform.Platform
 		logger              *zerolog.Logger
 		wsEventManager      events.WSEventManagerInterface
 		db                  *db.Database
@@ -53,7 +50,6 @@ type (
 	}
 	NewAutoScannerOptions struct {
 		Database            *db.Database
-		Platform            platform.Platform
 		Logger              *zerolog.Logger
 		WSEventManager      events.WSEventManagerInterface
 		Enabled             bool
@@ -87,7 +83,6 @@ func New(opts *NewAutoScannerOptions) *AutoScanner {
 		mu:                  sync.Mutex{},
 		waitTime:            wt,
 		enabled:             opts.Enabled,
-		platform:            opts.Platform,
 		logger:              opts.Logger,
 		wsEventManager:      opts.WSEventManager,
 		db:                  opts.Database,
@@ -243,14 +238,12 @@ func (as *AutoScanner) TriggerScan(targets []string) {
 		SeriesPaths:         scanSettings.SeriesPaths,
 		MoviePaths:          scanSettings.MoviePaths,
 		Logger:              as.logger,
-		PlatformRef:         as.platform,
 		Database:            as.db,
 		MetadataProviderRef: as.metadataProvider,
 		UseTMDB:             scanSettings.ScannerProvider == "tmdb",
 		EventDispatcher:     as.eventDispatcher,
 		MatchingThreshold:   scanSettings.ScannerMatchingThreshold,
 		StrictStructure:     scanSettings.ScannerStrictStructure,
-		ScanSummaryLogger:   summary.NewScanSummaryLogger(),
 		WithShelving:        true,
 		TargetPaths:         targets,
 		FFprobePath:         ffprobePath,

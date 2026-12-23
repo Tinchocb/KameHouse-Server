@@ -1,6 +1,24 @@
-import { act, renderHook } from "@testing-library/react"
+import { act, render, renderHook, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { iconSwapStates, useTransientFlag } from "./icon-swap"
+import { IconSwap, iconSwapStates, useTransientFlag } from "./icon-swap"
+
+describe("IconSwap", () => {
+    it("muestra el ícono inicial sin montar animación y actualiza al cambiar swapKey", () => {
+        const { rerender } = render(
+            <IconSwap swapKey="add">
+                <span>Añadir</span>
+            </IconSwap>
+        )
+        expect(screen.getByText("Añadir")).toBeInTheDocument()
+
+        rerender(
+            <IconSwap swapKey="added">
+                <span>Listo</span>
+            </IconSwap>
+        )
+        expect(screen.getByText("Listo")).toBeInTheDocument()
+    })
+})
 
 describe("iconSwapStates", () => {
     it("en tier full anima scale y blur", () => {

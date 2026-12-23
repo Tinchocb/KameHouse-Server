@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button"
 import { TextInput } from "@/components/ui/text-input"
 import { queryPersistOptions } from "@/lib/query-persister"
 import { useIsMinimalistMode } from "@/lib/theme/use-classic-mode"
+import { isMinimalistThemeReady, loadMinimalistTheme } from "@/lib/theme/load-minimalist-theme"
 
 export function SessionLogout() {
     if (!getServerSession()?.required) return null
@@ -128,8 +129,39 @@ export function ServerAccessGate({ children }: { children: React.ReactNode }) {
 
     useEffect(() => {
         if (state !== "locked" && state !== "error") return
-        document.getElementById("global-loader")?.remove()
-        window.desktop?.startup?.ready?.()
+
+        const reveal = () => {
+            document.getElementById("global-loader")?.remove()
+            window.desktop?.startup?.ready?.()
+        }
+
+        const needsMinimalistCss =
+            typeof document !== "undefined" &&
+            document.documentElement.dataset.uiStyle === "classic-minimalist" &&
+            !isMinimalistThemeReady()
+
+        if (!needsMinimalistCss) {
+            reveal()
+            return
+        }
+
+        let cancelled = false
+        let revealed = false
+        const revealOnce = () => {
+            if (cancelled || revealed) return
+            revealed = true
+            clearTimeout(fallbackTimer)
+            reveal()
+        }
+
+        // Respaldo corto para no retener el gate indefinidamente si falla la red.
+        const fallbackTimer = setTimeout(revealOnce, 1500)
+        void loadMinimalistTheme().catch(() => {}).finally(revealOnce)
+
+        return () => {
+            cancelled = true
+            clearTimeout(fallbackTimer)
+        }
     }, [state])
 
     async function login(event: React.FormEvent) {
@@ -206,7 +238,7 @@ export function ServerAccessGate({ children }: { children: React.ReactNode }) {
                     {state === "locked" && <p className="text-sm text-on-surface-variant">Introduce la contraseña de este servidor para continuar.</p>}
                 </div>
                 {state === "locked" && <form onSubmit={login} className="space-y-4">
-                    <TextInput label="Contraseña del servidor" type="password" autoComplete="current-password" autoFocus value={password} onValueChange={setPassword} required disabled={busy} aria-describedby={message ? "server-access-error" : undefined} className="text-base" />
+                    <TextInput label="Contraseña del servidor" type="password" autoComplete="current-password" autoFocus value={password} onValueChange={setPassword} required disabled={busy} aria-invalid={Boolean(message) || undefined} aria-describedby={message ? "server-access-error" : undefined} className="text-base" />
                     {message && <p id="server-access-error" role="alert" className="text-sm text-destructive">{message}</p>}
                     <Button type="submit" intent="primary" className="w-full min-h-11" disabled={busy || seconds > 0 || !password}>{busy ? "Entrando…" : seconds > 0 ? `Reintentar en ${seconds} s` : "Entrar"}</Button>
                 </form>}

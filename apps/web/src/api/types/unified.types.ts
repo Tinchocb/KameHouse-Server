@@ -28,4 +28,6 @@ export interface EpisodeSource {
     priority: number
     /** Display title, e.g. "Local — Episode 5". */
     title: string
+    /** Optional description shown below the source title in QualitySettings. */
+    description?: string
 }

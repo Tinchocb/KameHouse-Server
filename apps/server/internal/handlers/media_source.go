@@ -162,34 +162,3 @@ func (h *Handler) HandleGetAnimeEntrySource(c echo.Context) error {
 	}
 	return h.RespondWithData(c, info)
 }
-
-// HandleSetAnimeEntrySource sets the playback source of a series.
-//
-//	@summary sets the playback source of a series.
-//	@desc "auto" plays local first and falls back to the cloud; "local" and "cloud" show only that source.
-//	@route /api/v1/library/anime-entry/source [POST]
-//	@returns handlers.MediaSourceInfo
-func (h *Handler) HandleSetAnimeEntrySource(c echo.Context) error {
-	type body struct {
-		MediaID int    `json:"mediaId"`
-		Source  string `json:"source"`
-	}
-	var b body
-	if err := c.Bind(&b); err != nil {
-		return h.RespondWithError(c, err)
-	}
-	if b.MediaID <= 0 {
-		return h.RespondWithCodeError(c, http.StatusBadRequest, errors.New("valid positive anime media id is required"))
-	}
-	if !db.IsValidMediaSource(b.Source) {
-		return h.RespondWithCodeError(c, http.StatusBadRequest, errors.New("source must be 'auto', 'local' or 'cloud'"))
-	}
-	if err := h.App.Database.SetMediaSourcePreference(b.MediaID, b.Source); err != nil {
-		return h.RespondWithError(c, err)
-	}
-	info, err := h.mediaSourceInfo(b.MediaID)
-	if err != nil {
-		return h.RespondWithError(c, err)
-	}
-	return h.RespondWithData(c, info)
-}

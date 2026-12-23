@@ -22,6 +22,7 @@ import (
 	"kamehouse/internal/database/db"
 	"kamehouse/internal/database/models"
 	"kamehouse/internal/database/models/dto"
+	"kamehouse/internal/drive"
 	"kamehouse/internal/mediastream"
 	"kamehouse/internal/mediastream/cassette"
 	"kamehouse/internal/mediastream/videofile"
@@ -113,15 +114,89 @@ func (h *Handler) configureDriveLoopbackClient() {
 // driveInternalURL arma la URL de loopback con la que ffprobe/ffmpeg leen el
 // archivo de Drive. `ext` le dice al pipeline qué contenedor es (la ruta no la tiene).
 func (h *Handler) driveInternalURL(fileID, ext string) string {
+	revision, _ := h.refreshDriveRevision(context.Background(), fileID)
+	return h.driveInternalURLWithRevision(fileID, ext, revision)
+}
+
+func (h *Handler) driveInternalURLWithRevision(fileID, ext, revision string) string {
 	h.configureDriveLoopbackClient()
 	q := url.Values{}
 	q.Set("fileId", fileID)
 	q.Set("ext", ext)
 	q.Set("internal", driveInternalToken())
-	if revision, err := h.refreshDriveRevision(context.Background(), fileID); err == nil {
+	if revision != "" {
 		q.Set("revision", revision)
 	}
 	return h.driveLoopbackBase() + drivePlayPath + "?" + q.Encode()
+}
+
+// drivePreloadInFlight deduplica calentamientos concurrentes del mismo fileId.
+var drivePreloadInFlight sync.Map // fileID -> struct{}
+
+// preloadDriveDirect calienta en segundo plano (sin bloquear ni arrancar ffmpeg/transcode)
+// lo necesario para que Direct Play sobre Drive arranque al instante al pulsar Reproducir:
+// revisión/padres (y token OAuth), mediaInfo (ffprobe + bloque 0/Cues en caché de bloques),
+// sesión de subtítulos por ventanas y listado de subtítulos externos de la carpeta.
+func (h *Handler) preloadDriveDirect(drivePath string) {
+	if h.App == nil || h.App.DriveService == nil || !h.App.DriveService.IsEnabled() || h.App.MediastreamRepository == nil {
+		return
+	}
+	if h.App.DriveService.HasRecentAuthFailure() {
+		return
+	}
+	fileID, fileName := parseDrivePath(drivePath)
+	if !drive.ValidFileID(fileID) {
+		return
+	}
+	if _, loaded := drivePreloadInFlight.LoadOrStore(fileID, struct{}{}); loaded {
+		return
+	}
+	if !h.App.StartBackground(func() {
+		defer drivePreloadInFlight.Delete(fileID)
+		defer func() {
+			if r := recover(); r != nil {
+				h.App.Logger.Warn().Interface("panic", r).Str("fileId", fileID).Msg("drive: panic en preload direct")
+			}
+		}()
+
+		ctx, cancel := context.WithTimeout(h.App.ShutdownCtx(), 25*time.Second)
+		defer cancel()
+
+		ext := strings.ToLower(filepath.Ext(fileName))
+		if ext == "" {
+			ext = ".mkv"
+		}
+		f, revision, err := h.refreshDriveFile(ctx, fileID)
+		if err != nil {
+			h.App.DriveService.NoteAuthError(err)
+			return
+		}
+		parentID := ""
+		if f != nil && len(f.Parents) > 0 {
+			parentID = f.Parents[0]
+		}
+		internalURL := h.driveInternalURLWithRevision(fileID, ext, revision)
+
+		var wg sync.WaitGroup
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			_, _ = h.App.DriveService.SiblingSubtitleFilesInParent(ctx, fileID, parentID)
+		}()
+
+		mi, miErr := h.App.MediastreamRepository.GetMediaInfoContext(ctx, internalURL)
+		if miErr == nil && mi != nil {
+			h.persistDriveMediaInfo(ctx, drivePath, mi)
+			if embedded := extractableSubtitles(mi.Subtitles); len(embedded) > 0 && !h.App.MediastreamRepository.DriveSubtitlesExtracted(drivePath) {
+				wctx, wcancel := context.WithTimeout(ctx, 15*time.Second)
+				_ = h.App.MediastreamRepository.DriveWindowSupportInfo(wctx, drivePath, embedded)
+				wcancel()
+			}
+		}
+		wg.Wait()
+	}) {
+		drivePreloadInFlight.Delete(fileID)
+	}
 }
 
 // driveInputURL devuelve lo que ffmpeg/ffprobe abren para una ruta de la biblioteca: las
@@ -183,7 +258,7 @@ func publicDriveContainer(mc *mediastream.MediaContainer, drivePath, publicURL s
 //     las pistas de audio y capítulos reales para el menú del reproductor.
 //   - Transcode: el transcoder usa la URL de loopback como entrada, lo que permite
 //     cambiar de pista de audio (el navegador no puede hacerlo en un MKV directo).
-func (h *Handler) requestDriveMediaContainer(c echo.Context, drivePath string, streamType mediastream.StreamType, clientID string, force bool, caps *mediastream.ClientCapabilities) error {
+func (h *Handler) requestDriveMediaContainer(c echo.Context, drivePath string, streamType mediastream.StreamType, clientID string, force bool, caps *mediastream.ClientCapabilities, steps *requestSteps) error {
 	fileID, fileName := parseDrivePath(drivePath)
 	if fileID == "" {
 		return h.RespondWithCodeError(c, http.StatusBadRequest, errors.New("invalid gdrive path"))
@@ -195,29 +270,31 @@ func (h *Handler) requestDriveMediaContainer(c echo.Context, drivePath string, s
 		return h.RespondWithCodeError(c, http.StatusFailedDependency, errors.New(driveNotConnectedMsg))
 	}
 
-	// Token vencido o revocado: sin esto el direct play falla en el <video> y el
-	// fallback a HLS muere con "ffprobe exit status 1", que oculta la causa real.
-	// Con tope: si Google no responde, la comprobación no debe colgar la reproducción
-	// (un timeout no cuenta como "vencido": se sigue y falla más abajo con su causa real).
-	if h.App.DriveService != nil {
-		authCtx, cancelAuth := context.WithTimeout(c.Request().Context(), 5*time.Second)
-		expired := h.App.DriveService.AuthExpired(authCtx)
-		cancelAuth()
-		if expired {
-			return h.RespondWithCodeError(c, http.StatusFailedDependency, errors.New(driveAuthExpiredMsg))
-		}
+	// Si hace poco Google rechazó el token, fallar de inmediato (0 ms) sin llamar a la red.
+	// Si no, refreshDriveFile abajo ya llama a /files/{id} con el mismo token OAuth y
+	// captura invalid_grant en ese único viaje — evitamos un /userinfo extra en el arranque.
+	if h.App.DriveService.HasRecentAuthFailure() {
+		return h.RespondWithCodeError(c, http.StatusFailedDependency, errors.New(driveAuthExpiredMsg))
 	}
 
 	ext := strings.ToLower(filepath.Ext(fileName))
 	if ext == "" {
 		ext = ".mkv"
 	}
-	revision, revisionErr := h.refreshDriveRevision(c.Request().Context(), fileID)
+	driveFile, revision, revisionErr := h.refreshDriveFile(c.Request().Context(), fileID)
+	steps.done("drive_metadata")
 	if revisionErr != nil {
+		if (h.App.DriveService != nil && h.App.DriveService.NoteAuthError(revisionErr)) || drive.IsDriveAuthFailure(revisionErr.Error()) {
+			return h.RespondWithCodeError(c, http.StatusFailedDependency, errors.New(driveAuthExpiredMsg))
+		}
 		return h.RespondWithCodeError(c, http.StatusBadGateway, errors.New("could not verify the current Drive file revision"))
 	}
+	parentID := ""
+	if driveFile != nil && len(driveFile.Parents) > 0 {
+		parentID = driveFile.Parents[0]
+	}
 	publicURL := drivePlayPath + "?fileId=" + url.QueryEscape(fileID) + "&revision=" + revision
-	internalURL := h.driveInternalURL(fileID, ext)
+	internalURL := h.driveInternalURLWithRevision(fileID, ext, revision)
 	repo := h.App.MediastreamRepository
 
 	// Solo original: un pedido de transcode u optimized (fallback, cambio de pista) se sirve directo.
@@ -226,11 +303,20 @@ func (h *Handler) requestDriveMediaContainer(c echo.Context, drivePath string, s
 	}
 
 	if streamType == mediastream.StreamTypeTranscode || streamType == mediastream.StreamTypeOptimized {
-		return h.respondDriveTranscode(c, drivePath, publicURL, internalURL, fileID, fileName, clientID, force, caps)
+		return h.respondDriveTranscode(c, drivePath, publicURL, internalURL, fileID, fileName, parentID, clientID, force, caps, steps)
 	}
 
 	mediaInfo, err := repo.GetMediaInfoContext(c.Request().Context(), internalURL)
+	steps.done("ffprobe")
 	if err != nil {
+		// Si falló ffprobe (p. ej. revisión en caché mientras el token recién venció),
+		// verificar ahora si la causa real es autorización expirada para devolver 424.
+		authCtx, cancelAuth := context.WithTimeout(c.Request().Context(), 5*time.Second)
+		expired := h.App.DriveService.AuthExpired(authCtx)
+		cancelAuth()
+		if expired {
+			return h.RespondWithCodeError(c, http.StatusFailedDependency, errors.New(driveAuthExpiredMsg))
+		}
 		// API metadata (including legacy assumed H.264) cannot establish codec
 		// compatibility. Only the explicit direct-only policy permits raw playback
 		// without a successful probe; automatic playback must report the failure.
@@ -242,11 +328,12 @@ func (h *Handler) requestDriveMediaContainer(c echo.Context, drivePath string, s
 	} else {
 		h.persistDriveMediaInfo(c.Request().Context(), drivePath, mediaInfo)
 	}
+	steps.done("persist_info")
 
 	// Igual que en las rutas locales: directo solo si este cliente decodifica el archivo; si no, transcode.
 	// Antes Drive servia siempre directo, sin mirar codecs ni capacidades (audio AC-3 mudo, mkv no soportado).
 	if repo.ResolveClientStreamType(mediastream.StreamTypeDirect, mediaInfo, caps) == mediastream.StreamTypeTranscode {
-		return h.respondDriveTranscode(c, drivePath, publicURL, internalURL, fileID, fileName, clientID, force, caps)
+		return h.respondDriveTranscode(c, drivePath, publicURL, internalURL, fileID, fileName, parentID, clientID, force, caps, steps)
 	}
 
 	mc := &mediastream.MediaContainer{
@@ -257,15 +344,15 @@ func (h *Handler) requestDriveMediaContainer(c echo.Context, drivePath string, s
 		MediaInfo:  mediaInfo,
 	}
 	out := publicDriveContainer(mc, drivePath, publicURL)
-	h.addDriveEmbeddedSubtitles(c.Request().Context(), out, mc.MediaInfo, drivePath)
-	h.addDriveExternalSubtitles(c.Request().Context(), out, drivePath, fileID, fileName)
+	h.populateDriveSubtitles(c.Request().Context(), out, mc.MediaInfo, drivePath, fileID, fileName, parentID, steps)
+	steps.done("subtitles")
 	h.signStreamURL(out)
 	return h.RespondWithData(c, out)
 }
 
 // respondDriveTranscode sirve un archivo de Drive en transcode (HLS). Los errores tipados del
 // transcoder salen con su codigo HTTP: 409 si la transcodificacion esta desactivada, 503 si no arranca.
-func (h *Handler) respondDriveTranscode(c echo.Context, drivePath, publicURL, internalURL, fileID, fileName, clientID string, force bool, caps *mediastream.ClientCapabilities) error {
+func (h *Handler) respondDriveTranscode(c echo.Context, drivePath, publicURL, internalURL, fileID, fileName, parentID, clientID string, force bool, caps *mediastream.ClientCapabilities, steps *requestSteps) error {
 	mc, err := h.App.MediastreamRepository.RequestTranscodeStream(internalURL, clientID, force, caps)
 	if err != nil {
 		if errors.Is(err, mediastream.ErrTranscodeDisabled) || errors.Is(err, mediastream.ErrDirectOnly) {
@@ -274,11 +361,40 @@ func (h *Handler) respondDriveTranscode(c echo.Context, drivePath, publicURL, in
 		return h.RespondWithError(c, err)
 	}
 	h.persistDriveMediaInfo(c.Request().Context(), drivePath, mc.MediaInfo)
+	steps.done("transcoder")
 	out := publicDriveContainer(mc, drivePath, publicURL)
-	h.addDriveEmbeddedSubtitles(c.Request().Context(), out, mc.MediaInfo, drivePath)
-	h.addDriveExternalSubtitles(c.Request().Context(), out, drivePath, fileID, fileName)
+	h.populateDriveSubtitles(c.Request().Context(), out, mc.MediaInfo, drivePath, fileID, fileName, parentID, steps)
+	steps.done("subtitles")
 	h.signStreamURL(out)
 	return h.RespondWithData(c, out)
+}
+
+// populateDriveSubtitles prepara en paralelo los subtítulos embebidos (apertura de Cues/fuentes
+// por ventanas) y los externos de la misma carpeta de Drive, evitando sumar ambas latencias
+// antes de devolver streamUrl al reproductor.
+func (h *Handler) populateDriveSubtitles(ctx context.Context, out *mediastream.MediaContainer, src *videofile.MediaInfo, drivePath, fileID, fileName, parentID string, steps *requestSteps) {
+	if out == nil || out.MediaInfo == nil {
+		return
+	}
+	var (
+		externalSubs []videofile.Subtitle
+		externalTook time.Duration
+		wg           sync.WaitGroup
+	)
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		start := time.Now()
+		externalSubs = h.collectDriveExternalSubtitles(ctx, drivePath, fileID, fileName, parentID)
+		externalTook = time.Since(start)
+	}()
+
+	start := time.Now()
+	h.addDriveEmbeddedSubtitles(ctx, out, src, drivePath)
+	steps.took("subtitles_embedded", time.Since(start))
+	wg.Wait()
+	steps.took("subtitles_external", externalTook)
+	out.MediaInfo.Subtitles = appendExternalSubtitles(out.MediaInfo.Subtitles, externalSubs)
 }
 
 func (h *Handler) persistDriveMediaInfo(ctx context.Context, drivePath string, info *videofile.MediaInfo) {

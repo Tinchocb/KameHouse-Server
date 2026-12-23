@@ -21,6 +21,7 @@ import { Skeleton } from "@/components/ui/skeleton/skeleton"
 import { HeroContent } from "@/components/ui/spotlight/hero-content"
 import { HeroBackdrop } from "@/components/ui/spotlight/hero-backdrop"
 import { useQueueStore } from "@/lib/store"
+import { buildMoviePlaylistItem, pickPlayableLocalFile } from "@/lib/stores/queue-store"
 import {
     useMotionTier,
     heroContainerVariants,
@@ -200,18 +201,18 @@ export function MoviesHero({
         if (!currentMovie?.mediaId) return
         // Promesa en vez de try/catch: el compilador de React no optimiza componentes con try.
         void fetchAnimeEntry(String(currentMovie.mediaId)).then((fullEntry) => {
-            const localFile = fullEntry?.localFiles?.[0]
+            const localFile = pickPlayableLocalFile(fullEntry?.localFiles)
             if (localFile && localFile.path) {
-                useQueueStore.getState().addToQueue({
-                    id: currentMovie.mediaId,
+                useQueueStore.getState().addToQueue(buildMoviePlaylistItem({
+                    mediaId: currentMovie.mediaId,
                     title: movieTitle,
                     playableUrl: localFile.path,
-                    thumbnail: getMediumResImage(displayMedia?.posterImage || ""),
-                    mediaId: currentMovie.mediaId,
-                    episodeNumber: 1,
-                    malId: displayMedia?.idMal ?? null,
                     mediaFormat: displayMedia?.format ?? "MOVIE",
-                })
+                    malId: displayMedia?.idMal ?? null,
+                    posterThumbnail: getMediumResImage(displayMedia?.posterImage || ""),
+                    bannerThumbnail: displayMedia?.bannerImage ? getMediumResImage(displayMedia.bannerImage) : undefined,
+                    localFile,
+                }))
                 flashQueued()
                 toast.success("Añadida a Mi Lista", {
                     description: movieTitle,
@@ -299,7 +300,7 @@ export function MoviesHero({
                             className={cn(
                                 "w-full relative flex items-center justify-center p-6",
                                 libraryHasMovies
-                                    ? "rounded-hero overflow-hidden min-h-[320px] sm:min-h-[360px] md:min-h-[400px] border border-[var(--neutral-separator)] shadow-hero bg-bg-primary transition-colors duration-700"
+                                    ? "rounded-hero overflow-hidden min-h-[320px] sm:min-h-[360px] md:min-h-[400px] border border-[var(--neutral-separator)] shadow-hero bg-bg-primary transition-colors duration-slow ease-smooth-out"
                                     : "py-10"
                             )}
                             style={libraryHasMovies ? {
@@ -330,7 +331,7 @@ export function MoviesHero({
                         </div>
                     ) : (
                         <div
-                            className={`w-full relative rounded-hero overflow-hidden ${HERO_STAGE_CLASS} flex flex-col justify-end border border-[var(--neutral-separator)] shadow-hero bg-bg-primary transition-colors duration-700`}
+                            className={`spotlight-hero-card w-full relative rounded-hero overflow-hidden ${HERO_STAGE_CLASS} flex flex-col justify-end border border-[var(--neutral-separator)] shadow-hero bg-bg-primary transition-colors duration-slow ease-smooth-out`}
                             style={{
                                 borderColor: isClassic ? "var(--neutral-separator)" : `color-mix(in srgb, ${currentColors.accent} 25%, rgba(255,255,255,0.12))`
                             }}
@@ -353,14 +354,33 @@ export function MoviesHero({
                                           <HeroBackdrop
                                               art={visualArt}
                                               alt={movieTitle}
-                                              scrims
+                                              scrims={!isMinimalist}
                                               imgClassName="hero-image-filter"
                                           />
                                     </>
                                 )}
+                                {isMinimalist && (
+                                    <div
+                                        className="absolute inset-0 pointer-events-none"
+                                        style={{
+                                            background: "linear-gradient(to top, rgba(8, 8, 10, 0.96) 0%, rgba(8, 8, 10, 0.82) 28%, rgba(8, 8, 10, 0.42) 55%, transparent 78%), linear-gradient(to right, rgba(8, 8, 10, 0.85) 0%, rgba(8, 8, 10, 0.5) 35%, rgba(8, 8, 10, 0.15) 55%, transparent 75%)",
+                                        }}
+                                    />
+                                )}
 
                             </m.div>
                         </AnimatePresence>
+
+                        <button
+                            type="button"
+                            aria-label={`Más información sobre ${movieTitle}`}
+                            onClick={() => {
+                                if (currentMovie.mediaId != null) {
+                                    handleMovieClick(currentMovie.mediaId)
+                                }
+                            }}
+                            className="absolute inset-0 z-hero-base w-full h-full cursor-pointer bg-transparent border-0 p-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-accent"
+                        />
 
                         {/* Contenido Cinematográfico Natural: flota directamente con respiro y jerarquía */}
                         <div className="relative z-hero-content flex flex-col justify-end p-5 sm:p-6 md:p-8 space-y-2.5 w-full pointer-events-none">

@@ -5,20 +5,90 @@ import { Link, useRouterState } from "@tanstack/react-router"
 import { AnimatePresence, m } from "framer-motion"
 import { IconNavigationHome, IconNavigationTv, IconNavigationFilm, IconStatusSparkles, IconNavigationLayers, IconNavigationSettings, IconNavigationRocket } from "@/components/ui/icons";
 import { IconMediaRandom, IconMediaVolume2, IconMediaVolumeX, IconUiMoreHorizontal } from "@/components/ui/icons"
-import { useAppStore, usePlayerStore, useUIStore } from "@/lib/store"
+import { useAppStore } from "@/lib/stores"
+import { usePlayerStore } from "@/lib/stores/player-store"
+import { useUIStore } from "@/lib/stores/ui-store"
 import { cn } from "@/components/ui/core/styling"
 import { useSound } from "@/hooks/use-sound"
 import { toast } from "sonner"
 import { MagneticIndicator, ElasticCounter, IconSwap, useSpringPreset } from "@/components/ui/kinetics"
 import { ExpandableSearch } from "./expandable-search"
-import { RandomPlayButton } from "./random-play-button"
+import { RandomPlayButton, preloadRandomPlayDialog } from "./random-play-button"
 import { BackgroundMusicPlayer } from "./background-music"
 import { persistThemePatch } from "@/lib/server/persist-settings"
 import { NavLabel, NavTooltip, useNavTransition } from "./nav-label"
 import { useMinWidth, useNavCompact } from "./use-nav-compact"
 import { useIsMinimalistMode } from "@/lib/theme/use-classic-mode"
-import { Popover } from "@/components/ui/popover"
 import { QuickActionsIsland } from "./quick-actions-island"
+
+const loadQuickActionsPopover = () => import("./quick-actions-popover")
+
+const LazyQuickActionsPopover = React.lazy(() =>
+    loadQuickActionsPopover().then((mod) => ({ default: mod.QuickActionsPopover })),
+)
+
+function preloadQuickActionsPopover() {
+    void loadQuickActionsPopover()
+}
+
+interface QuickActionsMenuTriggerProps {
+    open: boolean
+    hasOpened: boolean
+    onOpenChange: (open: boolean) => void
+    onActivate: () => void
+    onOpenAutoFocus: (event: Event) => void
+    triggerClassName: string
+    children: React.ReactNode
+}
+
+function QuickActionsMenuTrigger({
+    open,
+    hasOpened,
+    onOpenChange,
+    onActivate,
+    onOpenAutoFocus,
+    triggerClassName,
+    children,
+}: QuickActionsMenuTriggerProps) {
+    const triggerRef = React.useRef<HTMLButtonElement>(null)
+
+    return (
+        <>
+            <button
+                ref={triggerRef}
+                type="button"
+                aria-label="Acciones rápidas"
+                aria-haspopup="dialog"
+                aria-expanded={open}
+                title="Acciones rápidas"
+                className={triggerClassName}
+                onPointerEnter={preloadQuickActionsPopover}
+                onFocus={preloadQuickActionsPopover}
+                onClick={() => {
+                    if (!hasOpened) {
+                        onActivate()
+                    } else {
+                        onOpenChange(!open)
+                    }
+                }}
+            >
+                <IconUiMoreHorizontal className="w-4 h-4" />
+            </button>
+            {hasOpened && (
+                <React.Suspense fallback={null}>
+                    <LazyQuickActionsPopover
+                        open={open}
+                        onOpenChange={onOpenChange}
+                        onOpenAutoFocus={onOpenAutoFocus}
+                        anchorRef={triggerRef}
+                    >
+                        {children}
+                    </LazyQuickActionsPopover>
+                </React.Suspense>
+            )}
+        </>
+    )
+}
 
 interface NavItem {
     id: string
@@ -74,6 +144,7 @@ export function FloatingPillNav() {
     // Solo la ruta: con el estado completo del router la barra se re-renderizaba con cada filtro,
     // orden o búsqueda de las páginas (25 ms por clic de era en Películas, medido).
     const currentPath = useRouterState({ select: (s) => s.location.pathname.replace(/\/$/, "") || "/" })
+    const isMoviesSection = currentPath === "/movies" || currentPath.startsWith("/movies/")
     const isMovieDetail = currentPath.startsWith("/movies/") && currentPath !== "/movies"
     const isSeriesDetail = currentPath.startsWith("/series/") && currentPath !== "/series"
     const isSettingsOrAdmin = currentPath.startsWith("/settings") || currentPath.startsWith("/admin")
@@ -81,6 +152,7 @@ export function FloatingPillNav() {
     // las acciones rápidas se agrupan en el menú superior para evitar islas solapadas.
     const showQuickActionsMenu = isMinimalistDesktop || (!isDesktop && !isMovieDetail && !isSeriesDetail && !isSettingsOrAdmin)
     const [quickActionsOpen, setQuickActionsOpen] = React.useState(false)
+    const [quickActionsLoaded, setQuickActionsLoaded] = React.useState(false)
     const quickActionsRef = React.useRef<HTMLDivElement>(null)
     // El menú pertenece a esta ruta y este shell; volver a ellos no debe reabrirlo.
     const quickActionsContext = `${currentPath}|${showQuickActionsMenu}|${isFullscreen}`
@@ -93,6 +165,16 @@ export function FloatingPillNav() {
         const closeForFullscreen = () => { if (document.fullscreenElement) setQuickActionsOpen(false) }
         document.addEventListener("fullscreenchange", closeForFullscreen)
         return () => document.removeEventListener("fullscreenchange", closeForFullscreen)
+    }, [])
+
+    const handleActivateQuickActions = React.useCallback(() => {
+        setQuickActionsLoaded(true)
+        setQuickActionsOpen(true)
+    }, [])
+
+    const handleQuickActionsAutoFocus = React.useCallback((event: Event) => {
+        event.preventDefault()
+        quickActionsRef.current?.querySelector<HTMLButtonElement>("button")?.focus()
     }, [])
 
     // Pestaña presionada: el indicador se mueve al presionar (pointerdown), no
@@ -110,11 +192,11 @@ export function FloatingPillNav() {
     }
     const activePath = pressed && pressed.from === currentPath ? pressed.to : currentPath
 
-    // Qué altera de verdad la geometría de la barra. Sin `layoutDependency`, framer-motion vuelve a
-    // medir (getBoundingClientRect de todos los nodos `layout`) en CADA render de la barra, y la barra
-    // se renderiza en cada navegación aunque el indicador ya se haya movido al presionar: eran ~20 ms
-    // de medición forzada dentro del cuadro del click en todas las secciones (medido con perfil).
-    const navLayoutKey = `${activePath}|${showLabels}|${isDesktop}|${globalQueueOpen}|${playlistQueueLength}`
+    // Qué altera de verdad la geometría de la barra. `activePath` y `globalQueueOpen` solo mueven el
+    // indicador compartido (`layoutId`), sin cambiar el tamaño ni la posición de los contenedores
+    // `layout`. Excluirlos evita que framer-motion mida todo el navbar (`MeasureLayout` +
+    // getBoundingClientRect) en cada clic de navegación o apertura de Mi Lista.
+    const navLayoutKey = `${showLabels}|${isDesktop}|${playlistQueueLength}`
     const [isSearchExpanded, setIsSearchExpanded] = React.useState(false)
     const searchContext = `${isMinimalistDesktop}|${currentPath}|${isFullscreen}`
     const [previousSearchContext, setPreviousSearchContext] = React.useState(searchContext)
@@ -174,30 +256,34 @@ export function FloatingPillNav() {
                     : "floating-nav-island glass-frosted-pill flex items-center gap-1.5 px-2.5 py-1.5"
             )}
         >
-            {/* Maratón */}
-            <button
-                type="button"
-                onClick={handleToggleMarathon}
-                aria-label={marathonMode ? "Desactivar Maratón" : "Activar Maratón"}
-                aria-pressed={marathonMode}
-                title={marathonMode ? "Maratón activado: salta intros y créditos" : "Maratón desactivado"}
-                className={cn(
-                    quickActionBaseClass,
-                    "flex items-center cursor-pointer motion-safe:active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent",
-                    "[transition:background-color_var(--duration-quick)_var(--ease-smooth-out),border-color_var(--duration-quick)_var(--ease-smooth-out),color_var(--duration-quick)_var(--ease-smooth-out),box-shadow_var(--duration-quick)_var(--ease-smooth-out),transform_var(--duration-quick)_var(--ease-out)]",
-                    marathonMode
-                        ? "bg-[var(--control-selected-bg,hsl(var(--brand-accent)/0.2))] text-brand-accent-readable border border-[var(--control-selected-border,hsl(var(--brand-accent)/0.4))]"
-                        : "text-on-surface-variant border border-transparent [@media(hover:hover)_and_(pointer:fine)]:hover:text-on-surface [@media(hover:hover)_and_(pointer:fine)]:hover:bg-white/10"
-                )}
-            >
-                <IconNavigationRocket className="w-4 h-4 shrink-0" />
-                <span className={cn("floating-nav-quick-label", showQuickActionsMenu ? "inline" : "hidden")}>Maratón</span>
-            </button>
+            {/* Maratón (oculto en Películas) */}
+            {!isMoviesSection && (
+                <button
+                    type="button"
+                    onClick={handleToggleMarathon}
+                    aria-label={marathonMode ? "Desactivar Maratón" : "Activar Maratón"}
+                    aria-pressed={marathonMode}
+                    title={marathonMode ? "Maratón activado: salta intros y créditos" : "Maratón desactivado"}
+                    className={cn(
+                        quickActionBaseClass,
+                        "flex items-center cursor-pointer motion-safe:active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent",
+                        "[transition:background-color_var(--duration-quick)_var(--ease-smooth-out),border-color_var(--duration-quick)_var(--ease-smooth-out),color_var(--duration-quick)_var(--ease-smooth-out),box-shadow_var(--duration-quick)_var(--ease-smooth-out),transform_var(--duration-quick)_var(--ease-out)]",
+                        marathonMode
+                            ? "bg-[var(--control-selected-bg,hsl(var(--brand-accent)/0.2))] text-brand-accent-readable border border-[var(--control-selected-border,hsl(var(--brand-accent)/0.4))]"
+                            : "text-on-surface-variant border border-transparent [@media(hover:hover)_and_(pointer:fine)]:hover:text-on-surface [@media(hover:hover)_and_(pointer:fine)]:hover:bg-white/10"
+                    )}
+                >
+                    <IconNavigationRocket className="w-4 h-4 shrink-0" />
+                    <span className={cn("floating-nav-quick-label", showQuickActionsMenu ? "inline" : "hidden")}>Maratón</span>
+                </button>
+            )}
 
             {/* Sorpréndeme: algo al azar en modo maratón */}
             <button
                 type="button"
                 onClick={handleOpenRandom}
+                onPointerEnter={preloadRandomPlayDialog}
+                onFocus={preloadRandomPlayDialog}
                 aria-label="Sorpréndeme"
                 title="Sorpréndeme: algo al azar en modo maratón"
                 className={cn(
@@ -261,8 +347,8 @@ export function FloatingPillNav() {
                                 className="w-5 h-5 object-contain"
                             />
                             {isWide && (
-                                <span className="font-display font-semibold tracking-wider text-xs text-[var(--minimal-text-1)]">
-                                    KAMEHOUSE
+                                <span className="font-display font-semibold text-sm text-[var(--minimal-text-1)]">
+                                    KameHouse
                                 </span>
                             )}
                         </Link>
@@ -275,7 +361,7 @@ export function FloatingPillNav() {
                         aria-hidden={isSearchExpanded ? "true" : undefined}
                         inert={isSearchExpanded ? true : undefined}
                         className={cn(
-                            "flex items-center gap-1 sm:gap-1.5 transition-opacity duration-150",
+                            "flex items-center gap-1 sm:gap-1.5 transition-opacity duration-quick ease-out-strong",
                             isSearchExpanded && "opacity-0 pointer-events-none"
                         )}
                     >
@@ -327,7 +413,7 @@ export function FloatingPillNav() {
                             <span className="shrink-0"><IconNavigationLayers className="w-3.5 h-3.5" /></span>
                             <span>Mi Lista</span>
                             {playlistQueueLength > 0 && (
-                                <span aria-hidden="true" className="text-3xs font-black font-mono tabular-nums px-1.5 py-px rounded-full min-w-[17px] inline-flex items-center justify-center text-center bg-brand-accent text-on-primary">
+                                <span aria-hidden="true" className="floating-nav-queue-badge text-3xs font-black font-mono tabular-nums px-1.5 py-px rounded-full min-w-[17px] inline-flex items-center justify-center text-center bg-brand-accent text-on-primary">
                                     <ElasticCounter value={playlistQueueLength} />
                                 </span>
                             )}
@@ -338,30 +424,16 @@ export function FloatingPillNav() {
                     <div role="group" aria-label="Búsqueda y ajustes" className="floating-nav-strip-tools flex items-center gap-1 sm:gap-1.5 shrink-0">
                         <ExpandableSearch onExpandedChange={setIsSearchExpanded} />
 
-                        <Popover
+                        <QuickActionsMenuTrigger
                             open={quickActionsOpen}
+                            hasOpened={quickActionsLoaded}
                             onOpenChange={setQuickActionsOpen}
-                            modal={false}
-                            align="end"
-                            aria-label="Acciones rápidas"
-                            className="floating-nav-quick-menu w-60 max-w-[calc(100vw-2rem)] p-1.5"
-                            onOpenAutoFocus={(event) => {
-                                event.preventDefault()
-                                quickActionsRef.current?.querySelector<HTMLButtonElement>("button")?.focus()
-                            }}
-                            trigger={
-                                <button
-                                    type="button"
-                                    aria-label="Acciones rápidas"
-                                    title="Acciones rápidas"
-                                    className="flex items-center justify-center min-h-[44px] min-w-[44px] px-2 rounded-xl text-xs text-[var(--minimal-text-2)] hover:text-[var(--minimal-text-hi)] hover:bg-[var(--minimal-fill-1)] cursor-pointer motion-safe:active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent transition-colors"
-                                >
-                                    <IconUiMoreHorizontal className="w-4 h-4" />
-                                </button>
-                            }
+                            onActivate={handleActivateQuickActions}
+                            onOpenAutoFocus={handleQuickActionsAutoFocus}
+                            triggerClassName="flex items-center justify-center min-h-[44px] min-w-[44px] px-2 rounded-xl text-xs text-[var(--minimal-text-2)] hover:text-[var(--minimal-text-hi)] hover:bg-[var(--minimal-fill-1)] cursor-pointer motion-safe:active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent transition-colors"
                         >
                             {quickActions}
-                        </Popover>
+                        </QuickActionsMenuTrigger>
 
                         <Link
                             to="/settings"
@@ -543,25 +615,16 @@ export function FloatingPillNav() {
                     <ExpandableSearch />
 
                     {showQuickActionsMenu && (
-                        <Popover
+                        <QuickActionsMenuTrigger
                             open={quickActionsOpen}
+                            hasOpened={quickActionsLoaded}
                             onOpenChange={setQuickActionsOpen}
-                            modal={false}
-                            align="end"
-                            aria-label="Acciones rápidas"
-                            className="floating-nav-quick-menu w-60 max-w-[calc(100vw-2rem)] p-1.5"
-                            onOpenAutoFocus={(event) => {
-                                event.preventDefault()
-                                quickActionsRef.current?.querySelector<HTMLButtonElement>("button")?.focus()
-                            }}
-                            trigger={
-                                <button type="button" className={cn(NAV_ITEM_CLASS, "max-md:flex-none px-2.5")} aria-label="Acciones rápidas" title="Acciones rápidas">
-                                    <IconUiMoreHorizontal className="w-4 h-4" />
-                                </button>
-                            }
+                            onActivate={handleActivateQuickActions}
+                            onOpenAutoFocus={handleQuickActionsAutoFocus}
+                            triggerClassName={cn(NAV_ITEM_CLASS, "max-md:flex-none px-2.5")}
                         >
                             {quickActions}
-                        </Popover>
+                        </QuickActionsMenuTrigger>
                     )}
 
                     {/* Configuración (Administración vive dentro de Ajustes).

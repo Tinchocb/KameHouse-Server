@@ -14,7 +14,7 @@ export const FULL_FRAME_BOUNDS: NormalizedBounds = {
     bottom: 1,
 }
 
-export interface VideoAspectLayout {
+interface VideoAspectLayout {
     stageWidth: number
     stageHeight: number
     videoWidth: number
@@ -24,7 +24,7 @@ export interface VideoAspectLayout {
     objectFit: "contain" | "cover" | "fill"
 }
 
-export interface ComputeVideoAspectLayoutParams {
+interface ComputeVideoAspectLayoutParams {
     containerWidth: number
     containerHeight: number
     intrinsicWidth: number

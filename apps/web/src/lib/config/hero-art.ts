@@ -44,6 +44,8 @@ export interface HeroArt {
     safeTop?: number
     /** Ancho/alto real si no es 16:9 (póster de último recurso: 2/3). */
     aspect?: number
+    /** Anchos disponibles cuando es un backdrop local con cortes responsive en `/backdrops/`. */
+    widths?: readonly number[]
     /**
      * `false`: en modo `right` el relleno de la izquierda no toma los colores del
      * borde izquierdo (queda la imagen en `cover` muy desenfocada). Para arte cuyo
@@ -68,9 +70,12 @@ const DEFAULT_SAFE_TOP = 10
 /** Proporción del arte de hero (siempre 16:9, ver cabecera). */
 export const HERO_ART_ASPECT = 16 / 9
 
+const DEFAULT_LOCAL_BACKDROP_WIDTHS = [640, 1280, 1920] as const
+
 const local = (id: string, art: Omit<HeroArt, "src" | "lowRes">): HeroArt => ({
     src: `/backdrops/${id}.webp`,
     lowRes: `/backdrops/lq/${id}.webp`,
+    widths: DEFAULT_LOCAL_BACKDROP_WIDTHS,
     ...art,
 })
 
@@ -78,12 +83,12 @@ const local = (id: string, art: Omit<HeroArt, "src" | "lowRes">): HeroArt => ({
 export const SERIES_HERO_ART: Record<EraId, HeroArt> = {
     // Goku niño saltando, a la derecha del centro (pelo desde ~10%)
     db: local("db", { focal: { x: 66, y: 38 }, subject: "right", tone: "light", safeTop: 9 }),
-    // Elenco completo frente al Tenkaichi Budokai (cabezas desde ~17%)
-    dbz: local("dbz", { focal: { x: 50, y: 48 }, subject: "group", tone: "light", safeTop: 15 }),
+    // Goku, Vegeta, Gohan, Goten, Trunks y Buu sobre Shenlong en cielo azul (4K nativo)
+    dbz: local("dbz", { focal: { x: 52, y: 42 }, subject: "group", tone: "light", safeTop: 2, widths: [640, 1280, 1920, 3840] }),
     // Goku SSJ4 alcanzando la esfera, pegado al borde derecho (pelo desde el borde)
     dbgt: local("dbgt", { focal: { x: 78, y: 40 }, subject: "right", tone: "dark", safeTop: 4 }),
-    // Goku de frente sobre fondo naranja, a la derecha (punta del pelo ~3%)
-    dbkai: local("dbkai", { focal: { x: 74, y: 38 }, subject: "right", tone: "light", safeTop: 3 }),
+    // Goku con aura dorada flanqueado por Freezer, Vegeta, Gohan y Piccolo
+    dbkai: local("dbkai", { focal: { x: 56, y: 42 }, subject: "group", tone: "light", safeTop: 2 }),
     // Elenco Super sobre el mar, centrado (cabezas desde ~20%)
     dbs: local("dbs", { focal: { x: 48, y: 55 }, subject: "group", tone: "light", safeTop: 18 }),
     // Goku sobre el dragón a la derecha, castillo a la izquierda (alas desde ~12%)
@@ -321,6 +326,20 @@ export function getSeriesHeroArt(
 
     const banner = usableBanner(existingBanner, existingPoster)
     return banner ? heroArtFromUrl(banner) : null
+}
+
+const LOCAL_BACKDROP_RE = /^\/backdrops\/([\w-]+)\.webp$/
+
+/**
+ * `srcSet` responsive para backdrops locales curados (`640w`, `1280w`, `1920w` y `3840w` en 4K).
+ */
+export function getLocalBackdropSrcSet(art: Pick<HeroArt, "src" | "widths">): string | undefined {
+    const match = art.src.match(LOCAL_BACKDROP_RE)
+    if (!match || !art.widths?.length) return undefined
+    const id = match[1]
+    return art.widths
+        .map((w) => (w === 1920 ? `/backdrops/${id}.webp 1920w` : `/backdrops/${w}/${id}.webp ${w}w`))
+        .join(", ")
 }
 
 /** Atajos por URL para quien solo necesita la imagen (cards, backdrop global). */

@@ -21,14 +21,19 @@ export function LibraryStep({
     onAdd,
     onRemove,
     onChooseDrive,
+    onImportBundle,
+    isImportingBundle = false,
 }: {
     paths: string[]
     onChooseDrive: () => void
+    onImportBundle?: (file: File) => void
+    isImportingBundle?: boolean
     onAdd: (path: string) => void
     onRemove: (path: string) => void
 }) {
     const [draft, setDraft] = React.useState("")
     const [isPicking, setIsPicking] = React.useState(false)
+    const bundleInputRef = React.useRef<HTMLInputElement>(null)
     const rowSpring = useSpringPreset("entrance")
     const reduceMotion = useReducedMotion()
 
@@ -156,9 +161,34 @@ export function LibraryStep({
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div>
                         <h2 className="font-semibold text-on-surface">Google Drive</h2>
-                        <p className="text-sm text-on-surface-variant">Vincula tu cuenta para reproducir los archivos de tu Drive.</p>
+                        <p className="text-sm text-on-surface-variant">Vincula tu cuenta para reproducir los archivos de tu Drive o carga un archivo de acceso.</p>
                     </div>
-                    <Button intent="secondary" size="md" className="shrink-0" onClick={onChooseDrive}>Configurar Drive</Button>
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        {onImportBundle && (
+                            <>
+                                <input
+                                    ref={bundleInputRef}
+                                    type="file"
+                                    accept=".kamehouse,.json,application/json"
+                                    onChange={(e) => {
+                                        const file = e.target.files?.[0]
+                                        e.target.value = ""
+                                        if (file) onImportBundle(file)
+                                    }}
+                                    className="hidden"
+                                />
+                                <Button
+                                    intent="secondary"
+                                    size="md"
+                                    loading={isImportingBundle}
+                                    onClick={() => bundleInputRef.current?.click()}
+                                >
+                                    Cargar archivo de acceso
+                                </Button>
+                            </>
+                        )}
+                        <Button intent="outline" size="md" onClick={onChooseDrive}>Configurar Drive</Button>
+                    </div>
                 </div>
             </StepCard>
 

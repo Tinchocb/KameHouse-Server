@@ -39,7 +39,6 @@ import {
   Image,
   ImageOff,
   Info,
-  Key,
   Layers,
   Library,
   Link,
@@ -59,7 +58,6 @@ import {
   Pause,
   Play,
   Plus,
-  Radar,
   RefreshCw,
   Repeat,
   Rocket,
@@ -154,7 +152,6 @@ export const IconUiEye = Eye;
 export const IconUiEyeOff = EyeOff;
 export const IconUiXCircle = XCircle;
 export const IconUiHelpCircle = HelpCircle;
-export const IconUiKey = Key;
 export const IconUiShield = Shield;
 export const IconStatusSparkles = Sparkles;
 export const IconStatusZap = Zap;
@@ -172,12 +169,10 @@ export const IconStatusFolderOpen = FolderOpen;
 export const IconStatusFolderPlus = FolderPlus;
 export const IconStatusArchive = Archive;
 export const IconStatusDatabase = Database;
-export const IconStatusServer = Server;
 export const IconStatusCloud = Cloud;
 export const IconStatusHdd = HardDrive;
 export const IconStatusCpu = Cpu;
 export const IconStatusMonitorPlay = MonitorPlay;
-export const IconStatusRadar = Radar;
 export const IconTimeClock = Clock;
 export const IconArrowRight = ArrowRight;
 export const IconArrowDownUp = ArrowDownUp;

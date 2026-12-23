@@ -10,7 +10,6 @@
 #   make vet          - Run go vet on all packages
 #   make test         - Run all Go tests (short mode)
 #   make race         - Run tests with race detector on concurrency-critical packages
-#   make lint         - Run golangci-lint
 #   make clean        - Remove build artifacts
 #   make tidy         - Run go mod tidy
 # ======================================================================
@@ -32,7 +31,7 @@ ifeq ($(OS),Windows_NT)
 	RM_CMD := powershell -Command "Remove-Item -Recurse -Force -ErrorAction SilentlyContinue"
 	MKDIR  := powershell -Command "New-Item -ItemType Directory -Force"
 	COPY   := powershell -Command "Copy-Item -Recurse -Force"
-	LDFLAGS := -s -w -H=windowsgui -extldflags '-static'
+	LDFLAGS := -s -w -H=windowsgui
 else
 	BINARY := $(BINARY_NAME)
 	RM_CMD := rm -rf
@@ -45,7 +44,7 @@ endif
 # Primary Targets
 # ======================================================================
 
-.PHONY: build build-server build-web dev dev-web vet test race lint clean tidy help codegen
+.PHONY: build build-server build-web dev dev-web vet test race clean tidy help codegen
 
 ## codegen: Run Go server and frontend TS codegen
 codegen:
@@ -59,7 +58,7 @@ build: build-web build-server
 ## build-server: Build the Go server binary with optimized flags
 build-server:
 	@echo "🔨 Building server..."
-	CGO_ENABLED=1 $(GO) build -o $(BINARY) -trimpath -ldflags="$(LDFLAGS)"
+	CGO_ENABLED=0 $(GO) build -o $(BINARY) -trimpath -ldflags="$(LDFLAGS)"
 	@echo "✅ Server built: $(BINARY)"
 
 ## build-web: Build the web frontend and copy to web/ directory

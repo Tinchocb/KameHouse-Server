@@ -57,6 +57,7 @@ export const SeriesEpisodesTab = React.memo(function SeriesEpisodesTab({
 }: SeriesEpisodesTabProps) {
     const isMinimalist = useIsMinimalistMode()
     const sagaSidebarRef = React.useRef<HTMLDivElement>(null)
+    const episodesColumnRef = React.useRef<HTMLDivElement>(null)
     // SAGAS EN LA MITAD: sticky centrado vertical (50vh - h/2). El guard
     // max() evita top negativo cuando el panel es más alto que el viewport.
     const [stickyTopOffset, setStickyTopOffset] = React.useState("max(1.5rem, calc(50vh - 220px))")
@@ -125,7 +126,7 @@ export const SeriesEpisodesTab = React.memo(function SeriesEpisodesTab({
                 {sagas && sagas.length > 1 && (
                     <div
                         ref={sagaSidebarRef}
-                        style={{ top: isMinimalist ? "24px" : stickyTopOffset }}
+                        style={{ top: isMinimalist ? "calc(var(--chrome-top) + 1rem)" : stickyTopOffset }}
                         className={cn(
                             "hidden lg:block shrink-0 sticky self-start z-20",
                             isMinimalist ? "w-64 xl:w-72" : "w-80 xl:w-[340px] max-h-[calc(100dvh-6rem)]"
@@ -146,7 +147,7 @@ export const SeriesEpisodesTab = React.memo(function SeriesEpisodesTab({
                     </div>
                 )}
 
-                <div className="flex-1 min-w-0 w-full">
+                <div ref={episodesColumnRef} className="flex-1 min-w-0 w-full">
                     {isMinimalist && activeSaga && (
                         <div className="pb-3.5 border-b border-white/[0.08] mb-4">
                             <h3 className="text-lg font-bold text-white tracking-tight text-balance">
@@ -162,6 +163,7 @@ export const SeriesEpisodesTab = React.memo(function SeriesEpisodesTab({
                         onPlay={onPlayByNumber}
                         onPreload={onEpisodePreload}
                         scrollElement={scrollElement}
+                        scrollTargetRef={episodesColumnRef}
                         seriesMediaId={seriesMediaId}
                         onClearSubSaga={handleClearSubSaga}
                     />

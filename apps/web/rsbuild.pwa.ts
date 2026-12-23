@@ -11,13 +11,15 @@ export const getPwaPlugin = () => {
             /\.map$/,
             /\.wasm$/,
             /\.woff$/,
+            /crash\.html$/,
             /\.(?:m4a|mp3|ogg|wav)$/,
             /^sounds\//,
             /^jassub\//,
             /LICENSE/i,
-            // Chunks pesados bajo demanda (player, hls, jassub, rutas lazy): cacheados en runtime
+            // Chunks pesados bajo demanda (player, hls, jassub, rutas lazy, CSS de tema): cacheados en runtime
             /^static\/js\/(?:hls|jassub)\./,
             /^static\/js\/async\//,
+            /^static\/css\/async\//,
             // Arte de lomos (13.39 MB): cacheado bajo demanda vía CacheFirst en runtime
             /^icons\/series-icons\//,
             // Fuentes de idioma no usadas y fallback pesado default.*.woff2 (146 KB)

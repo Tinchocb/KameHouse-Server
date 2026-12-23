@@ -1,7 +1,9 @@
 import { describe, it, expect, vi } from "vitest"
 import { render, screen, fireEvent } from "@testing-library/react"
 import { PresenceContext } from "framer-motion"
-import { LoadingErrorOverlay, SkipIntroOverlay, CenterPlayFlash, AutoSkipToastOverlay, NextEpisodeOverlay, NextEpisodeLayer, STREAM_FILE_MISSING_MSG, STREAM_DRIVE_AUTH_MSG } from "./player-overlays"
+import { LoadingErrorOverlay, SkipIntroOverlay, CenterPlayFlash, AutoSkipToastOverlay, NextEpisodeOverlay, NextEpisodeLayer, EpisodeTransitionOverlay, PlaybackEntranceOverlay, formatPlaybackEntranceMeta, STREAM_FILE_MISSING_MSG, STREAM_DRIVE_AUTH_MSG } from "./player-overlays"
+import type { EpisodeTransitionState } from "./useEpisodeTransition"
+import type { PlaybackEntranceState } from "./usePlaybackEntrance"
 
 describe("Player Overlays", () => {
     describe("LoadingErrorOverlay", () => {
@@ -33,6 +35,18 @@ describe("Player Overlays", () => {
             render(<LoadingErrorOverlay status="error" errorMsg="x" isBuffering={false} onClose={spy} />)
             fireEvent.click(screen.getByText(/VOLVER/i))
             expect(spy).toHaveBeenCalledTimes(1)
+        })
+
+        it("suppressLoading oculta el spinner de carga pero mantiene la pantalla de error", () => {
+            const { container, rerender } = render(
+                <LoadingErrorOverlay status="loading" errorMsg="" isBuffering={true} suppressLoading onClose={() => {}} />
+            )
+            expect(container.firstChild).toBeNull()
+
+            rerender(
+                <LoadingErrorOverlay status="error" errorMsg="Error fatal" isBuffering={false} suppressLoading onClose={() => {}} />
+            )
+            expect(screen.getByText("Error fatal")).toBeInTheDocument()
         })
     })
 
@@ -70,6 +84,12 @@ describe("Player Overlays", () => {
             const onSkip = vi.fn()
             render(<SkipIntroOverlay show skipMode="recap" onSkip={onSkip} />)
             fireEvent.click(screen.getByRole("button", { name: "Saltar resumen" }))
+            expect(onSkip).toHaveBeenCalledOnce()
+        })
+        it("muestra Saltar intro y resumen cuando includesMergedOpRecap es true", () => {
+            const onSkip = vi.fn()
+            render(<SkipIntroOverlay show skipMode="intro" includesMergedOpRecap onSkip={onSkip} />)
+            fireEvent.click(screen.getByRole("button", { name: "Saltar intro y resumen" }))
             expect(onSkip).toHaveBeenCalledOnce()
         })
         it("hides when show is false", () => {
@@ -113,10 +133,24 @@ describe("Player Overlays", () => {
     })
 
     describe("AutoSkipToastOverlay", () => {
+        it("muestra Intro y resumen saltados cuando showType es intro-recap", () => {
+            render(<AutoSkipToastOverlay showType="intro-recap" onUndo={() => {}} />)
+            expect(screen.getByText("Intro y resumen saltados")).toBeInTheDocument()
+            expect(screen.getByRole("button", { name: "Deshacer salto" })).toBeInTheDocument()
+        })
+
         it("un segmento saltado no dice 'Reproducción pausada'", () => {
             render(<AutoSkipToastOverlay showType="segment" onUndo={() => {}} />)
             expect(screen.getByText("Segmento saltado")).toBeInTheDocument()
             expect(screen.getByRole("button", { name: "Deshacer salto" })).toBeInTheDocument()
+        })
+
+        it("se apila sobre el botón de salto y la tarjeta de siguiente episodio sin superponerse", () => {
+            const { rerender } = render(<AutoSkipToastOverlay showType="intro" onUndo={() => {}} stackOffsetCount={1} controlsVisible />)
+            expect(screen.getByRole("status")).toHaveClass("-translate-y-[10.25rem]")
+
+            rerender(<AutoSkipToastOverlay showType="intro" onUndo={() => {}} stackOffsetCount={2} controlsVisible />)
+            expect(screen.getByRole("status")).toHaveClass("-translate-y-[14.25rem]")
         })
     })
 
@@ -159,6 +193,150 @@ describe("Player Overlays", () => {
             )
             const capa = screen.getByRole("button").parentElement as HTMLElement
             expect(capa).toHaveClass("pointer-events-auto")
+        })
+    })
+
+    describe("EpisodeTransitionOverlay", () => {
+        const idle: EpisodeTransitionState = {
+            phase: "idle",
+            kind: null,
+            exitDurationMs: 0,
+            enterDurationMs: 0,
+            showLoadingIndicator: false,
+        }
+
+        it("no renderiza nada en estado idle", () => {
+            const { container } = render(<EpisodeTransitionOverlay transition={idle} />)
+            expect(container.firstChild).toBeNull()
+        })
+
+        it("en exiting renderiza el velo oscuro sin página intermedia ni botones", () => {
+            const { container } = render(
+                <EpisodeTransitionOverlay
+                    transition={{
+                        ...idle,
+                        phase: "exiting",
+                        kind: "next-episode",
+                        exitDurationMs: 380,
+                        enterDurationMs: 520,
+                    }}
+                />
+            )
+            const veil = container.querySelector('[data-episode-transition="exiting"][data-transition-kind="next-episode"]')
+            expect(veil).toBeInTheDocument()
+            expect(veil).toHaveClass("pointer-events-none")
+            expect(screen.queryByText(/siguiente/i)).not.toBeInTheDocument()
+            expect(screen.queryByRole("button")).not.toBeInTheDocument()
+        })
+
+        it("muestra solo un spinner discreto si loading tarda y showLoadingIndicator es true", () => {
+            const loadingState: EpisodeTransitionState = {
+                ...idle,
+                phase: "loading",
+                kind: "next-episode",
+                exitDurationMs: 380,
+                enterDurationMs: 520,
+                showLoadingIndicator: false,
+            }
+            const { rerender } = render(<EpisodeTransitionOverlay transition={loadingState} />)
+            expect(screen.queryByLabelText("Cargando episodio…")).not.toBeInTheDocument()
+
+            rerender(<EpisodeTransitionOverlay transition={{ ...loadingState, showLoadingIndicator: true }} />)
+            expect(screen.getByLabelText("Cargando episodio…")).toBeInTheDocument()
+            expect(screen.queryByText("Cargando episodio…")).not.toBeInTheDocument()
+        })
+
+        it("en entering marca el velo como inert y pointer-events-none", () => {
+            const { container } = render(
+                <EpisodeTransitionOverlay
+                    transition={{
+                        ...idle,
+                        phase: "entering",
+                        kind: "skip-outro",
+                        exitDurationMs: 240,
+                        enterDurationMs: 340,
+                    }}
+                />
+            )
+            const veil = container.querySelector('[data-episode-transition="entering"][data-transition-kind="skip-outro"]')
+            expect(veil).toBeInTheDocument()
+            expect(veil).toHaveAttribute("inert")
+            expect(veil).toHaveClass("pointer-events-none")
+            expect(screen.queryByRole("button")).not.toBeInTheDocument()
+            expect(screen.queryByText(/siguiente/i)).not.toBeInTheDocument()
+        })
+    })
+
+    describe("formatPlaybackEntranceMeta & PlaybackEntranceOverlay", () => {
+        const baseEntrance: PlaybackEntranceState = {
+            phase: "loading",
+            showLoadingIndicator: false,
+            revealDurationMs: 420,
+        }
+
+        it("formatea película correctamente", () => {
+            expect(formatPlaybackEntranceMeta({
+                title: "Dragon Ball Super: Broly",
+                episodeLabel: "Broly.mkv",
+                episodeNumber: 1,
+                mediaFormat: "MOVIE",
+            })).toEqual({
+                eyebrow: "Película",
+                heading: "Dragon Ball Super: Broly",
+                subtitle: null,
+            })
+        })
+
+        it("formatea episodio con título propio", () => {
+            expect(formatPlaybackEntranceMeta({
+                title: "Dragon Ball Z",
+                episodeLabel: "El secreto de Gohan",
+                episodeNumber: 1,
+            })).toEqual({
+                eyebrow: "Dragon Ball Z · Episodio 1",
+                heading: "El secreto de Gohan",
+                subtitle: null,
+            })
+        })
+
+        it("ignora nombre de archivo .mkv como título de episodio y muestra Episodio N", () => {
+            expect(formatPlaybackEntranceMeta({
+                title: "Dragon Ball",
+                episodeLabel: "Dragon.Ball.E05.1080p.mkv",
+                episodeNumber: 5,
+                momentTitle: "Torneo de las Artes Marciales",
+            })).toEqual({
+                eyebrow: "Dragon Ball",
+                heading: "Episodio 5",
+                subtitle: "Torneo de las Artes Marciales",
+            })
+        })
+
+        it("marca inert y pointer-events-none en fase revealing y retorna null en done", () => {
+            const { container, rerender } = render(
+                <PlaybackEntranceOverlay
+                    entrance={{ ...baseEntrance, phase: "revealing" }}
+                    title="Dragon Ball Z"
+                    episodeLabel="Un guerrero misterioso"
+                    episodeNumber={1}
+                />
+            )
+            const veil = container.querySelector('[data-playback-entrance="revealing"]')
+            expect(veil).toBeInTheDocument()
+            expect(veil).toHaveAttribute("inert")
+            expect(veil).toHaveClass("pointer-events-none")
+            expect(screen.getByText("Dragon Ball Z · Episodio 1")).toBeInTheDocument()
+            expect(screen.getByText("Un guerrero misterioso")).toBeInTheDocument()
+
+            rerender(
+                <PlaybackEntranceOverlay
+                    entrance={{ ...baseEntrance, phase: "done" }}
+                    title="Dragon Ball Z"
+                    episodeLabel="Un guerrero misterioso"
+                    episodeNumber={1}
+                />
+            )
+            expect(container.firstChild).toBeNull()
         })
     })
 })

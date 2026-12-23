@@ -7,6 +7,8 @@ import (
 	"kamehouse/internal/util/ffmpegutil"
 	"kamehouse/internal/util/filecache"
 	"mime"
+	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -125,19 +127,24 @@ type Chapter struct {
 	Type string `json:"type"`
 }
 
+var (
+	chapterOpRe = regexp.MustCompile(`(?i)(^|[^\pL\d])op\d*([^\pL\d]|$)`)
+	chapterEdRe = regexp.MustCompile(`(?i)(^|[^\pL\d])ed\d*([^\pL\d]|$)`)
+)
+
 func ClassifyChapterName(name string) string {
-	lower := strings.ToLower(name)
-	if strings.Contains(lower, "opening") || strings.Contains(lower, " op ") || strings.HasPrefix(lower, "op ") || strings.HasSuffix(lower, " op") || lower == "op" || strings.Contains(lower, "intro") {
+	lower := strings.ToLower(strings.TrimSpace(name))
+	if strings.Contains(lower, "prologue") || strings.Contains(lower, "recap") || strings.Contains(lower, "prólogo") || strings.Contains(lower, "prologo") || strings.Contains(lower, "resumen") || strings.Contains(lower, "anteriormente") || strings.Contains(lower, "previously") || strings.Contains(lower, "cold open") {
+		return "prologue"
+	}
+	if strings.Contains(lower, "opening") || strings.Contains(lower, "intro") || strings.Contains(lower, "apertura") || strings.Contains(lower, "cabecera") || chapterOpRe.MatchString(lower) {
 		return "opening"
 	}
-	if strings.Contains(lower, "ending") || strings.Contains(lower, " ed ") || strings.HasPrefix(lower, "ed ") || strings.HasSuffix(lower, " ed") || lower == "ed" || strings.Contains(lower, "outro") || strings.Contains(lower, "credits") {
+	if strings.Contains(lower, "ending") || strings.Contains(lower, "outro") || strings.Contains(lower, "credits") || strings.Contains(lower, "créditos") || strings.Contains(lower, "creditos") || strings.Contains(lower, "cierre") || chapterEdRe.MatchString(lower) {
 		return "ending"
 	}
-	if strings.Contains(lower, "preview") || strings.Contains(lower, "avance") || strings.Contains(lower, "proximo") || strings.Contains(lower, "próximo") {
+	if strings.Contains(lower, "preview") || strings.Contains(lower, "avance") || strings.Contains(lower, "adelanto") || strings.Contains(lower, "proximo") || strings.Contains(lower, "próximo") || strings.Contains(lower, "next episode") || strings.Contains(lower, "next time") {
 		return "preview"
-	}
-	if strings.Contains(lower, "prologue") || strings.Contains(lower, "recap") || strings.Contains(lower, "prólogo") || strings.Contains(lower, "resumen") {
-		return "prologue"
 	}
 	return "general"
 }
@@ -212,6 +219,7 @@ func (e *MediaInfoExtractor) GetInfoContext(ctx context.Context, ffprobePath, pa
 		e.logger.Debug().Str("hash", hash).Msg("mediastream: Media information cache HIT [MediaInfoExtractor]")
 		mi = cloneMediaInfo(mi)
 		repairLegacyHevcMime(mi)
+		repairCachedChapters(mi)
 		return mi, nil
 	}
 
@@ -282,6 +290,7 @@ func (e *MediaInfoExtractor) GetInfoContext(ctx context.Context, ffprobePath, pa
 		}
 		mi = cloneMediaInfo(res.Val.(*MediaInfo))
 		repairLegacyHevcMime(mi)
+		repairCachedChapters(mi)
 		return mi, nil
 	case <-ctx.Done():
 		return nil, ctx.Err()
@@ -406,16 +415,8 @@ func FfprobeGetInfoContext(ctx context.Context, ffprobePath, path, hash string) 
 		return true
 	})
 
-	// Get chapters
-	mi.Chapters = lo.Map(data.Chapters, func(chapter *ffprobe.Chapter, _ int) Chapter {
-		titleName := chapter.Title()
-		return Chapter{
-			StartTime: float32(chapter.StartTimeSeconds),
-			EndTime:   float32(chapter.EndTimeSeconds),
-			Name:      titleName,
-			Type:      ClassifyChapterName(titleName),
-		}
-	})
+	// Get chapters (sort chronologically before inferring missing end times)
+	mi.Chapters = normalizeFfprobeChapters(data.Chapters, mi.Duration)
 
 	// Get fonts
 	mi.Fonts = streamToMap(data.Streams, ffprobe.StreamAttachment, func(stream *ffprobe.Stream, i uint32) string {
@@ -484,6 +485,76 @@ func repairLegacyHevcMime(mi *MediaInfo) {
 	for i := range mi.Videos {
 		fix(&mi.Videos[i])
 	}
+}
+
+const (
+	minChapterDurationSec   float32 = 1.0
+	duplicateStartEpsilon   float32 = 0.05
+	cachedStubStartEpsilon  float32 = 0.5
+	fullEpisodeChapterRatio float32 = 0.95
+)
+
+// repairCachedChapters sanitizes chapters loaded from the 30-day MediaInfo cache:
+//   - drops degenerate stubs shorter than 1s (e.g. 0..0.03s 'Intro' on DBS E111/E112),
+//   - drops corrupt full-episode duplicate-start stubs (>=95% of duration when another
+//     non-full-episode chapter starts near the same timestamp, e.g. DBS E110 and DBZ Kai
+//     E001/E003/E013-E015),
+//   - re-classifies chapter types so legacy cached entries (e.g. 'Adelanto' stored as
+//     'general') immediately get their current semantic type ('preview').
+func repairCachedChapters(mi *MediaInfo) {
+	if mi == nil || len(mi.Chapters) == 0 {
+		return
+	}
+	refDuration := mi.Duration
+	if refDuration <= 0 {
+		for _, ch := range mi.Chapters {
+			if ch.EndTime > refDuration {
+				refDuration = ch.EndTime
+			}
+		}
+	}
+
+	valid := make([]Chapter, 0, len(mi.Chapters))
+	for _, ch := range mi.Chapters {
+		if refDuration > 0 && ch.EndTime-ch.StartTime < minChapterDurationSec {
+			continue
+		}
+		ch.Type = ClassifyChapterName(ch.Name)
+		valid = append(valid, ch)
+	}
+
+	if refDuration > 0 && len(valid) > 1 {
+		minFullSpan := refDuration * fullEpisodeChapterRatio
+		cleaned := make([]Chapter, 0, len(valid))
+		for i, ch := range valid {
+			if ch.EndTime-ch.StartTime >= minFullSpan {
+				hasShorterTwin := false
+				for j, other := range valid {
+					if i == j {
+						continue
+					}
+					if other.EndTime-other.StartTime >= minFullSpan {
+						continue
+					}
+					diff := other.StartTime - ch.StartTime
+					if diff < 0 {
+						diff = -diff
+					}
+					if diff <= cachedStubStartEpsilon {
+						hasShorterTwin = true
+						break
+					}
+				}
+				if hasShorterTwin {
+					continue
+				}
+			}
+			cleaned = append(cleaned, ch)
+		}
+		valid = cleaned
+	}
+
+	mi.Chapters = valid
 }
 
 func nullIfZero[T comparable](v T) *T {
@@ -631,6 +702,57 @@ func streamToMimeCodec(stream *ffprobe.Stream) *string {
 	default:
 		return nil
 	}
+}
+
+func normalizeFfprobeChapters(raw []*ffprobe.Chapter, duration float32) []Chapter {
+	sortedChapters := make([]*ffprobe.Chapter, 0, len(raw))
+	for _, ch := range raw {
+		if ch != nil {
+			sortedChapters = append(sortedChapters, ch)
+		}
+	}
+	sort.SliceStable(sortedChapters, func(i, j int) bool {
+		return sortedChapters[i].StartTimeSeconds < sortedChapters[j].StartTimeSeconds
+	})
+	chapters := make([]Chapter, 0, len(sortedChapters))
+	for idx, chapter := range sortedChapters {
+		titleName := chapter.Title()
+		startTime := float32(chapter.StartTimeSeconds)
+		if startTime < 0 {
+			startTime = 0
+		}
+		endTime := float32(chapter.EndTimeSeconds)
+		if endTime <= startTime {
+			if idx+1 < len(sortedChapters) {
+				nextStart := float32(sortedChapters[idx+1].StartTimeSeconds)
+				if nextStart < 0 {
+					nextStart = 0
+				}
+				if nextStart <= startTime+duplicateStartEpsilon {
+					// Duplicate-start stub (e.g. 0..0 'Intro' before 0..84.62 'OP 02'):
+					// keep degenerate so it is dropped below instead of expanding to duration.
+					endTime = startTime
+				} else {
+					endTime = nextStart
+				}
+			} else if duration > startTime {
+				endTime = duration
+			}
+		}
+		if duration > startTime && endTime > duration {
+			endTime = duration
+		}
+		if endTime-startTime < minChapterDurationSec {
+			continue
+		}
+		chapters = append(chapters, Chapter{
+			StartTime: startTime,
+			EndTime:   endTime,
+			Name:      titleName,
+			Type:      ClassifyChapterName(titleName),
+		})
+	}
+	return chapters
 }
 
 func heightToQuality(height uint32) Quality {

@@ -50,7 +50,7 @@ var (
 )
 
 func thumbnailGenConcurrency() int {
-	return min(max(runtime.NumCPU()/2, 2), 4)
+	return min(max(runtime.GOMAXPROCS(0)/2, 2), 4)
 }
 
 // isLexicallyUnder reports whether path is inside dir by path syntax alone,

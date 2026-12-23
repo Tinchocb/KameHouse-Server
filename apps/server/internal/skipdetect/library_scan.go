@@ -19,7 +19,7 @@ const batchMediaID = -1
 
 // perSeriesScanTimeout acota cada serie dentro del batch: una serie trabada
 // (archivos en disco lento, ffmpeg colgado) no debe matar el batch entero.
-const perSeriesScanTimeout = 30 * time.Minute
+const perSeriesScanTimeout = 45 * time.Minute
 
 type librarySeries struct {
 	MediaID int

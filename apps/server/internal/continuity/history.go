@@ -12,7 +12,16 @@ const (
 	MaxWatchHistoryItems   = 100
 	IgnoreRatioThreshold   = 0.9
 	WatchHistoryBucketName = "watch_history"
+	completionCooldownTTL  = 15 * time.Second
 )
+
+func isCompletedWatchItem(item *WatchHistoryItem) bool {
+	return item != nil && item.Duration > 0 && (item.CurrentTime/item.Duration) >= IgnoreRatioThreshold
+}
+
+func isFullCompletionBeat(currentTime, duration float64) bool {
+	return duration > 0 && currentTime >= duration-0.5
+}
 
 type (
 	// WatchHistory is a map of WatchHistoryItem.
@@ -63,11 +72,18 @@ func (m *Manager) ensureLoaded() {
 	m.loadOnce.Do(func() {
 		m.mediaLatestIndex = make(map[int]*WatchHistoryItem)
 		m.historyItemIndex = make(map[string]*WatchHistoryItem)
+		if m.completedCooldown == nil {
+			m.completedCooldown = make(map[string]time.Time)
+		}
 		if m.fileCacher != nil && m.watchHistoryFileCacheBucket != nil {
 			items, err := filecache.GetAll[*WatchHistoryItem](m.fileCacher, *m.watchHistoryFileCacheBucket)
 			if err == nil {
 				for key, item := range items {
 					if item == nil {
+						continue
+					}
+					if isCompletedWatchItem(item) {
+						_ = m.fileCacher.Delete(*m.watchHistoryFileCacheBucket, key)
 						continue
 					}
 					m.historyItemIndex[key] = item
@@ -90,7 +106,7 @@ func (m *Manager) GetWatchHistory() WatchHistory {
 
 	ret := make(WatchHistory, len(m.mediaLatestIndex))
 	for k, v := range m.mediaLatestIndex {
-		if v != nil {
+		if v != nil && !isCompletedWatchItem(v) {
 			copyItem := *v
 			ret[k] = &copyItem
 		}
@@ -108,7 +124,7 @@ func (m *Manager) GetWatchHistoryItem(mediaID int) *WatchHistoryItemResponse {
 	defer m.mu.RUnlock()
 
 	item, ok := m.mediaLatestIndex[mediaID]
-	if ok && item != nil {
+	if ok && item != nil && !isCompletedWatchItem(item) {
 		copyItem := *item
 		return &WatchHistoryItemResponse{
 			Item:  &copyItem,
@@ -122,6 +138,17 @@ func (m *Manager) GetWatchHistoryItem(mediaID int) *WatchHistoryItemResponse {
 	}
 }
 
+func (m *Manager) recomputeMediaLatestLocked(mediaID int) {
+	delete(m.mediaLatestIndex, mediaID)
+	for _, it := range m.historyItemIndex {
+		if it != nil && it.MediaID == mediaID && !isCompletedWatchItem(it) {
+			if cur, ok := m.mediaLatestIndex[mediaID]; !ok || it.TimeUpdated.After(cur.TimeUpdated) {
+				m.mediaLatestIndex[mediaID] = it
+			}
+		}
+	}
+}
+
 // UpdateWatchHistoryItem updates the WatchHistoryItem in the file cache.
 func (m *Manager) UpdateWatchHistoryItem(opts *UpdateWatchHistoryItemOptions) (err error) {
 	defer util.HandlePanicInModuleWithError("continuity/UpdateWatchHistoryItem", &err)
@@ -130,7 +157,35 @@ func (m *Manager) UpdateWatchHistoryItem(opts *UpdateWatchHistoryItemOptions) (e
 
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if m.completedCooldown == nil {
+		m.completedCooldown = make(map[string]time.Time)
+	}
 	key := fmt.Sprintf("%d_%d", opts.MediaID, opts.EpisodeNumber)
+	now := time.Now()
+	if until, ok := m.completedCooldown[key]; ok {
+		if now.Before(until) && !isFullCompletionBeat(opts.CurrentTime, opts.Duration) {
+			// Stale lower-timestamp heartbeat arriving right after a (total, total) completion beat.
+			return nil
+		}
+		if !now.Before(until) {
+			delete(m.completedCooldown, key)
+		}
+	}
+
+	if opts.Duration > 0 && (opts.CurrentTime/opts.Duration) >= IgnoreRatioThreshold {
+		if isFullCompletionBeat(opts.CurrentTime, opts.Duration) {
+			m.completedCooldown[key] = now.Add(completionCooldownTTL)
+		}
+		delete(m.historyItemIndex, key)
+		if latest := m.mediaLatestIndex[opts.MediaID]; latest != nil && latest.EpisodeNumber == opts.EpisodeNumber {
+			m.recomputeMediaLatestLocked(opts.MediaID)
+		}
+		if m.fileCacher != nil && m.watchHistoryFileCacheBucket != nil {
+			_ = m.fileCacher.Delete(*m.watchHistoryFileCacheBucket, key)
+		}
+		return nil
+	}
+
 	added := false
 
 	// Get the current history
@@ -144,8 +199,8 @@ func (m *Manager) UpdateWatchHistoryItem(opts *UpdateWatchHistoryItemOptions) (e
 			EpisodeNumber: opts.EpisodeNumber,
 			CurrentTime:   opts.CurrentTime,
 			Duration:      opts.Duration,
-			TimeAdded:     time.Now(),
-			TimeUpdated:   time.Now(),
+			TimeAdded:     now,
+			TimeUpdated:   now,
 		}
 	} else {
 		// File-cache snapshots may be serialized after its own lock is released.
@@ -156,7 +211,7 @@ func (m *Manager) UpdateWatchHistoryItem(opts *UpdateWatchHistoryItemOptions) (e
 		i.EpisodeNumber = opts.EpisodeNumber
 		i.CurrentTime = opts.CurrentTime
 		i.Duration = opts.Duration
-		i.TimeUpdated = time.Now()
+		i.TimeUpdated = now
 	}
 
 	m.historyItemIndex[key] = i
@@ -165,9 +220,11 @@ func (m *Manager) UpdateWatchHistoryItem(opts *UpdateWatchHistoryItemOptions) (e
 	}
 
 	// Save to file cache (async debounced, never blocks playback HTTP thread)
-	err = m.fileCacher.Set(*m.watchHistoryFileCacheBucket, key, i)
-	if err != nil {
-		return fmt.Errorf("continuity: Failed to save watch history item: %w", err)
+	if m.fileCacher != nil && m.watchHistoryFileCacheBucket != nil {
+		err = m.fileCacher.Set(*m.watchHistoryFileCacheBucket, key, i)
+		if err != nil {
+			return fmt.Errorf("continuity: Failed to save watch history item: %w", err)
+		}
 	}
 
 	// If the item was added, check if we need to remove the oldest item

@@ -615,3 +615,18 @@ Cada tarea incluye criterios de aceptación y verificación. La verificación co
 ## Checkpoint P: reproductor
 - [ ] Revisión humana del informe Z1 antes de tocar `components/video/`
 - [ ] Cualquier cambio de reproductor va en un plan aparte
+
+---
+
+## Fluidez (2026-11-26)
+- **Informe completo:** [`docs/auditoria/fluidez-2026-11-26.md`](../docs/auditoria/fluidez-2026-11-26.md) (Chrome 1920×1080, 3 repeticiones a `4×` y `1×` CPU).
+- **Cambios aplicados:**
+  - `lib/helpers/images.ts`: `prewarmImages` normaliza vía `localImage` antes de deduplicar, descargar y registrar `markImageLoaded` (requests directos a `image.tmdb.org` en `/home` y `/movies`: `12` y `8` → `0`).
+  - `components/shared/deferred-image.tsx` + `deferred-image.test.tsx`: `decoding="async"` por defecto también con `priority={true}`.
+  - `routes/movies/-components/movies-grid.tsx`: `VIRTUALIZE_FROM` subido de `12` a `60` y `priority={false}` en tarjetas bajo el hero (`4×` scroll en `/movies`: `65.5` → `99.6` FPS, `% > 33.4 ms` `10.7%` → `3.3%`, Long Tasks `12` → `1`, `decoding="sync"` `8` → `0`).
+  - `components/ui/spotlight/spotlight-saga-card.tsx`: retirado `backdrop-blur` anidado por tarjeta (`--surface-content` al 94%).
+- **Descartados por medición:** `<LiquidGlassDefs />` ya estaba comentado en `__root.tsx` (`liquidReadyCount: 0`); `prewarmVideoPlayer()` ya corre vía `queueIdlePreload`.
+- **Ronda 2:**
+  - `components/ui/kinetics/icon-swap.tsx` + `elastic-counter.tsx`: render estático sin montar `AnimatePresence` hasta el primer cambio de estado/valor.
+  - `routes/series/$seriesId/-components/episode-virtual-list.tsx`: `ResizeObserver` coalescido con `rAF` omitiendo `getBoundingClientRect()` cuando el cambio de alto proviene solo del virtualizador (`LIST_OVERSCAN` mantenido en `16`; se probó `6` y se descartó por regresión en scroll a `4×`).
+  - `hooks/use-image-palette.ts` + `use-image-palette.test.ts`: `React.startTransition` en actualizaciones y `queueIdlePreload` (prioridad 3) en `usePosterPalette`.

@@ -1,6 +1,7 @@
 import { SegmentedControl } from "@/components/ui/segmented-control"
 import { NAV_DENSITY_OPTIONS, type NavDensity } from "@/lib/nav-compact"
-import { useUIStore } from "@/lib/store"
+import { useUIStore } from "@/lib/stores/ui-store"
+import { useIsMinimalistMode } from "@/lib/theme/use-classic-mode"
 
 const DESCRIPTIONS: Record<NavDensity, string> = {
     auto: "Muestra solo los íconos al bajar la página y vuelve a mostrar los nombres al subir o al pasar el puntero.",
@@ -16,18 +17,27 @@ const DESCRIPTIONS: Record<NavDensity, string> = {
 export function NavDensitySetting() {
     const density = useUIStore((s) => s.navDensity)
     const setNavDensity = useUIStore((s) => s.setNavDensity)
+    const isMinimalist = useIsMinimalistMode()
+
+    const options = isMinimalist
+        ? NAV_DENSITY_OPTIONS.map((opt) => ({ ...opt, disabled: true }))
+        : NAV_DENSITY_OPTIONS
 
     return (
         <div className="flex flex-col gap-2 px-4 sm:px-5 py-3 sm:py-3.5">
             <div className="space-y-0.5">
                 <p className="text-xs font-bold text-on-surface leading-snug">Barra de navegación</p>
-                <p className="text-2xs text-label-2 leading-normal font-medium">{DESCRIPTIONS[density]}</p>
+                <p className="text-2xs text-label-2 leading-normal font-medium">
+                    {isMinimalist
+                        ? "Fijo en Minimalista: franja superior siempre visible con nombres en escritorio."
+                        : DESCRIPTIONS[density]}
+                </p>
             </div>
             <SegmentedControl<NavDensity>
                 aria-label="Barra de navegación"
                 layoutId="settings-nav-density"
-                options={NAV_DENSITY_OPTIONS}
-                value={density}
+                options={options}
+                value={isMinimalist ? "expanded" : density}
                 onChange={setNavDensity}
                 surface="inset"
                 labelStyle="sentence"

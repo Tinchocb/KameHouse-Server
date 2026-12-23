@@ -1,0 +1,957 @@
+<!doctype html>
+<html lang="es" class="dark" data-mode="era" data-theme="era-dbz" data-surface="liquid">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="dark" />
+  <title>KameHouse · Propuesta de Mejoras de Diseño (Antes vs. Después)</title>
+  <style>
+    @font-face {
+      font-family: "Google Sans Flex";
+      font-style: normal;
+      font-weight: 100 900;
+      font-display: swap;
+      src: url("../../../apps/web/public/fonts/google-sans-flex-latin.woff2") format("woff2");
+    }
+    @font-face {
+      font-family: "Google Sans Flex";
+      font-style: normal;
+      font-weight: 100 900;
+      font-display: swap;
+      src: url("../../../apps/web/public/fonts/google-sans-flex-latin-ext.woff2") format("woff2");
+    }
+
+    :root {
+      --font-sans: "Google Sans Flex", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+      --font-mono: "Space Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --font-kanji: "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif;
+
+      --elev-0: #08080A;
+      --elev-1: #101014;
+      --elev-2: #18181E;
+      --elev-3: #22222A;
+      --sep: rgba(255, 255, 255, 0.08);
+      --label-1: #F5F5F7;
+      --label-2: #B8B8B8;
+      --label-3: rgba(245, 245, 247, 0.62);
+      --on-primary: #0A0A0B;
+
+      --accent: #FBBF24;
+      --sec: #5486E7;
+      --tint: #2589BF;
+      --badge-text: #FDE68A;
+      --backdrop-img: url("../../../apps/web/public/backdrops/dbz.webp");
+      --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+
+      --blur-nav: blur(14px) saturate(135%);
+      --blur-panel: blur(24px) saturate(145%);
+      --nav-bg:
+        linear-gradient(132deg, rgba(245,245,247,0.12), rgba(245,245,247,0.025) 26%, transparent 52%, rgba(245,245,247,0.08)),
+        linear-gradient(180deg, rgba(16,16,20,0.50), rgba(16,16,20,0.86) 34%, rgba(16,16,20,0.86) 70%, rgba(16,16,20,0.56));
+      --panel-bg: linear-gradient(155deg, rgba(16,16,20,0.78), rgba(24,24,30,0.88));
+      --bezel:
+        inset 0 1px 0 0 rgba(255,255,255,0.16),
+        inset 0 -1px 0 0 rgba(0,0,0,0.65),
+        0 0 0 1px rgba(0,0,0,0.85),
+        0 18px 40px -16px rgba(0,0,0,0.76);
+      --rim-top: color-mix(in srgb, var(--accent) 22%, rgba(255,255,255,0.36));
+    }
+
+    [data-theme="era-universe"] { --accent: #9872DD; --sec: #CE6291; --tint: #896FBE; --badge-text: #C4B5FD; --backdrop-img: url("../../../apps/web/public/backdrops/dbz.webp"); }
+    [data-theme="era-db"] { --accent: #F97316; --sec: #4687DC; --tint: #BA6826; --badge-text: #FDBA74; --backdrop-img: url("../../../apps/web/public/backdrops/db.webp"); }
+    [data-theme="era-dbz"] { --accent: #FBBF24; --sec: #5486E7; --tint: #2589BF; --badge-text: #FDE68A; --backdrop-img: url("../../../apps/web/public/backdrops/dbz.webp"); }
+    [data-theme="era-dbgt"] { --accent: #F43F5E; --sec: #9271E4; --tint: #C5586A; --badge-text: #FDA4AF; --backdrop-img: url("../../../apps/web/public/backdrops/dbgt.webp"); }
+    [data-theme="era-dbkai"] { --accent: #10B981; --sec: #E8843A; --tint: #19966E; --badge-text: #6EE7B7; --backdrop-img: url("../../../apps/web/public/backdrops/dbkai.webp"); }
+    [data-theme="era-dbs"] { --accent: #3D84F8; --sec: #9769FF; --tint: #6277D9; --badge-text: #93C5FD; --backdrop-img: url("../../../apps/web/public/backdrops/dbs.webp"); }
+    [data-theme="era-daima"] { --accent: #AE5CFE; --sec: #D59A45; --tint: #B659A2; --badge-text: #D8B4FE; --backdrop-img: url("../../../apps/web/public/backdrops/dbdaima.webp"); }
+    [data-theme="era-black"] { --elev-0: #000000; --accent: #F5F5F7; --sec: #A1A1AA; --tint: #101014; --badge-text: #F5F5F7; --backdrop-img: url("../../../apps/web/public/backdrops/dbz.webp"); }
+
+    [data-surface="frosted"] {
+      --nav-bg: rgba(18, 18, 22, 0.84);
+      --blur-nav: blur(18px) saturate(145%);
+    }
+    [data-surface="flat"], [data-mode="minimalist"] {
+      --elev-0: #000000;
+      --blur-nav: none;
+      --blur-panel: none;
+      --nav-bg: #141418;
+      --panel-bg: #101014;
+      --rim-top: rgba(255,255,255,0.10);
+      --bezel: 0 2px 8px rgba(0,0,0,0.4);
+    }
+    [data-mode="minimalist"] {
+      --elev-0: #09090B;
+      --accent: #F5F5F7;
+      --sec: #A1A1AA;
+      --badge-text: #F5F5F7;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; background: #050507; color: var(--label-1); font-family: var(--font-sans); font-size: 14px; -webkit-font-smoothing: antialiased; }
+    button { font: inherit; color: inherit; background: none; border: none; padding: 0; cursor: pointer; }
+    button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    img { display: block; max-width: 100%; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+
+    /* Barra superior del estudio comparativo */
+    .studio-bar {
+      position: sticky; top: 0; z-index: 60;
+      background: rgba(12, 12, 16, 0.92);
+      backdrop-filter: blur(16px);
+      border-bottom: 1px solid rgba(255,255,255,0.09);
+      padding: 12px 20px;
+    }
+    .studio-inner { max-width: 1520px; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+    .chip-group { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.09); border-radius: 999px; padding: 3px; }
+    .chip { padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--label-2); transition: background-color 150ms, color 150ms; }
+    .chip:hover { color: var(--label-1); }
+    .chip.is-active { background: var(--accent); color: var(--on-primary); }
+
+    .stage-wrap { max-width: 1520px; margin: 20px auto 40px; padding: 0 20px; display: grid; gap: 18px; }
+    .stage-wrap.is-split { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    @media (max-width: 1180px) { .stage-wrap.is-split { grid-template-columns: 1fr; } }
+
+    .pane-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; padding: 0 4px; }
+    .pane-title { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; }
+    .dot-err { width: 9px; height: 9px; border-radius: 999px; background: #F87171; }
+    .dot-ok { width: 9px; height: 9px; border-radius: 999px; background: #4ADE80; }
+    .pane-file { font-family: var(--font-mono); font-size: 11px; color: var(--label-3); }
+
+    .kh-frame {
+      position: relative; overflow: hidden; border-radius: 22px;
+      background: var(--elev-0); border: 1px solid rgba(255,255,255,0.11);
+      box-shadow: 0 24px 60px -20px rgba(0,0,0,0.9);
+      min-height: 540px;
+    }
+    .kh-frame.is-after { border-color: color-mix(in srgb, var(--accent) 38%, rgba(255,255,255,0.14)); }
+
+    .era-ambient {
+      position: absolute; inset: 0; pointer-events: none;
+      background:
+        radial-gradient(80% 55% at 55% -5%, color-mix(in srgb, var(--accent) 11%, transparent), transparent 65%),
+        radial-gradient(65% 45% at 88% 12%, color-mix(in srgb, var(--sec) 7%, transparent), transparent 60%);
+    }
+    [data-mode="minimalist"] .era-ambient, [data-theme="era-black"] .era-ambient { background: none; }
+
+    .kh-glass {
+      background: var(--nav-bg);
+      backdrop-filter: var(--blur-nav); -webkit-backdrop-filter: var(--blur-nav);
+      border: 1px solid rgba(255,255,255,0.11); border-top-color: var(--rim-top);
+      box-shadow: var(--bezel);
+    }
+    .kh-sectionbar {
+      background: var(--panel-bg);
+      backdrop-filter: var(--blur-panel); -webkit-backdrop-filter: var(--blur-panel);
+      border: 1px solid var(--sep); border-top-color: var(--rim-top);
+      box-shadow: var(--bezel); border-radius: 18px;
+    }
+    .kh-content {
+      background: color-mix(in srgb, var(--elev-1) 92%, transparent);
+      border: 1px solid var(--sep); border-radius: 16px;
+    }
+    .kh-btn-primary {
+      display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border-radius: 999px;
+      background: var(--accent); color: var(--on-primary); font-size: 12px; font-weight: 700;
+      box-shadow: 0 8px 22px -6px color-mix(in srgb, var(--accent) 45%, transparent);
+    }
+    .kh-btn-glass {
+      display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 999px;
+      font-size: 12px; font-weight: 600; color: var(--label-1);
+    }
+    .callout {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 3px 8px; border-radius: 6px; font-family: var(--font-mono); font-size: 11px;
+      background: rgba(245, 158, 11, 0.14); color: #FCD34D; border: 1px solid rgba(245, 158, 11, 0.35);
+    }
+    [data-annotations="off"] .callout { display: none; }
+
+    .notes-grid { max-width: 1520px; margin: 0 auto 48px; padding: 0 20px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+    @media (max-width: 900px) { .notes-grid { grid-template-columns: 1fr; } }
+    .note-card { background: var(--elev-1); border: 1px solid var(--sep); border-radius: 16px; padding: 14px 16px; }
+    .note-card h3 { margin: 0 0 6px; font-size: 13px; color: var(--label-1); }
+    .note-card p { margin: 0; font-size: 12px; line-height: 1.55; color: var(--label-2); }
+  </style>
+</head>
+<body>
+  <header class="studio-bar">
+    <div class="studio-inner">
+      <div>
+        <div style="font-size:11px;font-family:var(--font-mono);color:var(--badge-text);letter-spacing:0.06em;text-transform:uppercase;">KameHouse · Auditoría Visual v6</div>
+        <h1 style="margin:2px 0 0;font-size:16px;font-weight:800;letter-spacing:-0.01em;">Propuesta de Mejoras de Diseño (Assets Reales)</h1>
+      </div>
+
+      <div class="chip-group" role="tablist" aria-label="Pantallas">
+        <button class="chip is-active" data-scr="home">1. Nav &amp; Inicio</button>
+        <button class="chip" data-scr="movies">2. Películas</button>
+        <button class="chip" data-scr="series-detail">3. Ficha Serie</button>
+        <button class="chip" data-scr="chronology">4. Cronología</button>
+        <button class="chip" data-scr="player">5. Reproductor</button>
+        <button class="chip" data-scr="settings">6. Ajustes</button>
+      </div>
+
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+        <div class="chip-group" role="group" aria-label="Comparación">
+          <button class="chip" data-view="before">Antes</button>
+          <button class="chip" data-view="after">Después</button>
+          <button class="chip is-active" data-view="split">Lado a lado</button>
+        </div>
+
+        <div class="chip-group" role="group" aria-label="Diseño">
+          <button class="chip is-active" data-mode-btn="era">Por era</button>
+          <button class="chip" data-mode-btn="minimalist">Minimalista</button>
+        </div>
+
+        <div class="chip-group" role="group" aria-label="Superficie">
+          <button class="chip is-active" data-surf="liquid">Liquid</button>
+          <button class="chip" data-surf="frosted">Frosted</button>
+          <button class="chip" data-surf="flat">OLED</button>
+        </div>
+
+        <div class="chip-group" role="group" aria-label="Era">
+          <button class="chip" data-era="era-db" title="Dragon Ball">亀</button>
+          <button class="chip is-active" data-era="era-dbz" title="DBZ">悟</button>
+          <button class="chip" data-era="era-dbgt" title="GT">星</button>
+          <button class="chip" data-era="era-dbkai" title="Kai">改</button>
+          <button class="chip" data-era="era-dbs" title="Super">超</button>
+          <button class="chip" data-era="era-daima" title="Daima">魔</button>
+          <button class="chip" data-era="era-black" title="Negro">●</button>
+        </div>
+
+        <button class="chip is-active" id="toggle-notes" style="border:1px solid rgba(245,158,11,0.4);">Anotaciones</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="stage" class="stage-wrap is-split" data-annotations="on">
+    <section id="pane-before">
+      <div class="pane-head">
+        <div class="pane-title"><span class="dot-err"></span><span>Antes (Estado Actual)</span></div>
+        <span class="pane-file" id="file-before"></span>
+      </div>
+      <div class="kh-frame" id="mount-before"></div>
+    </section>
+
+    <section id="pane-after">
+      <div class="pane-head">
+        <div class="pane-title"><span class="dot-ok"></span><span>Después (Propuesta)</span></div>
+        <span class="pane-file" id="file-after"></span>
+      </div>
+      <div class="kh-frame is-after" id="mount-after"></div>
+    </section>
+  </main>
+
+  <section id="notes" class="notes-grid"></section>
+
+  <script>
+    (function () {
+      const ASSETS = {
+        logo: "../../../apps/web/public/kamehouse-logo.png",
+        backdrops: {
+          "era-universe": "../../../apps/web/public/backdrops/dbz.webp",
+          "era-db": "../../../apps/web/public/backdrops/db.webp",
+          "era-dbz": "../../../apps/web/public/backdrops/dbz.webp",
+          "era-dbgt": "../../../apps/web/public/backdrops/dbgt.webp",
+          "era-dbkai": "../../../apps/web/public/backdrops/dbkai.webp",
+          "era-dbs": "../../../apps/web/public/backdrops/dbs.webp",
+          "era-daima": "../../../apps/web/public/backdrops/dbdaima.webp",
+          "era-black": "../../../apps/web/public/backdrops/dbz.webp"
+        },
+        sagas: {
+          "era-db": [
+            { t: "Búsqueda de las Esferas", eps: "Eps. 1–13", img: "../../../apps/web/public/sagas/pilaf.webp" },
+            { t: "21.º Torneo", eps: "Eps. 14–28", img: "../../../apps/web/public/sagas/torneo-21.webp" },
+            { t: "Ejército Red Ribbon", eps: "Eps. 29–68", img: "../../../apps/web/public/sagas/red-ribbon.webp" },
+            { t: "Piccolo Daimaō", eps: "Eps. 102–122", img: "../../../apps/web/public/sagas/piccolo-daimaku.webp" }
+          ],
+          "era-dbz": [
+            { t: "Saga Saiyajin", eps: "Eps. 1–35", img: "../../../apps/web/public/sagas/saiyajin.webp" },
+            { t: "Saga de Freezer en Namek", eps: "Eps. 36–107", img: "../../../apps/web/public/sagas/namek-freezer.webp" },
+            { t: "Androides y Cell", eps: "Eps. 118–194", img: "../../../apps/web/public/sagas/trunks-androides-cell.webp" },
+            { t: "Saga de Majin Buu", eps: "Eps. 200–291", img: "../../../apps/web/public/sagas/majin-buu.webp" }
+          ],
+          "era-dbgt": [
+            { t: "Esferas del Dragón Oscuras", eps: "Eps. 1–16", img: "../../../apps/web/public/sagas/black-star.webp" },
+            { t: "Saga de Baby", eps: "Eps. 17–40", img: "../../../apps/web/public/sagas/baby.webp" },
+            { t: "Super 17", eps: "Eps. 41–47", img: "../../../apps/web/public/sagas/gt/super-17-batalla.webp" },
+            { t: "Dragones Malignos", eps: "Eps. 48–64", img: "../../../apps/web/public/sagas/gt/omega-shenron.webp" }
+          ],
+          "era-dbkai": [
+            { t: "Saiyajin (Remaster)", eps: "Eps. 1–17", img: "../../../apps/web/public/sagas/saiyajin.webp" },
+            { t: "Freezer (Remaster)", eps: "Eps. 18–54", img: "../../../apps/web/public/sagas/z/goku-llega-namek.webp" },
+            { t: "Cell (Remaster)", eps: "Eps. 55–98", img: "../../../apps/web/public/sagas/z/cell-games-saga.webp" },
+            { t: "Episodios Finales", eps: "Eps. 99–167", img: "../../../apps/web/public/sagas/z/kid-buu-saga.webp" }
+          ],
+          "era-dbs": [
+            { t: "Batalla de los Dioses", eps: "Eps. 1–14", img: "../../../apps/web/public/sagas/batalla-dioses.webp" },
+            { t: "Resurrección de Freezer", eps: "Eps. 15–27", img: "../../../apps/web/public/sagas/resurreccion-f.webp" },
+            { t: "Goku Black", eps: "Eps. 47–67", img: "../../../apps/web/public/sagas/trunks-futuro.webp" },
+            { t: "Torneo del Poder", eps: "Eps. 77–131", img: "../../../apps/web/public/sagas/super/ultra-instinto-completo-victoria.webp" }
+          ],
+          "era-daima": [
+            { t: "Conspiración de Gomah", eps: "Eps. 1–5", img: "../../../apps/web/public/sagas/daima.webp" },
+            { t: "Tercer Mundo Demoníaco", eps: "Eps. 6–12", img: "../../../apps/web/public/sagas/daima.webp" },
+            { t: "Segundo Mundo", eps: "Eps. 13–16", img: "../../../apps/web/public/sagas/daima.webp" },
+            { t: "Primer Mundo", eps: "Eps. 17–20", img: "../../../apps/web/public/sagas/daima.webp" }
+          ]
+        }
+      };
+
+      const ERA_INFO = {
+        "era-db": { name: "Dragon Ball", k: "亀", years: "1986–1989", eps: "153 episodios", pct: "100% visto" },
+        "era-dbz": { name: "Dragon Ball Z", k: "悟", years: "1989–1996", eps: "291 episodios", pct: "68% visto" },
+        "era-dbgt": { name: "Dragon Ball GT", k: "星", years: "1996–1997", eps: "64 episodios", pct: "42% visto" },
+        "era-dbkai": { name: "Dragon Ball Kai", k: "改", years: "2009–2015", eps: "167 episodios", pct: "81% visto" },
+        "era-dbs": { name: "Dragon Ball Super", k: "超", years: "2015–2018", eps: "131 episodios", pct: "92% visto" },
+        "era-daima": { name: "Dragon Ball Daima", k: "魔", years: "2024–2025", eps: "20 episodios", pct: "55% visto" },
+        "era-black": { name: "Dragon Ball Z", k: "", years: "1989–1996", eps: "291 episodios", pct: "68% visto" }
+      };
+
+      const SCREEN_DATA = {
+        home: {
+          beforeFile: "floating-pill-nav.tsx · quick-actions-island.tsx · spotlight-lower-hub.tsx",
+          afterFile: "3 islas unificadas · Seguir viendo · ContentSurface sin caja",
+          notes: [
+            { t: "1. Menos islas flotantes", d: "QuickActionsIsland deja de ocupar bottom-left; Maratón, Sorpréndeme y Sonidos viven en un menú compacto en la isla superior derecha y las 3 islas unifican altura (44px)." },
+            { t: "2. Hero con acción real + Seguir viendo", d: "El botón primario reproduce o continúa directamente el episodio pendiente y el secundario abre la ficha. Debajo aparece una franja compacta «Seguir viendo»." },
+            { t: "3. Sagas edge-to-edge", d: "El hub inferior abandona la caja SectionBar y respira como ContentSurface puro con título contextual por era." }
+          ]
+        },
+        movies: {
+          beforeFile: "movies-grid.tsx · movie-poster-card.tsx · movies-filter-bar.tsx",
+          afterFile: "Poster-First 2:3 (5 cols) · Filtros rápidos · Switch de vista",
+          notes: [
+            { t: "1. Grilla Poster-First", d: "Las películas recuperan su formato 2:3 completo en lugar del cajón lateral obligatorio de 240px con sinopsis aplastada y 15 tintes simultáneos." },
+            { t: "2. Menos ruido repetitivo", d: "Sin píldoras blancas repetidas («Reproducir») dentro de cada tarjeta; año y duración se leen limpios debajo del arte." },
+            { t: "3. Filtros rápidos en cabecera", d: "SegmentedControl compacto (Todas · Sin ver · Canon) junto al switch Pósteres/Fichas y orden." }
+          ]
+        },
+        "series-detail": {
+          beforeFile: "media-metadata-capsule.tsx · series-continue-watching.tsx · premium-episode-list.tsx",
+          afterFile: "Metadatos continuos · Progreso en Hero · Tabs Episodios/Personajes",
+          notes: [
+            { t: "1. Hero sin 7 cajitas de colores", d: "Metadatos continuos en una línea + 1 cluster técnico (1080p · LAT / JPN), con barra de avance al lado del CTA Continuar." },
+            { t: "2. Cuerpo sin duplicación", d: "Se retira la tarjeta redundante SeriesContinueWatching y Personajes pasa a pestaña hermana de Episodios." },
+            { t: "3. Filas de episodio limpias", d: "Sentence case natural y un solo trigger Play en la miniatura (sin episode-row-redundant-play a la derecha)." }
+          ]
+        },
+        chronology: {
+          beforeFile: "Header.tsx · YearScale.tsx · ContralateralDetailsCard.tsx",
+          afterFile: "Cabecera editorial · YearScale con tooltip · Grilla de 3 métricas",
+          notes: [
+            { t: "1. Cabecera editorial", d: "Sentence case, barra segmentada de avance por eras y switch Z/Kai visible directamente arriba." },
+            { t: "2. YearScale con tooltip vivo", d: "Hover/clic sobre cualquier hito temporal muestra año, lapso y estado visto antes de saltar." },
+            { t: "3. Panel contralateral sobrio", d: "Sustituye las 4 píldoras apiladas por una grilla de 3 columnas con divisores hairline." }
+          ]
+        },
+        player: {
+          beforeFile: "player-bottombar.tsx · seek-bar.tsx",
+          afterFile: "Botón Episodios + Píldora activa LAT · CC · Capítulo sobre barra",
+          notes: [
+            { t: "1. Acceso directo a pistas", d: "Botón Episodios y píldora activa «LAT · CC» visibles en la cápsula derecha sin esconderlos bajo el engranaje." },
+            { t: "2. Capítulo e intro claros", d: "Nombre del capítulo y aviso del segmento Intro/Créditos alineados sobre el scrubber." },
+            { t: "3. Cero brillos en Minimalista", d: "En modo Minimalista conserva contraste plano de alta legibilidad." }
+          ]
+        },
+        settings: {
+          beforeFile: "appearance-tab.tsx · -saga-carousel.tsx",
+          afterFile: "Mini-previews de Tema · Rejilla directa de 8 paletas",
+          notes: [
+            { t: "1. Previews reales de diseño", d: "Minimalista y Por era muestran una miniatura fiel de navegación + hero + cards dentro del selector." },
+            { t: "2. 8 paletas en 1 clic", d: "Rejilla 4x2 con swatch dual y kanji en lugar de recorrerlas una a una con flechas." },
+            { t: "3. Selección limpia", d: "Un solo anillo de selección en vez de doble borde blanco duro." }
+          ]
+        }
+      };
+
+      const st = {
+        screen: "home",
+        view: "split",
+        mode: "era",
+        surface: "liquid",
+        era: "dbz",
+        annotations: true,
+        quickOpen: false,
+        movieFilter: "all",
+        seriesTab: "episodes",
+        chronoIdx: 2
+      };
+
+      function navHtml(after, active) {
+        if (!after) {
+          return `
+            <div style="position:relative;z-index:20;display:flex;align-items:center;justify-content:space-between;padding:12px 16px;gap:10px;">
+              <div class="kh-glass" style="border-radius:999px;padding:6px 12px;display:flex;align-items:center;gap:8px;">
+                <img src="${ASSETS.logo}" alt="" style="width:18px;height:18px;object-fit:contain;" />
+                <span style="font-size:11px;font-weight:900;letter-spacing:0.12em;">KAMEHOUSE</span>
+              </div>
+              <div class="kh-glass" style="border-radius:999px;padding:4px;display:flex;align-items:center;gap:2px;">
+                ${["Inicio", "Series", "Películas", "Cronología", "Mi Lista"].map(n => `
+                  <span style="padding:6px 11px;border-radius:999px;font-size:12px;font-weight:600;${n === active ? "background:rgba(255,255,255,0.20);color:#fff;" : "color:var(--label-2);"}">${n}</span>
+                `).join("")}
+              </div>
+              <div class="kh-glass" style="border-radius:999px;padding:4px 8px;display:flex;align-items:center;gap:6px;font-size:12px;color:var(--label-2);">
+                <span>⌕</span><span>⚙</span>
+              </div>
+            </div>
+          `;
+        }
+        return `
+          <div style="position:relative;z-index:30;display:flex;align-items:center;justify-content:space-between;padding:12px 16px;gap:10px;">
+            <div class="kh-glass" style="border-radius:999px;height:42px;padding:0 14px;display:flex;align-items:center;gap:8px;">
+              <img src="${ASSETS.logo}" alt="" style="width:18px;height:18px;object-fit:contain;" />
+              <span style="font-size:12px;font-weight:700;letter-spacing:-0.01em;">KameHouse</span>
+            </div>
+            <div class="kh-glass" style="border-radius:999px;height:42px;padding:4px;display:flex;align-items:center;gap:2px;">
+              ${["Inicio", "Series", "Películas", "Cronología", "Mi Lista"].map(n => `
+                <span style="padding:0 12px;height:34px;display:inline-flex;align-items:center;border-radius:999px;font-size:12px;font-weight:600;${n === active ? "background:rgba(255,255,255,0.20);border:1px solid rgba(255,255,255,0.22);color:#fff;" : "color:var(--label-2);"}">${n}</span>
+              `).join("")}
+            </div>
+            <div style="position:relative;">
+              <div class="kh-glass" style="border-radius:999px;height:42px;padding:4px 8px;display:flex;align-items:center;gap:4px;">
+                <span style="width:32px;height:32px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;color:var(--label-2);">⌕</span>
+                <button type="button" data-action="quick" style="height:32px;padding:0 10px;border-radius:999px;font-size:12px;font-weight:600;${st.quickOpen ? "background:rgba(255,255,255,0.20);color:#fff;" : "color:var(--label-2);"}">✦ Rápido</button>
+                <span style="width:32px;height:32px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;color:var(--label-2);">⚙</span>
+              </div>
+              ${st.quickOpen ? `
+                <div class="kh-sectionbar" style="position:absolute;right:0;top:48px;width:210px;padding:8px;z-index:40;">
+                  <div style="font-size:11px;color:var(--label-3);padding:4px 8px;font-weight:600;">Acciones rápidas</div>
+                  <div style="display:flex;justify-content:space-between;padding:7px 8px;border-radius:10px;background:rgba(255,255,255,0.08);font-size:12px;font-weight:600;"><span>Maratón</span><span style="color:var(--badge-text)">ON</span></div>
+                  <div style="display:flex;justify-content:space-between;padding:7px 8px;border-radius:10px;font-size:12px;"><span>Sorpréndeme</span><span style="color:var(--label-3)">Azar</span></div>
+                  <div style="display:flex;justify-content:space-between;padding:7px 8px;border-radius:10px;font-size:12px;"><span>Sonidos</span><span style="color:var(--label-3)">OFF</span></div>
+                </div>
+              ` : ""}
+            </div>
+          </div>
+        `;
+      }
+
+      function renderHome(after) {
+        const info = ERA_INFO[st.era] || ERA_INFO["era-dbz"];
+        const sagas = ASSETS.sagas[st.era] || ASSETS.sagas["era-dbz"];
+        const bg = ASSETS.backdrops[st.era] || ASSETS.backdrops["era-dbz"];
+        if (!after) {
+          return `
+            <div class="era-ambient"></div>
+            ${navHtml(false, "Inicio")}
+            <div style="position:relative;z-index:10;padding:4px 16px 18px;display:grid;gap:14px;">
+              <div style="position:relative;height:260px;border-radius:24px;overflow:hidden;border:1px solid rgba(255,255,255,0.14);display:flex;align-items:flex-end;padding:20px;">
+                <img src="${bg}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 22%;" />
+                <div style="position:absolute;inset:0;background:linear-gradient(to right, rgba(8,8,10,0.92) 0%, rgba(8,8,10,0.55) 45%, transparent 78%),linear-gradient(to top, rgba(8,8,10,0.92) 0%, transparent 60%);"></div>
+                <div style="position:relative;z-index:2;max-width:460px;">
+                  <div style="font-size:26px;font-weight:900;text-transform:uppercase;line-height:1.05;margin-bottom:6px;">${info.name}</div>
+                  <div style="font-size:12px;color:rgba(255,255,255,0.84);line-height:1.5;margin-bottom:12px;">Guerreros del universo defienden la Tierra ante amenazas legendarias en batallas que superan todo límite.</div>
+                  <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+                    <span class="kh-btn-primary">▶ Reproducir</span>
+                    <span class="kh-glass kh-btn-glass">ⓘ Más información</span>
+                    <span class="callout">Ambos abren ficha</span>
+                  </div>
+                </div>
+              </div>
+              <div class="kh-sectionbar" style="padding:14px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                  <div style="display:flex;align-items:center;gap:8px;"><strong style="font-size:14px;">Explorar Dragon Ball</strong><span class="callout">Caja SectionBar</span></div>
+                  <span style="font-size:12px;color:var(--label-2);">Sagas · Películas</span>
+                </div>
+                <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;">
+                  ${sagas.map(s => `
+                    <div class="kh-content" style="overflow:hidden;">
+                      <img src="${s.img}" alt="" style="width:100%;aspect-ratio:16/9;object-fit:cover;" />
+                      <div style="padding:8px 10px;"><div style="font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${s.t}</div><div style="font-size:11px;color:var(--label-2);">${s.eps}</div></div>
+                    </div>
+                  `).join("")}
+                </div>
+              </div>
+              <div class="kh-glass" style="width:fit-content;border-radius:999px;padding:6px 10px;display:flex;align-items:center;gap:8px;">
+                <span>✦</span><span>♪</span><span class="callout">5.ª isla abajo-izq</span>
+              </div>
+            </div>
+          `;
+        }
+        return `
+          <div class="era-ambient"></div>
+          ${navHtml(true, "Inicio")}
+          <div style="position:relative;z-index:10;padding:4px 16px 20px;display:grid;gap:16px;">
+            <div style="position:relative;height:245px;border-radius:24px;overflow:hidden;border:1px solid rgba(255,255,255,0.14);display:flex;align-items:flex-end;padding:20px;">
+              <img src="${bg}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 22%;" />
+              <div style="position:absolute;inset:0;background:linear-gradient(to right, rgba(8,8,10,0.92) 0%, rgba(8,8,10,0.55) 45%, transparent 78%),linear-gradient(to top, rgba(8,8,10,0.92) 0%, transparent 60%);"></div>
+              <div style="position:relative;z-index:2;max-width:490px;">
+                <div style="font-family:var(--font-mono);font-size:12px;color:var(--badge-text);margin-bottom:4px;">${info.k ? info.k + " · " : ""}${info.years} · ${info.eps} · ${info.pct}</div>
+                <div style="font-size:28px;font-weight:800;letter-spacing:-0.02em;line-height:1.06;margin-bottom:6px;">${info.name}</div>
+                <div style="font-size:12px;color:rgba(255,255,255,0.85);line-height:1.5;margin-bottom:12px;">Guerreros del universo defienden la Tierra ante amenazas legendarias en batallas que superan todo límite.</div>
+                <div style="display:flex;align-items:center;gap:10px;">
+                  <span class="kh-btn-primary">▶ Continuar · Ep. 95</span>
+                  <span class="kh-glass kh-btn-glass">ⓘ Ver ficha</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Nueva franja Seguir viendo -->
+            <div>
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;padding:0 2px;">
+                <div style="display:flex;align-items:center;gap:8px;"><span style="width:6px;height:16px;border-radius:999px;background:var(--accent);"></span><strong style="font-size:13px;">Seguir viendo</strong></div>
+                <span style="font-size:12px;color:var(--label-2);">1 clic para retomar</span>
+              </div>
+              <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;">
+                ${[
+                  { img: sagas[1].img, t: "Ep. 95 · ¡Al fin se transforma!", sub: "Quedan 14 min", pct: 48 },
+                  { img: "../../../apps/web/public/sagas/batalla-dioses.webp", t: "La Batalla de los Dioses", sub: "Quedan 31 min", pct: 64 },
+                  { img: "../../../apps/web/public/sagas/super/ultra-instinto-completo-victoria.webp", t: "Ep. 130 · Ultra Instinto", sub: "Quedan 19 min", pct: 24 }
+                ].map(c => `
+                  <div class="kh-content" style="padding:8px;display:flex;align-items:center;gap:10px;">
+                    <div style="position:relative;width:86px;aspect-ratio:16/9;border-radius:10px;overflow:hidden;flex-shrink:0;">
+                      <img src="${c.img}" alt="" style="width:100%;height:100%;object-fit:cover;" />
+                      <div style="position:absolute;bottom:0;left:0;right:0;height:3px;background:rgba(0,0,0,0.6);"><div style="height:100%;width:${c.pct}%;background:linear-gradient(90deg,var(--accent),var(--sec));"></div></div>
+                    </div>
+                    <div style="min-width:0;">
+                      <div style="font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${c.t}</div>
+                      <div style="font-size:11px;color:var(--label-2);margin-top:2px;">${c.sub}</div>
+                    </div>
+                  </div>
+                `).join("")}
+              </div>
+            </div>
+
+            <!-- Hub sin SectionBar envolvente -->
+            <div>
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;padding:0 2px;">
+                <strong style="font-size:14px;">Sagas de ${info.name}</strong>
+                <span style="font-size:12px;color:var(--label-2);">Sagas · Películas</span>
+              </div>
+              <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;">
+                ${sagas.map(s => `
+                  <div class="kh-content" style="overflow:hidden;">
+                    <img src="${s.img}" alt="" style="width:100%;aspect-ratio:16/9;object-fit:cover;" />
+                    <div style="padding:8px 10px;"><div style="font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${s.t}</div><div style="font-size:11px;color:var(--label-2);">${s.eps}</div></div>
+                  </div>
+                `).join("")}
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      function renderMovies(after) {
+        const items = [
+          { t: "El poder invencible", y: 1993, m: "72 min", c: false, w: true, img: "../../../apps/web/public/sagas/z/cell-games-saga.webp", col: "#FBBF24" },
+          { t: "La fusión de Goku y Vegeta", y: 1995, m: "51 min", c: false, w: false, img: "../../../apps/web/public/sagas/z/fusion-saga.webp", col: "#F43F5E" },
+          { t: "La Batalla de los Dioses", y: 2013, m: "85 min", c: true, w: true, img: "../../../apps/web/public/sagas/batalla-dioses.webp", col: "#A855F7" },
+          { t: "Resurrección de Freezer", y: 2015, m: "93 min", c: true, w: false, img: "../../../apps/web/public/sagas/resurreccion-f.webp", col: "#10B981" },
+          { t: "Dragon Ball Super: Broly", y: 2018, m: "100 min", c: true, w: false, img: "../../../apps/web/public/sagas/super/ultra-instinto-completo-victoria.webp", col: "#3D84F8" }
+        ];
+        if (!after) {
+          return `
+            <div class="era-ambient"></div>
+            ${navHtml(false, "Películas")}
+            <div style="position:relative;z-index:10;padding:10px 18px 20px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+                <strong style="font-size:15px;">Películas y Especiales · 21 títulos</strong>
+                <div style="display:flex;align-items:center;gap:8px;"><span class="callout">Solo menú Orden</span><span class="kh-glass kh-btn-glass">Orden: Año ↑</span></div>
+              </div>
+              <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;">
+                ${items.slice(0, 3).map((m, idx) => `
+                  <div style="height:200px;border-radius:16px;overflow:hidden;display:flex;border:1px solid color-mix(in srgb,${m.col} 32%,rgba(255,255,255,0.1));background:color-mix(in srgb,${m.col} 12%,#12131a);">
+                    <img src="${m.img}" alt="" style="width:128px;height:100%;object-fit:cover;flex-shrink:0;" />
+                    <div style="flex:1;padding:12px;display:flex;flex-direction:column;justify-content:space-between;border-left:1px solid rgba(255,255,255,0.08);min-width:0;">
+                      <div>
+                        <span style="font-size:11px;font-family:var(--font-mono);color:${m.col};font-weight:700;">${m.y} · ${m.m}</span>
+                        <div style="font-size:13px;font-weight:800;margin-top:4px;">${m.t}</div>
+                        <div style="font-size:11px;color:var(--label-2);margin-top:4px;">Sinopsis apretada en cajón lateral...</div>
+                      </div>
+                      <div style="display:flex;justify-content:space-between;align-items:center;border-top:1px solid rgba(255,255,255,0.08);padding-top:8px;">
+                        <span style="padding:4px 10px;border-radius:999px;background:#fff;color:#000;font-size:11px;font-weight:800;">▶ Reproducir</span>
+                        <span style="font-size:11px;font-family:var(--font-mono);color:var(--label-2);">#0${idx + 1}</span>
+                      </div>
+                    </div>
+                  </div>
+                `).join("")}
+              </div>
+            </div>
+          `;
+        }
+        const vis = items.filter(m => st.movieFilter === "all" ? true : st.movieFilter === "canon" ? m.c : !m.w);
+        return `
+          <div class="era-ambient"></div>
+          ${navHtml(true, "Películas")}
+          <div style="position:relative;z-index:10;padding:10px 18px 20px;">
+            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px;">
+              <div style="display:flex;align-items:baseline;gap:8px;"><strong style="font-size:16px;">Películas y especiales</strong><span style="font-size:12px;font-family:var(--font-mono);color:var(--label-2);">${vis.length} títulos</span></div>
+              <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+                <div class="chip-group">
+                  <button class="chip ${st.movieFilter === "all" ? "is-active" : ""}" data-mf="all">Todas</button>
+                  <button class="chip ${st.movieFilter === "unwatched" ? "is-active" : ""}" data-mf="unwatched">Sin ver</button>
+                  <button class="chip ${st.movieFilter === "canon" ? "is-active" : ""}" data-mf="canon">Canon</button>
+                </div>
+                <span class="kh-glass kh-btn-glass">Pósteres · Orden ↑</span>
+              </div>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;">
+              ${vis.map(m => `
+                <div>
+                  <div style="position:relative;aspect-ratio:2/3;border-radius:14px;overflow:hidden;border:1px solid rgba(255,255,255,0.12);background:#121318;">
+                    <img src="${m.img}" alt="" style="width:100%;height:100%;object-fit:cover;" />
+                    <div style="position:absolute;inset:0;background:linear-gradient(to top, rgba(8,8,10,0.85), transparent 50%);"></div>
+                    ${m.c ? `<span style="position:absolute;top:8px;left:8px;padding:2px 6px;border-radius:6px;background:rgba(0,0,0,0.75);font-size:10px;font-family:var(--font-mono);">Canon</span>` : ""}
+                    ${m.w ? `<span style="position:absolute;top:8px;right:8px;width:22px;height:22px;border-radius:999px;background:rgba(0,0,0,0.75);color:#86efac;display:inline-flex;align-items:center;justify-content:center;font-size:11px;">✓</span>` : ""}
+                  </div>
+                  <div style="padding:6px 2px 0;">
+                    <div style="font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${m.t}</div>
+                    <div style="font-size:11px;color:var(--label-2);font-variant-numeric:tabular-nums;">${m.y} · ${m.m}</div>
+                  </div>
+                </div>
+              `).join("")}
+            </div>
+          </div>
+        `;
+      }
+
+      function renderSeriesDetail(after) {
+        const bg = ASSETS.backdrops[st.era] || ASSETS.backdrops["era-dbz"];
+        const sagas = ASSETS.sagas[st.era] || ASSETS.sagas["era-dbz"];
+        const info = ERA_INFO[st.era] || ERA_INFO["era-dbz"];
+        if (!after) {
+          return `
+            <div style="position:relative;height:220px;padding:18px;display:flex;align-items:flex-end;border-bottom:1px solid var(--sep);">
+              <img src="${bg}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 22%;" />
+              <div style="position:absolute;inset:0;background:linear-gradient(to right, rgba(8,8,10,0.92) 0%, rgba(8,8,10,0.5) 55%, transparent),linear-gradient(to top, rgba(8,8,10,0.95) 0%, transparent 70%);"></div>
+              <div style="position:relative;z-index:2;display:grid;gap:8px;">
+                <div style="font-size:24px;font-weight:800;">${info.name}</div>
+                <div style="display:flex;flex-wrap:wrap;gap:6px;font-size:11px;">
+                  <span style="padding:3px 8px;border-radius:6px;background:rgba(0,0,0,0.65);border:1px solid rgba(255,255,255,0.18);">1989</span>
+                  <span style="padding:3px 8px;border-radius:6px;background:rgba(0,0,0,0.65);border:1px solid rgba(255,255,255,0.18);">291 episodios</span>
+                  <span style="padding:3px 8px;border-radius:6px;background:rgba(34,197,94,0.2);border:1px solid rgba(34,197,94,0.45);color:#86efac;">★ 8.7 Ki</span>
+                  <span style="padding:3px 8px;border-radius:6px;background:rgba(245,158,11,0.2);border:1px solid rgba(245,158,11,0.45);color:#fcd34d;">1080p</span>
+                  <span style="padding:3px 8px;border-radius:6px;background:rgba(255,255,255,0.14);border:1px solid rgba(255,255,255,0.24);">LAT · JPN</span>
+                  <span class="callout">7 cajitas distintas</span>
+                </div>
+                <div style="display:flex;gap:8px;"><span class="kh-btn-primary">▶ Continuar · Ep. 95</span></div>
+              </div>
+            </div>
+            <div style="padding:14px 18px;display:grid;gap:10px;">
+              <div class="kh-sectionbar" style="padding:10px 14px;display:flex;justify-content:space-between;align-items:center;">
+                <span style="font-size:12px;font-weight:700;">CONTINUAR VIENDO · EP 95 — ¡AL FIN SE TRANSFORMA!</span>
+                <div style="display:flex;align-items:center;gap:8px;"><span class="callout">Duplica el Hero</span><span class="kh-btn-primary">▶ Continuar</span></div>
+              </div>
+              <div class="kh-content" style="padding:10px;display:flex;align-items:center;gap:12px;">
+                <img src="${sagas[1].img}" alt="" style="width:116px;aspect-ratio:16/9;border-radius:10px;object-fit:cover;" />
+                <div style="flex:1;min-width:0;">
+                  <div style="font-size:13px;font-weight:700;text-transform:uppercase;">EP 95 — ¡AL FIN SE TRANSFORMA!</div>
+                  <div style="font-size:11px;color:var(--label-2);margin-top:4px;">24 min · Relleno</div>
+                </div>
+                <span class="kh-btn-primary">▶</span>
+              </div>
+            </div>
+          `;
+        }
+        return `
+          <div style="position:relative;height:220px;padding:18px;display:flex;align-items:flex-end;border-bottom:1px solid var(--sep);">
+            <img src="${bg}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 22%;" />
+            <div style="position:absolute;inset:0;background:linear-gradient(to right, rgba(8,8,10,0.92) 0%, rgba(8,8,10,0.5) 55%, transparent),linear-gradient(to top, rgba(8,8,10,0.95) 0%, transparent 70%);"></div>
+            <div style="position:relative;z-index:2;display:grid;gap:8px;">
+              <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:12px;color:var(--label-2);">
+                <span style="color:var(--badge-text);font-weight:700;">${info.name}</span><span>·</span><span>1989</span><span>·</span><span>291 episodios</span><span>·</span><span style="color:#86efac;">★ 8.7</span>
+                <span style="padding:2px 8px;border-radius:999px;background:rgba(255,255,255,0.12);font-family:var(--font-mono);color:#fff;font-size:11px;">1080p · LAT / JPN</span>
+              </div>
+              <div style="font-size:26px;font-weight:800;letter-spacing:-0.02em;">${info.name}</div>
+              <div style="display:flex;align-items:center;gap:12px;">
+                <span class="kh-btn-primary">▶ Continuar · Ep. 95</span>
+                <div style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--label-2);">
+                  <span style="width:90px;height:4px;border-radius:999px;background:rgba(255,255,255,0.16);overflow:hidden;display:inline-block;"><i style="display:block;height:100%;width:48%;background:linear-gradient(90deg,var(--accent),var(--sec));"></i></span>
+                  <span>48% · quedan 12 min</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div style="padding:14px 18px;display:grid;gap:12px;">
+            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;">
+              <div class="chip-group">
+                <button class="chip ${st.seriesTab === "episodes" ? "is-active" : ""}" data-stab="episodes">Episodios</button>
+                <button class="chip ${st.seriesTab === "chars" ? "is-active" : ""}" data-stab="chars">Personajes</button>
+              </div>
+              <span class="kh-glass kh-btn-glass">Todos · Canon · Sin ver | Audio: LAT</span>
+            </div>
+            ${st.seriesTab === "episodes" ? `
+              <div style="display:grid;grid-template-columns:210px 1fr;gap:12px;">
+                <div style="display:grid;gap:6px;align-content:start;">
+                  ${sagas.slice(0, 3).map((s, idx) => `
+                    <div style="padding:8px 10px;border-radius:12px;border:1px solid ${idx === 1 ? "rgba(255,255,255,0.28)" : "var(--sep)"};background:${idx === 1 ? "rgba(255,255,255,0.08)" : "rgba(255,255,255,0.02)"};">
+                      <div style="font-size:12px;font-weight:700;">${s.t}</div>
+                      <div style="font-size:11px;color:var(--label-2);">${s.eps}</div>
+                    </div>
+                  `).join("")}
+                </div>
+                <div style="display:grid;gap:8px;">
+                  ${[
+                    { n: 94, t: "El poder oculto de Freezer", s: "24 min · Visto ✓", img: sagas[1].img },
+                    { n: 95, t: "¡Al fin se transforma! El legendario Super Saiyajin", s: "24 min · 48% visto", img: sagas[1].img }
+                  ].map(ep => `
+                    <div class="kh-content" style="padding:8px 10px;display:flex;align-items:center;gap:12px;">
+                      <div style="position:relative;width:118px;aspect-ratio:16/9;border-radius:10px;overflow:hidden;flex-shrink:0;">
+                        <img src="${ep.img}" alt="" style="width:100%;height:100%;object-fit:cover;" />
+                        <span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;"><span style="width:28px;height:28px;border-radius:999px;background:rgba(0,0,0,0.72);border:1px solid rgba(255,255,255,0.25);display:inline-flex;align-items:center;justify-content:center;">▶</span></span>
+                      </div>
+                      <div style="flex:1;min-width:0;">
+                        <div style="font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${ep.t}</div>
+                        <div style="font-size:12px;color:var(--label-2);margin-top:2px;">Ep. ${ep.n} · ${ep.s}</div>
+                      </div>
+                      <span style="width:32px;height:32px;border-radius:999px;border:1px solid var(--sep);display:inline-flex;align-items:center;justify-content:center;">+</span>
+                    </div>
+                  `).join("")}
+                </div>
+              </div>
+            ` : `
+              <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;">
+                ${["Son Goku", "Vegeta", "Freezer", "Gohan"].map(c => `
+                  <div class="kh-content" style="padding:12px;display:flex;align-items:center;gap:10px;">
+                    <span style="width:36px;height:36px;border-radius:999px;background:rgba(255,255,255,0.1);display:inline-flex;align-items:center;justify-content:center;font-weight:700;">${c[0]}</span>
+                    <div><div style="font-size:12px;font-weight:700;">${c}</div><div style="font-size:11px;color:var(--label-2);">Personaje clave</div></div>
+                  </div>
+                `).join("")}
+              </div>
+            `}
+          </div>
+        `;
+      }
+
+      function renderChronology(after) {
+        const nodes = [
+          { y: 749, t: "Búsqueda de las Esferas", x: 8, c: "#F97316" },
+          { y: 761, t: "Llegada de Raditz", x: 30, c: "#FBBF24" },
+          { y: 762, t: "Batalla en Namek", x: 52, c: "#FBBF24" },
+          { y: 778, t: "Batalla de los Dioses", x: 76, c: "#3D84F8" },
+          { y: 789, t: "Dragones Malignos", x: 92, c: "#F43F5E" }
+        ];
+        if (!after) {
+          return `
+            <div class="era-ambient"></div>
+            ${navHtml(false, "Cronología")}
+            <div style="position:relative;z-index:10;padding:12px 18px 20px;display:grid;gap:14px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <div><div style="font-size:12px;color:var(--label-2);">18/42 lapsos vistos</div><div style="font-size:22px;font-weight:900;text-transform:uppercase;">LÍNEA DE TIEMPO</div></div>
+                <span class="callout">Sin Z/Kai en cabecera</span>
+              </div>
+              <div style="position:relative;height:28px;border-bottom:1px solid var(--sep);">
+                <div style="position:absolute;left:0;right:0;top:12px;height:3px;background:rgba(255,255,255,0.14);border-radius:999px;"></div>
+                ${nodes.map(n => `<span style="position:absolute;left:${n.x}%;top:8px;width:10px;height:10px;transform:translateX(-50%);border-radius:999px;background:${n.c};"></span>`).join("")}
+              </div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+                <div class="kh-sectionbar" style="padding:14px;">
+                  <div style="font-size:12px;font-family:var(--font-mono);color:var(--badge-text);">#09 · Saga de Freezer</div>
+                  <div style="font-size:15px;font-weight:700;margin-top:4px;">Batalla en Namek</div>
+                </div>
+                <div class="kh-sectionbar" style="padding:14px;">
+                  <div style="display:flex;justify-content:space-between;margin-bottom:8px;"><strong style="font-size:12px;">Detalles</strong><span class="callout">Nube de pills</span></div>
+                  <div style="display:flex;flex-wrap:wrap;gap:6px;font-size:11px;">
+                    <span style="padding:4px 8px;border-radius:999px;background:rgba(255,255,255,0.06);">Esferas: Namek</span>
+                    <span style="padding:4px 8px;border-radius:999px;background:rgba(255,255,255,0.06);">Amenaza: Galáctica</span>
+                    <span style="padding:4px 8px;border-radius:999px;background:rgba(255,255,255,0.06);">Hito: 1.er SSJ</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          `;
+        }
+        const cur = nodes[st.chronoIdx] || nodes[2];
+        return `
+          <div class="era-ambient"></div>
+          ${navHtml(true, "Cronología")}
+          <div style="position:relative;z-index:10;padding:12px 18px 20px;display:grid;gap:14px;">
+            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;">
+              <div>
+                <div style="font-size:20px;font-weight:800;letter-spacing:-0.02em;">Cronología de Dragon Ball</div>
+                <div style="display:flex;align-items:center;gap:10px;margin-top:4px;font-size:12px;color:var(--label-2);">
+                  <span style="width:140px;height:6px;border-radius:999px;background:rgba(255,255,255,0.12);overflow:hidden;display:inline-flex;gap:2px;">
+                    <i style="width:28%;background:#F97316;"></i><i style="width:22%;background:#FBBF24;"></i>
+                  </span>
+                  <span>18 de 42 lapsos vistos (43%)</span>
+                </div>
+              </div>
+              <div style="display:flex;gap:8px;align-items:center;">
+                <span class="kh-glass kh-btn-glass">DBZ (291) | Kai (167)</span>
+                <span class="kh-glass kh-btn-glass">Solo pendientes</span>
+              </div>
+            </div>
+            <div class="kh-content" style="padding:12px 16px;">
+              <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:8px;">
+                <span style="color:var(--label-2);">Escala temporal</span>
+                <span style="font-family:var(--font-mono);">Año ${cur.y} · ${cur.t}</span>
+              </div>
+              <div style="position:relative;height:24px;display:flex;align-items:center;">
+                <div style="width:100%;height:5px;border-radius:999px;background:rgba(255,255,255,0.12);"></div>
+                ${nodes.map((n, idx) => `
+                  <button type="button" data-yn="${idx}" style="position:absolute;left:${n.x}%;width:14px;height:14px;transform:translateX(-50%);border-radius:999px;background:${n.c};border:2px solid #08080A;${idx === st.chronoIdx ? "box-shadow:0 0 0 2px #fff;" : ""}"></button>
+                `).join("")}
+              </div>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+              <div class="kh-sectionbar" style="padding:14px;">
+                <div style="font-size:12px;font-family:var(--font-mono);color:var(--badge-text);">#09 · Año ${cur.y}</div>
+                <div style="font-size:15px;font-weight:700;margin:4px 0 8px;">${cur.t}</div>
+                <span class="kh-btn-primary">▶ Reproducir Ep. 95</span>
+              </div>
+              <div class="kh-sectionbar" style="padding:14px;">
+                <div style="font-size:13px;font-weight:700;padding-bottom:8px;border-bottom:1px solid var(--sep);margin-bottom:10px;">Estado del Universo</div>
+                <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;font-size:12px;">
+                  <div><div style="color:var(--label-3);font-size:11px;">Esferas</div><div style="font-weight:600;margin-top:2px;">En Namek</div></div>
+                  <div style="border-left:1px solid var(--sep);padding-left:10px;"><div style="color:var(--label-3);font-size:11px;">Amenaza</div><div style="font-weight:600;margin-top:2px;">Galáctica</div></div>
+                  <div style="border-left:1px solid var(--sep);padding-left:10px;"><div style="color:var(--label-3);font-size:11px;">Hito</div><div style="font-weight:600;margin-top:2px;">1.er SSJ</div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      function renderPlayer(after) {
+        const bg = ASSETS.backdrops[st.era] || ASSETS.backdrops["era-dbz"];
+        return `
+          <div style="position:relative;height:400px;display:flex;flex-direction:column;justify-content:space-between;padding:18px;">
+            <img src="${bg}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0.65;" />
+            <div style="position:absolute;inset:0;background:linear-gradient(to bottom,rgba(0,0,0,0.6),transparent 35%,transparent 65%,rgba(0,0,0,0.85));"></div>
+            <div style="position:relative;z-index:2;display:flex;justify-content:space-between;align-items:flex-start;">
+              <div><div style="font-size:11px;font-family:var(--font-mono);color:var(--label-2);">Dragon Ball Z · Ep. 95</div><div style="font-size:17px;font-weight:600;">¡Al fin se transforma!</div></div>
+              <span class="kh-glass" style="width:36px;height:36px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;">✕</span>
+            </div>
+            <div style="position:relative;z-index:2;display:grid;gap:10px;">
+              ${after ? `<div style="display:flex;justify-content:space-between;font-size:12px;color:var(--label-2);"><span>Capítulo: <strong style="color:#fff;">El despertar del guerrero</strong></span><span style="font-family:var(--font-mono);color:#FCD34D;">Intro 01:40–03:10</span></div>` : ""}
+              <div style="display:flex;align-items:center;gap:10px;font-family:var(--font-mono);font-size:12px;">
+                <span>11:24</span>
+                <div style="flex:1;height:6px;border-radius:999px;background:rgba(255,255,255,0.2);position:relative;overflow:hidden;">
+                  <div style="position:absolute;top:0;bottom:0;left:8%;width:10%;background:rgba(251,191,36,0.55);"></div>
+                  <div style="height:100%;width:48%;background:linear-gradient(90deg,var(--accent),var(--sec));"></div>
+                </div>
+                <span>-12:36</span>
+              </div>
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <div class="kh-glass" style="border-radius:999px;padding:6px 12px;display:flex;align-items:center;gap:10px;font-size:12px;"><span>▶</span><span style="color:var(--label-2);">10s ↺ / ↻</span></div>
+                <div style="display:flex;align-items:center;gap:8px;">
+                  ${!after ? `<span class="callout">Episodios/Pistas ocultos en ⚙</span>` : ""}
+                  <div class="kh-glass" style="border-radius:999px;padding:5px 10px;display:flex;align-items:center;gap:8px;font-size:12px;">
+                    ${after ? `<span>☰ Episodios</span><span style="padding:3px 8px;border-radius:999px;background:rgba(255,255,255,0.16);font-family:var(--font-mono);font-weight:700;">LAT · CC</span>` : ""}
+                    <span>⚡</span><span>⚙</span><span>⛶</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      function renderSettings(after) {
+        const pals = [
+          { id: "era-db", n: "Dragon Ball", k: "亀", a: "#F97316", b: "#4687DC" },
+          { id: "era-dbz", n: "Z", k: "悟", a: "#FBBF24", b: "#5486E7" },
+          { id: "era-dbgt", n: "GT", k: "星", a: "#F43F5E", b: "#9271E4" },
+          { id: "era-dbkai", n: "Kai", k: "改", a: "#10B981", b: "#E8843A" },
+          { id: "era-dbs", n: "Super", k: "超", a: "#3D84F8", b: "#9769FF" },
+          { id: "era-daima", n: "Daima", k: "魔", a: "#AE5CFE", b: "#D59A45" },
+          { id: "era-black", n: "Negro", k: "●", a: "#F5F5F7", b: "#71717A" },
+          { id: "era-universe", n: "Universo", k: "龍", a: "#9872DD", b: "#CE6291" }
+        ];
+        if (!after) {
+          return `
+            <div class="era-ambient"></div>
+            <div style="position:relative;z-index:10;padding:18px;display:grid;gap:14px;">
+              <div class="kh-sectionbar" style="padding:18px;display:grid;gap:14px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;"><strong>Tema y paleta</strong><span class="callout">Sin preview + carrusel 1 a 1</span></div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+                  <div style="padding:14px;border-radius:16px;border:1px solid var(--sep);background:rgba(255,255,255,0.03);"><strong>Minimalista</strong><div style="font-size:12px;color:var(--label-2);margin-top:4px;">Plano</div></div>
+                  <div style="padding:14px;border-radius:16px;border:2px solid #fff;background:rgba(255,255,255,0.08);"><strong>Por era</strong><div style="font-size:12px;color:var(--label-2);margin-top:4px;">En uso</div></div>
+                </div>
+                <div style="padding:12px;border-radius:12px;border:1px solid var(--sep);display:flex;justify-content:space-between;font-size:12px;"><span>← Carrusel de paletas</span><span>2 de 8 · Dragon Ball Z →</span></div>
+              </div>
+            </div>
+          `;
+        }
+        return `
+          <div class="era-ambient"></div>
+          <div style="position:relative;z-index:10;padding:18px;display:grid;gap:14px;">
+            <div class="kh-sectionbar" style="padding:18px;display:grid;gap:14px;">
+              <div><strong>Tema y paleta</strong><div style="font-size:12px;color:var(--label-2);margin-top:2px;">Mini-previews reales y selector directo de las 8 paletas</div></div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+                <button type="button" data-mode-btn="minimalist" style="text-align:left;padding:12px;border-radius:16px;border:1px solid ${st.mode === "minimalist" ? "var(--accent)" : "var(--sep)"};background:rgba(255,255,255,0.03);">
+                  <div style="height:54px;border-radius:10px;background:#09090B;border:1px solid rgba(255,255,255,0.1);padding:8px;margin-bottom:8px;display:flex;flex-direction:column;justify-content:space-between;">
+                    <span style="width:45px;height:6px;border-radius:999px;background:rgba(255,255,255,0.2);"></span>
+                    <div style="display:flex;gap:4px;"><span style="flex:1;height:14px;border-radius:4px;background:#141418;"></span><span style="flex:1;height:14px;border-radius:4px;background:#141418;"></span></div>
+                  </div>
+                  <strong>Minimalista</strong>
+                </button>
+                <button type="button" data-mode-btn="era" style="text-align:left;padding:12px;border-radius:16px;border:1px solid ${st.mode === "era" ? "var(--accent)" : "var(--sep)"};background:rgba(255,255,255,0.06);">
+                  <div style="height:54px;border-radius:10px;background:radial-gradient(circle at 80% 20%,color-mix(in srgb,var(--accent) 32%,transparent),#0c0d12);border:1px solid rgba(255,255,255,0.14);padding:8px;margin-bottom:8px;display:flex;flex-direction:column;justify-content:space-between;">
+                    <span style="width:45px;height:6px;border-radius:999px;background:var(--accent);"></span>
+                    <div style="display:flex;gap:4px;"><span style="flex:1;height:14px;border-radius:4px;background:rgba(255,255,255,0.12);"></span><span style="flex:1;height:14px;border-radius:4px;background:rgba(255,255,255,0.12);"></span></div>
+                  </div>
+                  <strong>Por era</strong>
+                </button>
+              </div>
+              <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;">
+                ${pals.map(p => `
+                  <button type="button" data-era="${p.id}" style="display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:12px;border:1px solid ${st.era === p.id ? "var(--accent)" : "var(--sep)"};background:${st.era === p.id ? "rgba(255,255,255,0.09)" : "rgba(255,255,255,0.02)"};">
+                    <span style="width:22px;height:22px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;color:#0A0A0B;background:linear-gradient(135deg,${p.a},${p.b});">${p.k}</span>
+                    <span style="font-size:12px;font-weight:600;">${p.n}</span>
+                  </button>
+                `).join("")}
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      function paint(after) {
+        if (st.screen === "home") return renderHome(after);
+        if (st.screen === "movies") return renderMovies(after);
+        if (st.screen === "series-detail") return renderSeriesDetail(after);
+        if (st.screen === "chronology") return renderChronology(after);
+        if (st.screen === "player") return renderPlayer(after);
+        return renderSettings(after);
+      }
+
+      function render() {
+        const html = document.documentElement;
+        html.setAttribute("data-theme", st.era);
+        html.setAttribute("data-mode", st.mode);
+        html.setAttribute("data-surface", st.surface);
+
+        const stage = document.getElementById("stage");
+        stage.setAttribute("data-annotations", st.annotations ? "on" : "off");
+        stage.className = st.view === "split" ? "stage-wrap is-split" : "stage-wrap";
+        document.getElementById("pane-before").style.display = st.view === "after" ? "none" : "";
+        document.getElementById("pane-after").style.display = st.view === "before" ? "none" : "";
+
+        document.getElementById("mount-before").innerHTML = paint(false);
+        document.getElementById("mount-after").innerHTML = paint(true);
+
+        const d = SCREEN_DATA[st.screen];
+        document.getElementById("file-before").textContent = d.beforeFile;
+        document.getElementById("file-after").textContent = d.afterFile;
+        document.getElementById("notes").innerHTML = d.notes.map(n => `
+          <div class="note-card"><h3>${n.t}</h3><p>${n.d}</p></div>
+        `).join("");
+
+        document.querySelectorAll("[data-scr]").forEach(b => b.classList.toggle("is-active", b.dataset.scr === st.screen));
+        document.querySelectorAll("[data-view]").forEach(b => b.classList.toggle("is-active", b.dataset.view === st.view));
+        document.querySelectorAll("header [data-mode-btn]").forEach(b => b.classList.toggle("is-active", b.dataset.modeBtn === st.mode));
+        document.querySelectorAll("[data-surf]").forEach(b => b.classList.toggle("is-active", b.dataset.surf === st.surface));
+        document.querySelectorAll("header [data-era]").forEach(b => b.classList.toggle("is-active", b.dataset.era === st.era));
+        document.getElementById("toggle-notes").classList.toggle("is-active", st.annotations);
+      }
+
+      document.body.addEventListener("click", (e) => {
+        const b = e.target.closest("button");
+        if (!b) return;
+        if (b.dataset.scr) { st.screen = b.dataset.scr; st.quickOpen = false; render(); }
+        else if (b.dataset.view) { st.view = b.dataset.view; render(); }
+        else if (b.dataset.modeBtn) { st.mode = b.dataset.modeBtn; render(); }
+        else if (b.dataset.surf) { st.surface = b.dataset.surf; render(); }
+        else if (b.dataset.era) { st.era = b.dataset.era; render(); }
+        else if (b.id === "toggle-notes") { st.annotations = !st.annotations; render(); }
+        else if (b.dataset.action === "quick") { st.quickOpen = !st.quickOpen; render(); }
+        else if (b.dataset.mf) { st.movieFilter = b.dataset.mf; render(); }
+        else if (b.dataset.stab) { st.seriesTab = b.dataset.stab; render(); }
+        else if (b.dataset.yn !== undefined) { st.chronoIdx = Number(b.dataset.yn); render(); }
+      });
+
+      render();
+    })();
+  </script>
+</body>
+</html>

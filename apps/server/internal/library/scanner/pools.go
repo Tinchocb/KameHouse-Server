@@ -28,7 +28,7 @@ type WorkerPool struct {
 // defaultWorkers returns a sensible default bounded to [4, 16].
 func defaultWorkers(n int) int {
 	if n <= 0 {
-		n = runtime.NumCPU() * 2
+		n = runtime.GOMAXPROCS(0) * 2
 	}
 	if n < 4 {
 		n = 4

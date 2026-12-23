@@ -28,6 +28,7 @@ const VolumeInspectorModal = React.lazy(() =>
   import('@/components/chronology/VolumeInspectorModal').then((mod) => ({ default: mod.VolumeInspectorModal }))
 );
 import { useGetLibraryCollection } from '@/api/hooks/anime_collection.hooks';
+import { useGetChronologyMomentTimes } from '@/api/hooks/chronology.hooks';
 import { getSafeCollectionEntries } from '@/lib/helpers/collection';
 import { DRAGON_BALL_SERIES } from '@/lib/config/dragonball_sagas';
 import { DRAGON_BALL_STORY_SPANS } from '@/lib/config/dragonball_story_spans';
@@ -121,9 +122,10 @@ function TimelineEraTransition({
     return () => cancelAnimationFrame(raf);
   }, [eraKey]);
 
-  const enterDuration = reduceMotion ? 0.12 : isMinimalist ? 0.18 : 0.25;
-  const exitDuration = reduceMotion ? 0.08 : 0.11;
-  const travel = !reduceMotion && motionTier === 'full' ? (isMinimalist ? 6 : 10) : 0;
+  const enterDuration = reduceMotion ? 0 : isMinimalist ? 0.18 : 0.25;
+  const exitDuration = reduceMotion ? 0 : isMinimalist ? 0.09 : 0.10;
+  const travel = !reduceMotion && motionTier === 'full' ? (isMinimalist ? 4 : 8) : 0;
+  const transitionEase = isMinimalist ? ([0.23, 1, 0.32, 1] as const) : ([0.22, 1, 0.36, 1] as const);
 
   return (
     <PresenceSurface
@@ -131,12 +133,12 @@ function TimelineEraTransition({
       animate={{
         opacity: 1,
         y: 0,
-        transition: { duration: enterDuration, ease: [0.22, 1, 0.36, 1] },
+        transition: { duration: enterDuration, ease: transitionEase },
       }}
       exit={{
         opacity: 0,
         y: reduceMotion ? 0 : -Math.round(travel * 0.6),
-        transition: { duration: exitDuration, ease: [0.22, 1, 0.36, 1] },
+        transition: { duration: exitDuration, ease: transitionEase },
       }}
       className="flex-1 w-full py-2 flex flex-col gap-6"
     >
@@ -244,13 +246,18 @@ function ChronologyPage() {
 
   // Serie de la biblioteca por era: mediaId para reproducir y arte para el inspector.
   const seriesMediaMap = useMemo(() => {
-    const map = new Map<NonNullable<VolumeData['seriesId']>, { mediaId: number; posterUrl?: string; backdropUrl?: string }>();
+    const map = new Map<
+      NonNullable<VolumeData['seriesId']>,
+      { mediaId: number; tmdbId: number; isKai: boolean; posterUrl?: string; backdropUrl?: string }
+    >();
     const entries = getSafeCollectionEntries(libraryCollection);
     for (const entry of entries) {
       const tmdbId = entry.media?.tmdbId;
       if (!tmdbId) continue;
       const info = {
         mediaId: entry.mediaId,
+        tmdbId,
+        isKai: false,
         posterUrl: entry.media?.posterImage || undefined,
         backdropUrl: entry.media?.bannerImage || undefined,
       };
@@ -266,12 +273,20 @@ function ChronologyPage() {
       tmdbId === 42705 ||
       tmdbId === 61709;
 
-    let zSelected: { mediaId: number; posterUrl?: string; backdropUrl?: string } | undefined;
+    const findKaiEntry = () =>
+      entries.find((e) => e.media?.tmdbId === DRAGON_BALL_SERIES.KAI || e.media?.tmdbId === 61709) ??
+      entries.find((e) => isKaiTmdb(e.media?.tmdbId));
+
+    let zSelected:
+      | { mediaId: number; tmdbId: number; isKai: boolean; posterUrl?: string; backdropUrl?: string }
+      | undefined;
     if (zVariant === 'kai') {
-      const kaiEntry = entries.find((e) => isKaiTmdb(e.media?.tmdbId));
-      if (kaiEntry) {
+      const kaiEntry = findKaiEntry();
+      if (kaiEntry && kaiEntry.media?.tmdbId) {
         zSelected = {
           mediaId: kaiEntry.mediaId,
+          tmdbId: kaiEntry.media.tmdbId,
+          isKai: true,
           posterUrl: kaiEntry.media?.posterImage || undefined,
           backdropUrl: kaiEntry.media?.bannerImage || undefined,
         };
@@ -280,17 +295,21 @@ function ChronologyPage() {
 
     if (!zSelected) {
       const dbzEntry = entries.find((e) => e.media?.tmdbId === DRAGON_BALL_SERIES.Z);
-      if (dbzEntry) {
+      if (dbzEntry && dbzEntry.media?.tmdbId) {
         zSelected = {
           mediaId: dbzEntry.mediaId,
+          tmdbId: dbzEntry.media.tmdbId,
+          isKai: false,
           posterUrl: dbzEntry.media?.posterImage || undefined,
           backdropUrl: dbzEntry.media?.bannerImage || undefined,
         };
       } else {
-        const fallbackKai = entries.find((e) => isKaiTmdb(e.media?.tmdbId));
-        if (fallbackKai) {
+        const fallbackKai = findKaiEntry();
+        if (fallbackKai && fallbackKai.media?.tmdbId) {
           zSelected = {
             mediaId: fallbackKai.mediaId,
+            tmdbId: fallbackKai.media.tmdbId,
+            isKai: true,
             posterUrl: fallbackKai.media?.posterImage || undefined,
             backdropUrl: fallbackKai.media?.bannerImage || undefined,
           };
@@ -308,20 +327,21 @@ function ChronologyPage() {
     return VOLUMES_DATA.map((vol) => {
       const series = vol.seriesId ? seriesMediaMap.get(vol.seriesId) : undefined;
       const mediaId = series?.mediaId ?? vol.mediaId;
+      const tmdbId = series?.tmdbId ?? vol.tmdbId;
       const posterUrl = series?.posterUrl || vol.posterUrl;
       const backdropUrl = series?.backdropUrl || vol.backdropUrl;
-      const cacheKey = `${vol.id}|${mediaId ?? ''}|${posterUrl ?? ''}|${backdropUrl ?? ''}|${zVariant}`;
+      const isKai = vol.seriesId === 'z' && (series ? series.isKai : zVariant === 'kai');
+      const cacheKey = `${vol.id}|${mediaId ?? ''}|${tmdbId ?? ''}|${posterUrl ?? ''}|${backdropUrl ?? ''}|${isKai ? 'kai' : 'z'}`;
       const cached = ENRICHED_VOLUME_CACHE.get(cacheKey);
       if (cached) return cached;
 
       const rawSpan = DRAGON_BALL_STORY_SPANS.find((s) => s.id === vol.id);
-      const isKai = zVariant === 'kai' && vol.seriesId === 'z';
       const isKaiFiller = isKai && Boolean(rawSpan?.kaiFiller);
       const kaiStart = isKai && rawSpan?.kaiStartEpisode != null ? rawSpan.kaiStartEpisode : undefined;
       const kaiEnd = isKai && rawSpan?.kaiEndEpisode != null ? rawSpan.kaiEndEpisode : undefined;
 
-      const startEpisode = kaiStart ?? vol.startEpisode;
-      const endEpisode = kaiEnd ?? vol.endEpisode;
+      const startEpisode = isKaiFiller ? undefined : (kaiStart ?? vol.startEpisode);
+      const endEpisode = isKaiFiller ? undefined : (kaiEnd ?? vol.endEpisode);
       const episodesCount = isKaiFiller
         ? 0
         : (kaiStart != null && kaiEnd != null)
@@ -347,6 +367,7 @@ function ChronologyPage() {
       const enriched: VolumeData = {
         ...vol,
         mediaId,
+        tmdbId,
         posterUrl,
         backdropUrl,
         seriesTag,
@@ -369,12 +390,46 @@ function ChronologyPage() {
     });
   }, [seriesMediaMap, zVariant]);
 
+  const { data: momentTimes } = useGetChronologyMomentTimes();
+
+  // Superpone los segundos calibrados manualmente por el usuario sin mutar ENRICHED_VOLUME_CACHE.
+  const volumesWithMoments = useMemo(() => {
+    if (!momentTimes || Object.keys(momentTimes).length === 0) return enrichedVolumes;
+    return enrichedVolumes.map((vol) => {
+      const milestones = vol.detailedStory?.episodeMilestones;
+      if (!milestones || milestones.length === 0) return vol;
+      let changed = false;
+      const nextMilestones = milestones.map((m, idx) => {
+        const epNum =
+          m.absoluteEpisode ||
+          Number(m.episode.match(/\d+/)?.[0]) ||
+          vol.recommendedStartEpisode ||
+          vol.startEpisode ||
+          1;
+        const key = `${vol.id}:${epNum}:${idx}`;
+        if (Object.prototype.hasOwnProperty.call(momentTimes, key)) {
+          changed = true;
+          return { ...m, startSec: momentTimes[key] };
+        }
+        return m;
+      });
+      if (!changed || !vol.detailedStory) return vol;
+      return {
+        ...vol,
+        detailedStory: {
+          ...vol.detailedStory,
+          episodeMilestones: nextMilestones,
+        },
+      };
+    });
+  }, [enrichedVolumes, momentTimes]);
+
   // Avance por lapso (historial + marcas manuales), guardado en el servidor.
   const {
     progressById,
     readVolumeIds,
     handleToggleRead,
-  } = useChronologyProgress(enrichedVolumes);
+  } = useChronologyProgress(volumesWithMoments);
 
   // Precarga de la página de cada serie (código + datos) para que reproducir no espere:
   // en segundo plano al abrir la cronología y otra vez al apuntar una tarjeta, porque la
@@ -394,7 +449,7 @@ function ChronologyPage() {
   );
 
   useEffect(() => {
-    const mediaIds = [...new Set(enrichedVolumes.map((v) => v.mediaId).filter((id): id is number => !!id))];
+    const mediaIds = [...new Set(volumesWithMoments.map((v) => v.mediaId).filter((id): id is number => !!id))];
     if (mediaIds.length === 0) return;
     const run = () => mediaIds.forEach(preloadSeries);
     if (typeof window.requestIdleCallback === 'function') {
@@ -403,7 +458,7 @@ function ChronologyPage() {
     }
     const timer = setTimeout(run, 3500);
     return () => clearTimeout(timer);
-  }, [enrichedVolumes, preloadSeries]);
+  }, [volumesWithMoments, preloadSeries]);
 
   // Playback navigation handler directly from chronology to player/series/movies
   const handlePlayVolume = useCallback(
@@ -460,12 +515,12 @@ function ChronologyPage() {
 
   // Avance por era y global (lapsos y episodios): alimenta el tramo relleno de la barra de eras.
   const eraProgress = useMemo(
-    () => computeEraBar(enrichedVolumes, progressById) as Record<EraFilter, EraProgress>,
-    [enrichedVolumes, progressById]
+    () => computeEraBar(volumesWithMoments, progressById) as Record<EraFilter, EraProgress>,
+    [volumesWithMoments, progressById]
   );
 
   // Lapsos en el orden de estreno de cada serie.
-  const orderedVolumes = useMemo(() => [...enrichedVolumes].sort(compareRelease), [enrichedVolumes]);
+  const orderedVolumes = useMemo(() => [...volumesWithMoments].sort(compareRelease), [volumesWithMoments]);
 
   // Maratón desde un lapso: arma Mi Lista (pregunta antes de tocar una Mi Lista con contenido).
   const { startMarathon, busyId: marathonBusyId, pending: pendingMarathon, resolvePending } = useMarathonFromHere(orderedVolumes, progressById);
@@ -554,10 +609,15 @@ function ChronologyPage() {
   );
 
 
-  const inspectedIndex = useMemo(() => {
-    if (!inspectedVolume) return -1;
-    return filteredVolumes.findIndex((v) => v.id === inspectedVolume.id);
+  const activeInspectedVolume = useMemo(() => {
+    if (!inspectedVolume) return null;
+    return filteredVolumes.find((v) => v.id === inspectedVolume.id) ?? inspectedVolume;
   }, [inspectedVolume, filteredVolumes]);
+
+  const inspectedIndex = useMemo(() => {
+    if (!activeInspectedVolume) return -1;
+    return filteredVolumes.findIndex((v) => v.id === activeInspectedVolume.id);
+  }, [activeInspectedVolume, filteredVolumes]);
 
   const handlePrevVolume = useCallback(() => {
     if (inspectedIndex > 0) {
@@ -773,10 +833,10 @@ function ChronologyPage() {
           </DeferredMount>
 
           {/* Modal Inspector for Full Artwork View */}
-          {inspectedVolume && (
+          {activeInspectedVolume && (
               <React.Suspense fallback={null}>
                 <VolumeInspectorModal
-                  volume={inspectedVolume}
+                  volume={activeInspectedVolume}
                   isOpen={inspectorOpen}
                   onClose={() => setInspectorOpen(false)}
                   onCloseAutoFocus={handleCloseInspectorAutoFocus}

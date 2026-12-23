@@ -15,7 +15,7 @@ export function PlayerFallback({ label, sublabel }: PlayerFallbackProps = {}) {
         <div
             role="status"
             aria-live="polite"
-            className="fixed inset-0 bg-black flex flex-col justify-center items-center gap-5 z-player"
+            className="fixed inset-0 bg-black flex flex-col justify-center items-center gap-5 z-player animate-fade-in"
         >
             <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-brand-secondary"></div>
             {label && (

@@ -67,4 +67,14 @@ describe("settings hydration and persistence", () => {
         expect(changedSettings(edited, baseline)).toEqual({ theme: { themeEnableLiquidGlass: false } })
         expect(changedSettings(baseline, baseline)).toEqual({})
     })
+
+    it("hydrates and preserves per-series aspectRatioBySeries from server settings", () => {
+        const saved = settingsSchema.parse({
+            library: { aspectRatioBySeries: { "42": "fill", "99": "16/9" } },
+        })
+        const effective = getEffectiveSettings(saved)
+        expect(effective.library.aspectRatioBySeries).toEqual({ "42": "fill", "99": "16/9" })
+        syncStoresWithSettings(effective)
+        expect(usePlayerStore.getState().aspectRatioBySeries).toEqual({ 42: "fill", 99: "16/9" })
+    })
 })

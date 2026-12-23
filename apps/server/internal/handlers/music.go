@@ -40,7 +40,7 @@ func (h *Handler) authorizeMusicDirectory(c echo.Context, dir string) (string, e
 	if err != nil || !isAllowedSystemDir(realDir) {
 		return "", echo.NewHTTPError(http.StatusForbidden, "music directory forbidden")
 	}
-	if isLoopbackRequest(c) {
+	if !(h.App != nil && h.App.Cloud.Enabled) && isLoopbackRequest(c) {
 		return realDir, nil
 	}
 	if h.App == nil || h.App.Database == nil {

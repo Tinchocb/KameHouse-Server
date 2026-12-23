@@ -12,7 +12,6 @@ import (
 
 	"kamehouse/internal/database/models/dto"
 	"kamehouse/internal/events"
-	"kamehouse/internal/library/summary"
 )
 
 type continuityDispatcher struct {
@@ -71,7 +70,6 @@ func TestScannerContinuityFinalizeSkipped(t *testing.T) {
 	for _, disappears := range []bool{false, true} {
 		t.Run(map[bool]string{false: "present-once", true: "disappeared-not-restored"}[disappears], func(t *testing.T) {
 			scn := newPhaseScanner()
-			scn.ScanSummaryLogger = summary.NewScanSummaryLogger()
 			dir := t.TempDir()
 			path := filepath.Join(dir, "Show - 01.mkv")
 			writeFile(t, path, "synthetic")

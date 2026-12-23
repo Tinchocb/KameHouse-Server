@@ -121,205 +121,6 @@
     }
   },
   {
-    "name": "buildLibraryCollection",
-    "trimmedName": "buildLibraryCollection",
-    "comments": [
-      "buildLibraryCollection arma la coleccion principal y la deja en cache.",
-      ""
-    ],
-    "filepath": "internal/handlers/anime_collection.go",
-    "filename": "anime_collection.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "enrichEpisodesWithTMDB",
-    "trimmedName": "enrichEpisodesWithTMDB",
-    "comments": [
-      "enrichEpisodesWithTMDB fetches episode-level metadata from TMDB or Jikan and fills in",
-      "any fields that AniDB/local metadata left empty (title, overview/summary, still image, runtime).",
-      "Supports multi-season series by fetching all available seasons in parallel.",
-      "This is purely additive — never overwrites existing non-empty values.",
-      ""
-    ],
-    "filepath": "internal/handlers/anime_enrichment.go",
-    "filename": "anime_enrichment.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "isBrokenImageURL",
-    "trimmedName": "isBrokenImageURL",
-    "comments": [
-      "isBrokenImageURL returns true if the given URL is clearly an invalid / placeholder path that",
-      "will return a 404. These are short filename-style hashes (e.g. \"daima_poster.jpg\",",
-      "\"bardock_poster.jpg\") that were hardcoded without a real TMDB hash, or genuinely empty strings.",
-      ""
-    ],
-    "filepath": "internal/handlers/anime_enrichment.go",
-    "filename": "anime_enrichment.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "enrichMediaWithTMDB",
-    "trimmedName": "enrichMediaWithTMDB",
-    "comments": [
-      "enrichMediaWithTMDB fetches series-level metadata from TMDB or Jikan API if the local metadata or poster is missing/broken.",
-      ""
-    ],
-    "filepath": "internal/handlers/anime_enrichment.go",
-    "filename": "anime_enrichment.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "episodesEnriched",
-    "trimmedName": "episodesEnriched",
-    "comments": [
-      "episodesEnriched dice si todos los episodios ya traen imagen y sinopsis del proveedor principal.",
-      ""
-    ],
-    "filepath": "internal/handlers/anime_enrichment.go",
-    "filename": "anime_enrichment.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "animeEntryNeedsEnrichment",
-    "trimmedName": "animeEntryNeedsEnrichment",
-    "comments": [
-      "animeEntryNeedsEnrichment dice si la ficha tiene algo que TMDB/Jikan pueden completar y no está",
-      "en enfriamiento por un intento anterior que agotó el tiempo.",
-      ""
-    ],
-    "filepath": "internal/handlers/anime_enrichment.go",
-    "filename": "anime_enrichment.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "scheduleAnimeEnrichment",
-    "trimmedName": "scheduleAnimeEnrichment",
-    "comments": [
-      "scheduleAnimeEnrichment completa la ficha en segundo plano y la guarda en caché cuando termina.",
-      "Usa su propia copia de la ficha: la respuesta que ya salió no comparte memoria con este trabajo.",
-      "Si Jikan todavía no respondió, espera sus datos (hasta metadataWaitBudget) antes de completarla.",
-      ""
-    ],
-    "filepath": "internal/handlers/anime_enrichment.go",
-    "filename": "anime_enrichment.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "resolvePendingAnimeEntry",
-    "trimmedName": "resolvePendingAnimeEntry",
-    "comments": [
-      "Poll the shared metadata result, not the whole entry. Rebuilding a pending",
-      "entry repeats SQLite reads, filler hydration and every episode constructor.",
-      ""
-    ],
-    "filepath": "internal/handlers/anime_enrichment.go",
-    "filename": "anime_enrichment.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "publishAnimeEntry",
-    "trimmedName": "publishAnimeEntry",
-    "comments": [
-      "Both foreground builds and background enrichment may finish after a scan or",
-      "progress/source change. A retired snapshot must never repopulate the cache.",
-      ""
-    ],
-    "filepath": "internal/handlers/anime_entries.go",
-    "filename": "anime_entries.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
     "name": "HandleGetAnimeEntry",
     "trimmedName": "GetAnimeEntry",
     "comments": [
@@ -482,164 +283,6 @@
     }
   },
   {
-    "name": "prewarmAnimeMetadata",
-    "trimmedName": "prewarmAnimeMetadata",
-    "comments": [
-      "prewarmAnimeMetadata pide a Jikan la ficha de cada título de la biblioteca, de a uno y con",
-      "una pausa, para que quede en la caché persistente (7 días). Sin esto, abrir una ficha que",
-      "todavía no se consultó esperaba hasta jikanInlineWait (1,5 s) y, al reiniciar el servidor,",
-      "volvía a esperar: la ficha tardaba 1,5–3,5 s en frío y ~15 ms en caliente.",
-      "",
-      "Corre de fondo, después de `delay`, igual que prewarmShelfImages, y deja libre el limitador",
-      "de Jikan entre consultas para que las aperturas del usuario no queden detrás.",
-      ""
-    ],
-    "filepath": "internal/handlers/anime_metadata_prewarm.go",
-    "filename": "anime_metadata_prewarm.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "canonicalAnimeMediaID",
-    "trimmedName": "canonicalAnimeMediaID",
-    "comments": [
-      "canonicalAnimeMediaID es el mediaId con el que la biblioteca identifica cada título: el TMDB",
-      "para series y TMDB+1.000.000 para películas (mismo criterio que collection_hydrate.go).",
-      ""
-    ],
-    "filepath": "internal/handlers/anime_metadata_prewarm.go",
-    "filename": "anime_metadata_prewarm.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "HandleAuthSession",
-    "trimmedName": "AuthSession",
-    "comments": [
-      "HandleAuthSession exchanges an authenticated request for bounded credentials.",
-      "The route uses OptionalAuthMiddleware, including its failed-attempt budget.",
-      ""
-    ],
-    "filepath": "internal/handlers/auth.go",
-    "filename": "auth.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "sessionWSRequest",
-    "trimmedName": "sessionWSRequest",
-    "comments": [
-      "sessionWSRequest excludes query parameters: full API sessions must never be",
-      "accepted from URLs, histories or Referer headers.",
-      ""
-    ],
-    "filepath": "internal/handlers/auth.go",
-    "filename": "auth.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "cachedCacheDiskStats",
-    "trimmedName": "cachedCacheDiskStats",
-    "comments": [
-      "cachedCacheDiskStats devuelve la medida de dir si tiene menos de cacheDiskStatsTTL. Si no, un",
-      "unico recorrido (measure) sirve a todas las consultas que llegan mientras dura.",
-      ""
-    ],
-    "filepath": "internal/handlers/cache_handlers.go",
-    "filename": "cache_handlers.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "invalidateCacheDiskStats",
-    "trimmedName": "invalidateCacheDiskStats",
-    "comments": [
-      "invalidateCacheDiskStats descarta la medida compartida: tras una limpieza, la siguiente consulta",
-      "vuelve a recorrer el disco.",
-      ""
-    ],
-    "filepath": "internal/handlers/cache_handlers.go",
-    "filename": "cache_handlers.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "measureCacheDiskStats",
-    "trimmedName": "measureCacheDiskStats",
-    "comments": [
-      "measureCacheDiskStats recorre las carpetas de cache. Usar cachedCacheDiskStats en las consultas.",
-      ""
-    ],
-    "filepath": "internal/handlers/cache_handlers.go",
-    "filename": "cache_handlers.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
     "name": "HandleGetCacheStats",
     "trimmedName": "GetCacheStats",
     "comments": [
@@ -776,114 +419,6 @@
     }
   },
   {
-    "name": "BenchmarkCalcDirStats5000Files",
-    "trimmedName": "BenchmarkCalcDirStats5000Files",
-    "comments": [
-      "Coste de una medida de disco sobre una carpeta de miniaturas grande. Cada sondeo de la",
-      "pantalla de Sistema pagaba este recorrido entero; ahora lo comparten las consultas cercanas.",
-      ""
-    ],
-    "filepath": "internal/handlers/cache_stats_bench_test.go",
-    "filename": "cache_stats_bench_test.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "BenchmarkCachedCacheDiskStatsHit",
-    "trimmedName": "BenchmarkCachedCacheDiskStatsHit",
-    "comments": [
-      "Una consulta dentro del TTL no recorre el disco: solo lee la medida compartida.",
-      ""
-    ],
-    "filepath": "internal/handlers/cache_stats_bench_test.go",
-    "filename": "cache_stats_bench_test.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "TestCachedCacheDiskStatsSharesOneWalkWithinTTL",
-    "trimmedName": "TestCachedCacheDiskStatsSharesOneWalkWithinTTL",
-    "comments": [
-      "Las consultas cercanas de estadisticas de cache comparten un unico recorrido del disco: la",
-      "pantalla de Sistema consulta cada 1,5 s durante el calentamiento.",
-      ""
-    ],
-    "filepath": "internal/handlers/cache_stats_shared_test.go",
-    "filename": "cache_stats_shared_test.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "TestCachedCacheDiskStatsCollapsesConcurrentCallers",
-    "trimmedName": "TestCachedCacheDiskStatsCollapsesConcurrentCallers",
-    "comments": [
-      "Consultas simultaneas esperan al mismo recorrido en vez de lanzar uno cada una.",
-      ""
-    ],
-    "filepath": "internal/handlers/cache_stats_shared_test.go",
-    "filename": "cache_stats_shared_test.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "TestInvalidatedMeasurementIsNotPublished",
-    "trimmedName": "TestInvalidatedMeasurementIsNotPublished",
-    "comments": [
-      "Una medida que empezo antes de invalidar no puede publicarse despues: volveria a mostrar tamanos",
-      "anteriores a la limpieza durante el TTL.",
-      ""
-    ],
-    "filepath": "internal/handlers/cache_stats_shared_test.go",
-    "filename": "cache_stats_shared_test.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
     "name": "HandleGetLibraryEpisodeFile",
     "trimmedName": "GetLibraryEpisodeFile",
     "comments": [
@@ -942,27 +477,6 @@
       "returns": "[]handlers.ChronologyEpisodeFile",
       "returnGoType": "handlers.ChronologyEpisodeFile",
       "returnTypescriptType": "Array\u003cChronologyEpisodeFile\u003e"
-    }
-  },
-  {
-    "name": "isValidMomentKey",
-    "trimmedName": "isValidMomentKey",
-    "comments": [
-      "isValidMomentKey verifies that the key conforms to spanId:episode:index format.",
-      ""
-    ],
-    "filepath": "internal/handlers/chronology_moments.go",
-    "filename": "chronology_moments.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
     }
   },
   {
@@ -1088,28 +602,6 @@
     }
   },
   {
-    "name": "TestLibraryCollectionFixtureLatency",
-    "trimmedName": "TestLibraryCollectionFixtureLatency",
-    "comments": [
-      "Exercises the actual collection handler and response serialization against a",
-      "private SQLite library, with no metadata service, credentials or user files.",
-      ""
-    ],
-    "filepath": "internal/handlers/collection_latency_test.go",
-    "filename": "collection_latency_test.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
     "name": "HandleUpdateContinuityWatchHistoryItem",
     "trimmedName": "UpdateContinuityWatchHistoryItem",
     "comments": [
@@ -1222,101 +714,6 @@
       "returns": "continuity.WatchHistory",
       "returnGoType": "continuity.WatchHistory",
       "returnTypescriptType": "Continuity_WatchHistory"
-    }
-  },
-  {
-    "name": "crossOriginWriteGuard",
-    "trimmedName": "crossOriginWriteGuard",
-    "comments": [
-      "crossOriginWriteGuard rechaza con 403 las escrituras (POST/PUT/PATCH/DELETE)",
-      "que un navegador origina desde un sitio no confiable. Deja pasar:",
-      "  - pedidos sin Origin (sidecar, curl, apps nativas: no son páginas web);",
-      "  - orígenes de la lista permitida (los mismos que acepta el CORS);",
-      "  - orígenes de loopback (cualquier puerto) desde una conexión de loopback,",
-      "    p. ej. un servidor de desarrollo en otro puerto;",
-      "  - el mismo origen del Host, si ese host es una IP o un nombre local: así los",
-      "    clientes de la LAN funcionan sin configurar nada, y un nombre público que",
-      "    resuelva a este equipo (rebinding) no califica.",
-      ""
-    ],
-    "filepath": "internal/handlers/cross_origin_guard.go",
-    "filename": "cross_origin_guard.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "isLocalHostName",
-    "trimmedName": "isLocalHostName",
-    "comments": [
-      "isLocalHostName: una IP o un nombre que solo se resuelve en la red local.",
-      ""
-    ],
-    "filepath": "internal/handlers/cross_origin_guard.go",
-    "filename": "cross_origin_guard.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "writeDiagnosticsArchive",
-    "trimmedName": "writeDiagnosticsArchive",
-    "comments": [
-      "All archive work belongs to the requesting handler. A failed write or a",
-      "cancelled request stops subsequent snapshots and directory walks immediately.",
-      ""
-    ],
-    "filepath": "internal/handlers/diagnostics.go",
-    "filename": "diagnostics.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "validateBrowserPath",
-    "trimmedName": "validateBrowserPath",
-    "comments": [
-      "validateBrowserPath canonicaliza y rechaza traversal codificado, UNC y dirs de sistema.",
-      "Se usa en endpoints que navegan FS arbitrario (selector). No sustituye el jail",
-      "a librerías que sí hacen explorer/mediastream.",
-      ""
-    ],
-    "filepath": "internal/handlers/directory_selector.go",
-    "filename": "directory_selector.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
     }
   },
   {
@@ -1469,116 +866,6 @@
     }
   },
   {
-    "name": "HandleDrivePlay",
-    "trimmedName": "DrivePlay",
-    "comments": [
-      "HandleDrivePlay streams a video file directly from Google Drive using HTTP Range forwarding.",
-      "",
-      "\t@summary proxies media bytes from Google Drive with Range header support.",
-      "\t@route /api/v1/drive/play [GET, HEAD]",
-      ""
-    ],
-    "filepath": "internal/handlers/drive.go",
-    "filename": "drive.go",
-    "api": {
-      "summary": "proxies media bytes from Google Drive with Range header support.",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "driveBlockCache",
-    "trimmedName": "driveBlockCache",
-    "comments": [
-      "driveBlockCache abre (una vez) la caché de bloques en \u003ccache\u003e/drive-blocks.",
-      ""
-    ],
-    "filepath": "internal/handlers/drive.go",
-    "filename": "drive.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "validateDriveCache",
-    "trimmedName": "validateDriveCache",
-    "comments": [
-      "validateDriveCache refreshes the immutable block namespace before a reader",
-      "opens cached data. Metadata lookups are deduplicated with a short TTL.",
-      ""
-    ],
-    "filepath": "internal/handlers/drive.go",
-    "filename": "drive.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "parseSingleByteRange",
-    "trimmedName": "parseSingleByteRange",
-    "comments": [
-      "parseSingleByteRange parses \"bytes=S-E\" / \"bytes=S-\" (end -1). An empty header",
-      "is the whole file (hasRange=false). simple=false for suffix or multi-ranges.",
-      ""
-    ],
-    "filepath": "internal/handlers/drive.go",
-    "filename": "drive.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "forwardDriveRange",
-    "trimmedName": "forwardDriveRange",
-    "comments": [
-      "forwardDriveRange proxies a Range header to Drive as-is (single upstream request).",
-      ""
-    ],
-    "filepath": "internal/handlers/drive.go",
-    "filename": "drive.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
     "name": "HandleDriveScan",
     "trimmedName": "DriveScan",
     "comments": [
@@ -1597,114 +884,6 @@
       "methods": [
         "POST"
       ],
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "startDriveScan",
-    "trimmedName": "startDriveScan",
-    "comments": [
-      "startDriveScan lanza en segundo plano un escaneo de la carpeta configurada. Lo usan el botón de",
-      "escanear, el selector de carpeta y la sincronización automática (automatic=true, sin avisos).",
-      ""
-    ],
-    "filepath": "internal/handlers/drive.go",
-    "filename": "drive.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "applyDriveConfig",
-    "trimmedName": "applyDriveConfig",
-    "comments": [
-      "applyDriveConfig reconstruye el cliente de Drive con los ajustes efectivos. Parte de GetSettings",
-      "y no de los ajustes guardados: las credenciales provisionadas por entorno no están en la base.",
-      ""
-    ],
-    "filepath": "internal/handlers/drive.go",
-    "filename": "drive.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "startDriveAutoSync",
-    "trimmedName": "startDriveAutoSync",
-    "comments": [
-      "startDriveAutoSync arranca una única vez el bucle que escanea Drive sola: al arrancar la app,",
-      "al cambiar de carpeta, al reintentar tras un fallo y cada intervalo configurado.",
-      ""
-    ],
-    "filepath": "internal/handlers/drive_autosync.go",
-    "filename": "drive_autosync.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "driveAutoSyncTick",
-    "trimmedName": "driveAutoSyncTick",
-    "comments": [
-      "driveAutoSyncTick escanea Drive si los ajustes y el estado del servicio lo piden.",
-      ""
-    ],
-    "filepath": "internal/handlers/drive_autosync.go",
-    "filename": "drive_autosync.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "driveClient",
-    "trimmedName": "driveClient",
-    "comments": [
-      "driveClient devuelve el cliente de Drive si la cuenta está conectada.",
-      ""
-    ],
-    "filepath": "internal/handlers/drive_folders.go",
-    "filename": "drive_folders.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
       "params": [],
       "bodyFields": [],
       "returns": "bool",
@@ -1767,342 +946,57 @@
     }
   },
   {
-    "name": "driveFolderHandler",
-    "trimmedName": "driveFolderHandler",
+    "name": "HandleDriveExportShare",
+    "trimmedName": "DriveExportShare",
     "comments": [
-      "driveFolderHandler devuelve un handler con Drive sin conectar: las rutas de carpetas deben",
-      "rechazar la petición antes de hablar con Google.",
-      ""
-    ],
-    "filepath": "internal/handlers/drive_folders_test.go",
-    "filename": "drive_folders_test.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "TestDriveInputURLResolvesGdriveToLoopback",
-    "trimmedName": "TestDriveInputURLResolvesGdriveToLoopback",
-    "comments": [
-      "Los episodios de Drive se huellan y se prueban por la URL interna de loopback: el resolver",
-      "tiene que mandar gdrive:// ahí y dejar intactas las rutas locales.",
-      ""
-    ],
-    "filepath": "internal/handlers/drive_input_url_test.go",
-    "filename": "drive_input_url_test.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "isDriveInternalRequest",
-    "trimmedName": "isDriveInternalRequest",
-    "comments": [
-      "isDriveInternalRequest valida el token interno de un pedido a /drive/play.",
-      ""
-    ],
-    "filepath": "internal/handlers/drive_mediastream.go",
-    "filename": "drive_mediastream.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "driveLoopbackBase",
-    "trimmedName": "driveLoopbackBase",
-    "comments": [
-      "driveLoopbackBase devuelve scheme://host:port para llegar al propio servidor.",
-      ""
-    ],
-    "filepath": "internal/handlers/drive_mediastream.go",
-    "filename": "drive_mediastream.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "configureDriveLoopbackClient",
-    "trimmedName": "configureDriveLoopbackClient",
-    "comments": [
-      "configureDriveLoopbackClient hace que el lector de Cues (cassette) confíe en el",
-      "certificado autofirmado del servidor cuando TLS está activo, en vez de",
-      "desactivar la verificación.",
-      ""
-    ],
-    "filepath": "internal/handlers/drive_mediastream.go",
-    "filename": "drive_mediastream.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "driveInternalURL",
-    "trimmedName": "driveInternalURL",
-    "comments": [
-      "driveInternalURL arma la URL de loopback con la que ffprobe/ffmpeg leen el",
-      "archivo de Drive. `ext` le dice al pipeline qué contenedor es (la ruta no la tiene).",
-      ""
-    ],
-    "filepath": "internal/handlers/drive_mediastream.go",
-    "filename": "drive_mediastream.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "driveInputURL",
-    "trimmedName": "driveInputURL",
-    "comments": [
-      "driveInputURL devuelve lo que ffmpeg/ffprobe abren para una ruta de la biblioteca: las",
-      "gdrive:// pasan por el endpoint interno de loopback; cualquier otra ruta sigue igual.",
-      ""
-    ],
-    "filepath": "internal/handlers/drive_mediastream.go",
-    "filename": "drive_mediastream.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "parseDrivePath",
-    "trimmedName": "parseDrivePath",
-    "comments": [
-      "parseDrivePath separa \"gdrive://\u003cfileId\u003e/\u003cruta relativa\u003e\" en id y nombre.",
-      ""
-    ],
-    "filepath": "internal/handlers/drive_mediastream.go",
-    "filename": "drive_mediastream.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "publicDriveContainer",
-    "trimmedName": "publicDriveContainer",
-    "comments": [
-      "publicDriveContainer adapta un container construido sobre la URL interna para",
-      "devolverlo al cliente: no expone la URL con el token interno y quita subtítulos",
-      "y fuentes embebidos, que en Drive solo se exponen una vez extraídos",
-      "(addDriveEmbeddedSubtitles): extraerlos requiere bajar el archivo entero.",
-      ""
-    ],
-    "filepath": "internal/handlers/drive_mediastream.go",
-    "filename": "drive_mediastream.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "requestDriveMediaContainer",
-    "trimmedName": "requestDriveMediaContainer",
-    "comments": [
-      "requestDriveMediaContainer resuelve la reproducción de un archivo de Google Drive.",
-      "  - Direct: el navegador lee /drive/play; ffprobe (vía loopback, cacheado) aporta",
-      "    las pistas de audio y capítulos reales para el menú del reproductor.",
-      "  - Transcode: el transcoder usa la URL de loopback como entrada, lo que permite",
-      "    cambiar de pista de audio (el navegador no puede hacerlo en un MKV directo).",
-      ""
-    ],
-    "filepath": "internal/handlers/drive_mediastream.go",
-    "filename": "drive_mediastream.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "respondDriveTranscode",
-    "trimmedName": "respondDriveTranscode",
-    "comments": [
-      "respondDriveTranscode sirve un archivo de Drive en transcode (HLS). Los errores tipados del",
-      "transcoder salen con su codigo HTTP: 409 si la transcodificacion esta desactivada, 503 si no arranca.",
-      ""
-    ],
-    "filepath": "internal/handlers/drive_mediastream.go",
-    "filename": "drive_mediastream.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "persistDriveTechnicalInfo",
-    "trimmedName": "persistDriveTechnicalInfo",
-    "comments": [
-      "persistDriveTechnicalInfo replaces assumed codecs with real probe results.",
-      "Work on a copy: callers may retain the previous technical-info snapshot.",
-      ""
-    ],
-    "filepath": "internal/handlers/drive_mediastream.go",
-    "filename": "drive_mediastream.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "addDriveEmbeddedSubtitles",
-    "trimmedName": "addDriveEmbeddedSubtitles",
-    "comments": [
-      "addDriveEmbeddedSubtitles expone en el container de un archivo de Drive las pistas",
-      "embebidas que ffprobe encontró (`src`, el container sin filtrar).",
-      "  - Si ya se extrajeron (caché por hash de la ruta gdrive://): quedan listas para",
-      "    usar, igual que en un archivo local, junto con sus fuentes.",
-      "  - Si no: se listan como pendientes (NeedsExtraction, sin enlace) para que el",
-      "    reproductor ofrezca extraerlas. Extraer obliga a leer el archivo entero, por eso",
-      "    nunca se hace sin que el usuario lo pida.",
+      "HandleDriveExportShare exports a shareable .kamehouse access file without user tokens.",
       "",
-      "`out.MediaInfo` debe ser una copia privada (publicDriveContainer ya la hace).",
+      "\t@summary exports a shareable Google Drive access file without user tokens.",
+      "\t@route /api/v1/drive/export-share [GET]",
+      "\t@returns file",
       ""
     ],
-    "filepath": "internal/handlers/drive_subtitles.go",
-    "filename": "drive_subtitles.go",
+    "filepath": "internal/handlers/drive_share.go",
+    "filename": "drive_share.go",
     "api": {
-      "summary": "",
+      "summary": "exports a shareable Google Drive access file without user tokens.",
       "descriptions": [],
-      "endpoint": "",
-      "methods": null,
+      "endpoint": "/api/v1/drive/export-share",
+      "methods": [
+        "GET"
+      ],
       "params": [],
       "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
+      "returns": "file",
+      "returnGoType": "file",
+      "returnTypescriptType": "file"
     }
   },
   {
-    "name": "extractableSubtitles",
-    "trimmedName": "extractableSubtitles",
+    "name": "HandleDriveImportShare",
+    "trimmedName": "DriveImportShare",
     "comments": [
-      "extractableSubtitles son las pistas que la extracción sabe volcar a la caché:",
-      "texto (srt/ass/ssa/vtt) y PGS (.sup).",
+      "HandleDriveImportShare imports a .kamehouse Drive access bundle and prepares OAuth login.",
+      "",
+      "\t@summary imports a Google Drive access bundle and prepares OAuth login.",
+      "\t@route /api/v1/drive/import-share [POST]",
+      "\t@returns handlers.DriveImportShareResult",
       ""
     ],
-    "filepath": "internal/handlers/drive_subtitles.go",
-    "filename": "drive_subtitles.go",
+    "filepath": "internal/handlers/drive_share.go",
+    "filename": "drive_share.go",
     "api": {
-      "summary": "",
+      "summary": "imports a Google Drive access bundle and prepares OAuth login.",
       "descriptions": [],
-      "endpoint": "",
-      "methods": null,
+      "endpoint": "/api/v1/drive/import-share",
+      "methods": [
+        "POST"
+      ],
       "params": [],
       "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "validDrivePathParam",
-    "trimmedName": "validDrivePathParam",
-    "comments": [
-      "validDrivePathParam valida un path gdrive:// recibido del cliente.",
-      ""
-    ],
-    "filepath": "internal/handlers/drive_subtitles.go",
-    "filename": "drive_subtitles.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
+      "returns": "handlers.DriveImportShareResult",
+      "returnGoType": "handlers.DriveImportShareResult",
+      "returnTypescriptType": "DriveImportShareResult"
     }
   },
   {
@@ -2186,74 +1080,6 @@
     }
   },
   {
-    "name": "driveFileSize",
-    "trimmedName": "driveFileSize",
-    "comments": [
-      "driveFileSize devuelve el tamaño del archivo de Drive (0 si no se pudo saber): del",
-      "índice local o, si no está, de la API de Drive.",
-      ""
-    ],
-    "filepath": "internal/handlers/drive_subtitles.go",
-    "filename": "drive_subtitles.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "driveSubtitleSource",
-    "trimmedName": "driveSubtitleSource",
-    "comments": [
-      "driveSubtitleSource abre, para el repositorio, la lectura por rangos de un archivo de",
-      "Drive. Pasa por la misma caché de bloques que la reproducción (/drive/play): lo que",
-      "se bajó para reproducir no se vuelve a pedir, y lo que lee esto lo aprovecha el video.",
-      ""
-    ],
-    "filepath": "internal/handlers/drive_subtitles.go",
-    "filename": "drive_subtitles.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "driveSubtitleDirectSource",
-    "trimmedName": "driveSubtitleDirectSource",
-    "comments": [
-      "driveSubtitleDirectSource es driveSubtitleSource sin la caché de bloques: para leer unos",
-      "pocos bytes sueltos (un bloque de subtítulo ubicado por el índice del archivo) no conviene",
-      "bajar el bloque de 16 MiB que los contiene. La revisión ya la verificó quien abrió la sesión.",
-      ""
-    ],
-    "filepath": "internal/handlers/drive_subtitles.go",
-    "filename": "drive_subtitles.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
     "name": "HandleDriveSubtitlesTitleCard",
     "trimmedName": "DriveSubtitlesTitleCard",
     "comments": [
@@ -2310,319 +1136,6 @@
     }
   },
   {
-    "name": "serveDriveThumbnail",
-    "trimmedName": "serveDriveThumbnail",
-    "comments": [
-      "serveDriveThumbnail serves Drive's own preview frame for an indexed gdrive:// file,",
-      "caching it on disk and in memory like locally extracted thumbnails.",
-      ""
-    ],
-    "filepath": "internal/handlers/drive_thumbnail.go",
-    "filename": "drive_thumbnail.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "driveThumbnailHash",
-    "trimmedName": "driveThumbnailHash",
-    "comments": [
-      "driveThumbnailHash identifica el frame de un archivo de Drive: id, mtime y ancho.",
-      ""
-    ],
-    "filepath": "internal/handlers/drive_thumbnail.go",
-    "filename": "drive_thumbnail.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "fetchDriveThumbnail",
-    "trimmedName": "fetchDriveThumbnail",
-    "comments": [
-      "fetchDriveThumbnail baja el frame que Drive tiene para el archivo y lo guarda en disco.",
-      "Lo usan el endpoint (al mirar) y el precalentado tras un escaneo: comparten el",
-      "singleflight y el tope de pedidos simultáneos, así no se duplica el trabajo ni se",
-      "satura la cuota de la API. Un archivo sin frame en Drive se recuerda un rato.",
-      ""
-    ],
-    "filepath": "internal/handlers/drive_thumbnail.go",
-    "filename": "drive_thumbnail.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "driveThumbnailKnownMissing",
-    "trimmedName": "driveThumbnailKnownMissing",
-    "comments": [
-      "driveThumbnailKnownMissing dice si ya se sabe (en memoria o por la marca en disco) que Drive",
-      "no tiene frame para este archivo, sin volver a preguntarle.",
-      ""
-    ],
-    "filepath": "internal/handlers/drive_thumbnail.go",
-    "filename": "drive_thumbnail.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "withExternalSubtitles",
-    "trimmedName": "withExternalSubtitles",
-    "comments": [
-      "withExternalSubtitles devuelve una copia del container con los subtítulos externos",
-      "de un video local (.srt/.ass/.ssa/.vtt junto al archivo, en Subs/…) sumados a los",
-      "embebidos. No modifica el container recibido: es el compartido de la caché de",
-      "playback.",
-      ""
-    ],
-    "filepath": "internal/handlers/external_subtitles.go",
-    "filename": "external_subtitles.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "addDriveExternalSubtitles",
-    "trimmedName": "addDriveExternalSubtitles",
-    "comments": [
-      "addDriveExternalSubtitles suma al container público de un archivo de Drive los",
-      "subtítulos que están en su misma carpeta con el mismo nombre base. `out.MediaInfo`",
-      "debe ser una copia privada (publicDriveContainer ya la hace).",
-      ""
-    ],
-    "filepath": "internal/handlers/external_subtitles.go",
-    "filename": "external_subtitles.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "appendExternalSubtitles",
-    "trimmedName": "appendExternalSubtitles",
-    "comments": [
-      "appendExternalSubtitles agrega las pistas externas tras las embebidas, en una",
-      "lista nueva (nunca sobre el slice del container compartido).",
-      ""
-    ],
-    "filepath": "internal/handlers/external_subtitles.go",
-    "filename": "external_subtitles.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "TestAddDriveEmbeddedSubtitlesMarksProgressive",
-    "trimmedName": "TestAddDriveEmbeddedSubtitlesMarksProgressive",
-    "comments": [
-      "En un MKV de Drive con Cues, las pistas de texto se leen por ventanas (progresivas, sin",
-      "botón) y el resto (PGS) sigue pendiente de la extracción completa.",
-      ""
-    ],
-    "filepath": "internal/handlers/external_subtitles_test.go",
-    "filename": "external_subtitles_test.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "healthSnapshot",
-    "trimmedName": "healthSnapshot",
-    "comments": [
-      "healthSnapshot devuelve el ultimo resultado cacheado o lo recalcula. Sin locks en el camino",
-      "caliente. Si un chequeo entra en panico, singleflight libera la clave y el pedido siguiente",
-      "vuelve a intentar: nada queda bloqueado para siempre.",
-      ""
-    ],
-    "filepath": "internal/handlers/health.go",
-    "filename": "health.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "HandleRetagEpisodes",
-    "trimmedName": "RetagEpisodes",
-    "comments": [
-      "HandleRetagEpisodes re-runs IntelligenceTagger on all LibraryEpisode records",
-      "using the titles and descriptions already stored in the DB — no TMDB API needed.",
-      "Trigger this via POST /api/v1/home/retag after adding new tag rules.",
-      ""
-    ],
-    "filepath": "internal/handlers/home.go",
-    "filename": "home.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "currentAccountID",
-    "trimmedName": "currentAccountID",
-    "comments": [
-      "currentAccountID devuelve la cuenta del request: el user_id inyectado por un",
-      "middleware de auth si existe (futuro multi-usuario), si no la cuenta local.",
-      ""
-    ],
-    "filepath": "internal/handlers/identity.go",
-    "filename": "identity.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "TestAsistenteInicialSoloEnPrimerArranque",
-    "trimmedName": "TestAsistenteInicialSoloEnPrimerArranque",
-    "comments": [
-      "/status pide el asistente inicial solo mientras el primer arranque no se haya",
-      "completado: con la fila nueva sí, y después de guardarlo ya no.",
-      ""
-    ],
-    "filepath": "internal/handlers/initial_setup_status_test.go",
-    "filename": "initial_setup_status_test.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "TestAsistenteInicialClienteNoAutorizado",
-    "trimmedName": "TestAsistenteInicialClienteNoAutorizado",
-    "comments": [
-      "Un cliente no autorizado recibe ajustes vacíos (ID 0): el asistente sigue pidiéndose.",
-      ""
-    ],
-    "filepath": "internal/handlers/initial_setup_status_test.go",
-    "filename": "initial_setup_status_test.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "TestAsistenteInicialNoCierraSiFallaElTranscoder",
-    "trimmedName": "TestAsistenteInicialNoCierraSiFallaElTranscoder",
-    "comments": [
-      "Si el transcoder falla, el asistente no debe quedar cerrado con la biblioteca guardada:",
-      "el reintento tiene que volver a pedir el asistente completo.",
-      ""
-    ],
-    "filepath": "internal/handlers/initial_setup_transcoder_test.go",
-    "filename": "initial_setup_transcoder_test.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
     "name": "HandleSemanticSearch",
     "trimmedName": "SemanticSearch",
     "comments": [
@@ -2650,28 +1163,6 @@
       "returns": "[]intelligence.SemanticSearchResult",
       "returnGoType": "intelligence.SemanticSearchResult",
       "returnTypescriptType": "Array\u003cSemanticSearchResult\u003e"
-    }
-  },
-  {
-    "name": "TestHandleGettingStartedRechazaCarpetasDeSistema",
-    "trimmedName": "TestHandleGettingStartedRechazaCarpetasDeSistema",
-    "comments": [
-      "El asistente inicial guardaba las carpetas tal cual llegaban, sin ninguna de las",
-      "reglas del guardado de ajustes.",
-      ""
-    ],
-    "filepath": "internal/handlers/library_paths_validation_test.go",
-    "filename": "library_paths_validation_test.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
     }
   },
   {
@@ -2782,72 +1273,6 @@
     }
   },
   {
-    "name": "effective",
-    "trimmedName": "effective",
-    "comments": [
-      "effective devuelve el origen que realmente aplica a la serie.",
-      ""
-    ],
-    "filepath": "internal/handlers/media_source.go",
-    "filename": "media_source.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "localDiskDisconnected",
-    "trimmedName": "localDiskDisconnected",
-    "comments": [
-      "localDiskDisconnected indica si el usuario desconectó el disco local",
-      "(library.disableLocalScanning): no se escanea ni se vigila el disco.",
-      ""
-    ],
-    "filepath": "internal/handlers/media_source.go",
-    "filename": "media_source.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "visibleLocalFiles",
-    "trimmedName": "visibleLocalFiles",
-    "comments": [
-      "visibleLocalFiles aplica los orígenes globales y por serie a una lista de",
-      "archivos. Solo filtra la vista: no usar el resultado para escribir con",
-      "InsertLocalFiles, que borra lo que no recibe.",
-      ""
-    ],
-    "filepath": "internal/handlers/media_source.go",
-    "filename": "media_source.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
     "name": "HandleGetAnimeEntrySource",
     "trimmedName": "GetAnimeEntrySource",
     "comments": [
@@ -2885,55 +1310,6 @@
         }
       ],
       "bodyFields": [],
-      "returns": "handlers.MediaSourceInfo",
-      "returnGoType": "handlers.MediaSourceInfo",
-      "returnTypescriptType": "MediaSourceInfo"
-    }
-  },
-  {
-    "name": "HandleSetAnimeEntrySource",
-    "trimmedName": "SetAnimeEntrySource",
-    "comments": [
-      "HandleSetAnimeEntrySource sets the playback source of a series.",
-      "",
-      "\t@summary sets the playback source of a series.",
-      "\t@desc \"auto\" plays local first and falls back to the cloud; \"local\" and \"cloud\" show only that source.",
-      "\t@route /api/v1/library/anime-entry/source [POST]",
-      "\t@returns handlers.MediaSourceInfo",
-      ""
-    ],
-    "filepath": "internal/handlers/media_source.go",
-    "filename": "media_source.go",
-    "api": {
-      "summary": "sets the playback source of a series.",
-      "descriptions": [
-        "\"auto\" plays local first and falls back to the cloud; \"local\" and \"cloud\" show only that source."
-      ],
-      "endpoint": "/api/v1/library/anime-entry/source",
-      "methods": [
-        "POST"
-      ],
-      "params": [],
-      "bodyFields": [
-        {
-          "name": "MediaID",
-          "jsonName": "mediaId",
-          "goType": "int",
-          "usedStructType": "",
-          "typescriptType": "number",
-          "required": true,
-          "descriptions": []
-        },
-        {
-          "name": "Source",
-          "jsonName": "source",
-          "goType": "string",
-          "usedStructType": "",
-          "typescriptType": "string",
-          "required": true,
-          "descriptions": []
-        }
-      ],
       "returns": "handlers.MediaSourceInfo",
       "returnGoType": "handlers.MediaSourceInfo",
       "returnTypescriptType": "MediaSourceInfo"
@@ -3113,27 +1489,6 @@
     }
   },
   {
-    "name": "getClientID",
-    "trimmedName": "getClientID",
-    "comments": [
-      "getClientID resolves the client ID from query param, header, or context cookie.",
-      ""
-    ],
-    "filepath": "internal/handlers/mediastream.go",
-    "filename": "mediastream.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
     "name": "HandleMediastreamShutdownTranscodeStream",
     "trimmedName": "MediastreamShutdownTranscodeStream",
     "comments": [
@@ -3285,6 +1640,42 @@
           "descriptions": []
         },
         {
+          "name": "RecapStart",
+          "jsonName": "recapStart",
+          "goType": "float64",
+          "usedStructType": "",
+          "typescriptType": "number",
+          "required": true,
+          "descriptions": []
+        },
+        {
+          "name": "RecapEnd",
+          "jsonName": "recapEnd",
+          "goType": "float64",
+          "usedStructType": "",
+          "typescriptType": "number",
+          "required": true,
+          "descriptions": []
+        },
+        {
+          "name": "PreviewStart",
+          "jsonName": "previewStart",
+          "goType": "float64",
+          "usedStructType": "",
+          "typescriptType": "number",
+          "required": true,
+          "descriptions": []
+        },
+        {
+          "name": "PreviewEnd",
+          "jsonName": "previewEnd",
+          "goType": "float64",
+          "usedStructType": "",
+          "typescriptType": "number",
+          "required": true,
+          "descriptions": []
+        },
+        {
           "name": "Source",
           "jsonName": "source",
           "goType": "string",
@@ -3312,52 +1703,6 @@
           "descriptions": []
         }
       ],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "autoDetectSkipTimesEnabled",
-    "trimmedName": "autoDetectSkipTimesEnabled",
-    "comments": [
-      "autoDetectSkipTimesEnabled indica si el scan oportunista de skip times está",
-      "habilitado en la configuración de la biblioteca (default true).",
-      ""
-    ],
-    "filepath": "internal/handlers/mediastream.go",
-    "filename": "mediastream.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "transcodeActive",
-    "trimmedName": "transcodeActive",
-    "comments": [
-      "transcodeActive indica si hay una reproducción en curso servida por el",
-      "transcoder (que compite fuerte por CPU/IO). El direct play es barato y no se",
-      "considera. Ante cualquier duda (repo no inicializado) devolvemos false para no",
-      "bloquear la detección.",
-      ""
-    ],
-    "filepath": "internal/handlers/mediastream.go",
-    "filename": "mediastream.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
       "returns": "bool",
       "returnGoType": "bool",
       "returnTypescriptType": "boolean"
@@ -3429,6 +1774,36 @@
       "returns": "bool",
       "returnGoType": "bool",
       "returnTypescriptType": "boolean"
+    }
+  },
+  {
+    "name": "HandleDiagnoseSkipTimes",
+    "trimmedName": "DiagnoseSkipTimes",
+    "comments": [
+      "HandleDiagnoseSkipTimes runs subtitle-based skip detection in dry-run mode and returns explainable diagnostics.",
+      "",
+      "\t@summary diagnose skip times from subtitles.",
+      "\t@desc Analyzes subtitles (external, cached, or MKV cue windows) for OP, Recap, ED, and Preview without modifying the database.",
+      "\t@returns []skipdetect.EpisodeDiagnosis",
+      "\t@route /api/v1/mediastream/skip-times/diagnose [GET]",
+      ""
+    ],
+    "filepath": "internal/handlers/mediastream.go",
+    "filename": "mediastream.go",
+    "api": {
+      "summary": "diagnose skip times from subtitles.",
+      "descriptions": [
+        "Analyzes subtitles (external, cached, or MKV cue windows) for OP, Recap, ED, and Preview without modifying the database."
+      ],
+      "endpoint": "/api/v1/mediastream/skip-times/diagnose",
+      "methods": [
+        "GET"
+      ],
+      "params": [],
+      "bodyFields": [],
+      "returns": "[]skipdetect.EpisodeDiagnosis",
+      "returnGoType": "skipdetect.EpisodeDiagnosis",
+      "returnTypescriptType": "Array\u003cEpisodeDiagnosis\u003e"
     }
   },
   {
@@ -3556,46 +1931,57 @@
     }
   },
   {
-    "name": "clearProviderMetadata",
-    "trimmedName": "clearProviderMetadata",
+    "name": "HandleExportMetadataBundle",
+    "trimmedName": "ExportMetadataBundle",
     "comments": [
-      "Both manual entry points share the same namespace allowlist and barriers.",
+      "HandleExportMetadataBundle exports library metadata into a standalone .kamehouse bundle.",
+      "",
+      "\t@summary exports library metadata into a standalone .kamehouse bundle.",
+      "\t@route /api/v1/metadata/export [GET]",
+      "\t@returns file",
       ""
     ],
-    "filepath": "internal/handlers/metadata.go",
-    "filename": "metadata.go",
+    "filepath": "internal/handlers/metadata_bundle.go",
+    "filename": "metadata_bundle.go",
     "api": {
-      "summary": "",
+      "summary": "exports library metadata into a standalone .kamehouse bundle.",
       "descriptions": [],
-      "endpoint": "",
-      "methods": null,
+      "endpoint": "/api/v1/metadata/export",
+      "methods": [
+        "GET"
+      ],
       "params": [],
       "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
+      "returns": "file",
+      "returnGoType": "file",
+      "returnTypescriptType": "file"
     }
   },
   {
-    "name": "authorizeMusicDirectory",
-    "trimmedName": "authorizeMusicDirectory",
+    "name": "HandleImportMetadataBundle",
+    "trimmedName": "ImportMetadataBundle",
     "comments": [
-      "Only the host may browse arbitrary folders. Remote players can access the",
-      "music root saved locally in settings (including its openings subdirectory).",
+      "HandleImportMetadataBundle imports a standalone .kamehouse metadata bundle into the database.",
+      "",
+      "\t@summary imports a standalone .kamehouse metadata bundle into the database.",
+      "\t@route /api/v1/metadata/import [POST]",
+      "\t@returns handlers.MetadataImportResult",
       ""
     ],
-    "filepath": "internal/handlers/music.go",
-    "filename": "music.go",
+    "filepath": "internal/handlers/metadata_bundle.go",
+    "filename": "metadata_bundle.go",
     "api": {
-      "summary": "",
+      "summary": "imports a standalone .kamehouse metadata bundle into the database.",
       "descriptions": [],
-      "endpoint": "",
-      "methods": null,
+      "endpoint": "/api/v1/metadata/import",
+      "methods": [
+        "POST"
+      ],
       "params": [],
       "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
+      "returns": "handlers.MetadataImportResult",
+      "returnGoType": "handlers.MetadataImportResult",
+      "returnTypescriptType": "MetadataImportResult"
     }
   },
   {
@@ -3679,144 +2065,6 @@
       "returns": "handlers.NotificationList",
       "returnGoType": "handlers.NotificationList",
       "returnTypescriptType": "NotificationList"
-    }
-  },
-  {
-    "name": "HandleMarkNotificationsRead",
-    "trimmedName": "MarkNotificationsRead",
-    "comments": [
-      "HandleMarkNotificationsRead marks one notification (id \u003e 0) or all (id omitted/0) as read.",
-      "",
-      "\t@summary marks notifications as read.",
-      "\t@route /api/v1/notifications/read [POST]",
-      "\t@returns bool",
-      ""
-    ],
-    "filepath": "internal/handlers/notifications.go",
-    "filename": "notifications.go",
-    "api": {
-      "summary": "marks notifications as read.",
-      "descriptions": [],
-      "endpoint": "/api/v1/notifications/read",
-      "methods": [
-        "POST"
-      ],
-      "params": [],
-      "bodyFields": [
-        {
-          "name": "ID",
-          "jsonName": "id",
-          "goType": "uint",
-          "usedStructType": "",
-          "typescriptType": "number",
-          "required": true,
-          "descriptions": []
-        }
-      ],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "HandleClearNotifications",
-    "trimmedName": "ClearNotifications",
-    "comments": [
-      "HandleClearNotifications deletes all stored notifications.",
-      "",
-      "\t@summary clears all notifications.",
-      "\t@route /api/v1/notifications [DELETE]",
-      "\t@returns bool",
-      ""
-    ],
-    "filepath": "internal/handlers/notifications.go",
-    "filename": "notifications.go",
-    "api": {
-      "summary": "clears all notifications.",
-      "descriptions": [],
-      "endpoint": "/api/v1/notifications",
-      "methods": [
-        "DELETE"
-      ],
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "validPlaybackBeat",
-    "trimmedName": "validPlaybackBeat",
-    "comments": [
-      "validPlaybackBeat es fail-soft para telemetría fire-and-forget (heartbeat 5s):",
-      "los beats sin identidad o fuera de rango se descartan en silencio en vez de",
-      "ensuciar el historial o devolver 400 en el hot path.",
-      ""
-    ],
-    "filepath": "internal/handlers/playback_sync.go",
-    "filename": "playback_sync.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "StartPlaybackHeartbeatSubscriber",
-    "trimmedName": "StartPlaybackHeartbeatSubscriber",
-    "comments": [
-      "StartPlaybackHeartbeatSubscriber listens on the dispatcher for real-time",
-      "WebSocket playback progress events and updates the ContinuityManager.",
-      "This provides sub-second progress sync without HTTP request overhead.",
-      "",
-      "Concurrency safety:",
-      "  - Each heartbeat is processed sequentially within a single goroutine,",
-      "    avoiding concurrent DB writes from multiple WS messages.",
-      "  - The dispatcher's non-blocking publish ensures slow DB writes never",
-      "    stall the WebSocket read loop or block other event subscribers.",
-      ""
-    ],
-    "filepath": "internal/handlers/playback_sync.go",
-    "filename": "playback_sync.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "preTranscoder",
-    "trimmedName": "preTranscoder",
-    "comments": [
-      "preTranscoder resolves the pre-transcode manager, which only exists while the",
-      "feature is enabled in Settings → Streaming.",
-      ""
-    ],
-    "filepath": "internal/handlers/pretranscode.go",
-    "filename": "pretranscode.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
     }
   },
   {
@@ -3913,379 +2161,6 @@
       "methods": [
         "DELETE"
       ],
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "JSONSuccess",
-    "trimmedName": "JSONSuccess",
-    "comments": [
-      "JSONSuccess serialises data as 200 OK inside APIResponse.Data.",
-      ""
-    ],
-    "filepath": "internal/handlers/response.go",
-    "filename": "response.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "NewDataResponse",
-    "trimmedName": "NewDataResponse",
-    "comments": [
-      "NewDataResponse wraps data in a success envelope (legacy helper).",
-      ""
-    ],
-    "filepath": "internal/handlers/response.go",
-    "filename": "response.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "NewErrorResponse",
-    "trimmedName": "NewErrorResponse",
-    "comments": [
-      "NewErrorResponse wraps an error in an error envelope (legacy helper).",
-      ""
-    ],
-    "filepath": "internal/handlers/response.go",
-    "filename": "response.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "rateLimitMiddleware",
-    "trimmedName": "rateLimitMiddleware",
-    "comments": [
-      "rateLimitMiddleware pone techo a toda la API para clientes remotos. La app",
-      "de escritorio habla por loopback con su propio servidor y queda exenta.",
-      ""
-    ],
-    "filepath": "internal/handlers/routes.go",
-    "filename": "routes.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "authorizeWithRateLimit",
-    "trimmedName": "authorizeWithRateLimit",
-    "comments": [
-      "authorizeWithRateLimit applies the failure budget to real authentication",
-      "entry points (API, status and WS), including loopback. Successful requests",
-      "don't consume it, so HLS traffic doesn't exhaust a login-sized budget.",
-      ""
-    ],
-    "filepath": "internal/handlers/routes.go",
-    "filename": "routes.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "isGzipSkippedPath",
-    "trimmedName": "isGzipSkippedPath",
-    "comments": [
-      "isGzipSkippedPath indicates which routes should bypass the Gzip middleware.",
-      "Media chunks, video direct play, image proxies and websockets are already",
-      "compressed binary data; gzip only burns CPU on them.",
-      "In contrast, text and JSON endpoints under /api/v1/mediastream (e.g. subtitles,",
-      "request container metadata, skip-times) benefit heavily from gzip compression.",
-      ""
-    ],
-    "filepath": "internal/handlers/routes.go",
-    "filename": "routes.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "RegisterIntelligenceRoutes",
-    "trimmedName": "RegisterIntelligenceRoutes",
-    "comments": [
-      "RegisterIntelligenceRoutes registra las rutas del motor de selección e inteligencia.",
-      ""
-    ],
-    "filepath": "internal/handlers/routes.go",
-    "filename": "routes.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "RegisterAdminRoutes",
-    "trimmedName": "RegisterAdminRoutes",
-    "comments": [
-      "RegisterAdminRoutes registra las rutas de administración.",
-      ""
-    ],
-    "filepath": "internal/handlers/routes.go",
-    "filename": "routes.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "errorStatusCode",
-    "trimmedName": "errorStatusCode",
-    "comments": [
-      "errorStatusCode mapea errores tipados (envueltos con %w) a su status HTTP.",
-      "Va antes del matcheo por texto: \"no rows\" o \"invalid\" dentro de un mensaje",
-      "ajeno ya no decide el status si el error tiene tipo.",
-      ""
-    ],
-    "filepath": "internal/handlers/routes.go",
-    "filename": "routes.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "apiNoSniffMiddleware",
-    "trimmedName": "apiNoSniffMiddleware",
-    "comments": [
-      "apiNoSniffMiddleware impide que el navegador reinterprete las respuestas de la",
-      "API por su contenido. Se limita a /api: los archivos estáticos de la interfaz",
-      "dependen del tipo MIME que Windows toma del registro, y con nosniff un .js",
-      "mal registrado dejaría la app sin cargar.",
-      ""
-    ],
-    "filepath": "internal/handlers/routes.go",
-    "filename": "routes.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "RegisterDriveRoutes",
-    "trimmedName": "RegisterDriveRoutes",
-    "comments": [
-      "RegisterDriveRoutes registers Google Drive endpoints.",
-      ""
-    ],
-    "filepath": "internal/handlers/routes_drive.go",
-    "filename": "routes_drive.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "registeredRoutes",
-    "trimmedName": "registeredRoutes",
-    "comments": [
-      "registeredRoutes lee routes*.go y devuelve \"MÉTODO /ruta/completa\" para cada",
-      "ruta declarada, resolviendo los prefijos de los grupos (v1.Group(\"/drive\")...).",
-      "Evita levantar toda la app: InitRoutes necesita base de datos, eventos y WS.",
-      ""
-    ],
-    "filepath": "internal/handlers/routes_lan_writes_test.go",
-    "filename": "routes_lan_writes_test.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "TestLANWriteRoutesExist",
-    "trimmedName": "TestLANWriteRoutesExist",
-    "comments": [
-      "Cada entrada de lanWriteRoutes debe apuntar a una ruta de escritura real: un",
-      "error de tipeo o una ruta renombrada dejaría a los clientes de la LAN",
-      "bloqueados sin ningún aviso.",
-      ""
-    ],
-    "filepath": "internal/handlers/routes_lan_writes_test.go",
-    "filename": "routes_lan_writes_test.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "RegisterLibraryRoutes",
-    "trimmedName": "RegisterLibraryRoutes",
-    "comments": [
-      "RegisterLibraryRoutes registers all library, local-files, and explorer routes.",
-      ""
-    ],
-    "filepath": "internal/handlers/routes_library.go",
-    "filename": "routes_library.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "RegisterLocalRoutes",
-    "trimmedName": "RegisterLocalRoutes",
-    "comments": [
-      "RegisterLocalRoutes registers local-sync, continuity, and local-platform routes.",
-      ""
-    ],
-    "filepath": "internal/handlers/routes_local.go",
-    "filename": "routes_local.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "RegisterSettingsRoutes",
-    "trimmedName": "RegisterSettingsRoutes",
-    "comments": [
-      "RegisterSettingsRoutes registers settings, auth, and system routes.",
-      ""
-    ],
-    "filepath": "internal/handlers/routes_settings.go",
-    "filename": "routes_settings.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "RegisterStreamingRoutes",
-    "trimmedName": "RegisterStreamingRoutes",
-    "comments": [
-      "RegisterStreamingRoutes registers all media streaming, direct stream, and mediastream routes.",
-      ""
-    ],
-    "filepath": "internal/handlers/routes_streaming.go",
-    "filename": "routes_streaming.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
       "params": [],
       "bodyFields": [],
       "returns": "bool",
@@ -4432,94 +2307,6 @@
     }
   },
   {
-    "name": "TestOptionalAuthMiddleware_LANWritesRestricted",
-    "trimmedName": "TestOptionalAuthMiddleware_LANWritesRestricted",
-    "comments": [
-      "Sin contraseÃ±a, un equipo de la LAN puede reportar progreso o iniciar una",
-      "reproducciÃ³n, pero no disparar escaneos, borrar notificaciones ni tocar la",
-      "cronologÃ­a: solo localhost.",
-      ""
-    ],
-    "filepath": "internal/handlers/security_p0_test.go",
-    "filename": "security_p0_test.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "TestIsStreamTokenRequest",
-    "trimmedName": "TestIsStreamTokenRequest",
-    "comments": [
-      "El token comodín de streaming va en las URLs de video: solo debe servir para",
-      "leer rutas de reproducción, nunca para ajustes, apagado o borrados.",
-      ""
-    ],
-    "filepath": "internal/handlers/sensitive_endpoint_test.go",
-    "filename": "sensitive_endpoint_test.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "TestIsRestrictedWrite",
-    "trimmedName": "TestIsRestrictedWrite",
-    "comments": [
-      "Sin contraseña, toda escritura que no figure en lanWriteRoutes queda",
-      "restringida a localhost: una ruta nueva nace cerrada.",
-      ""
-    ],
-    "filepath": "internal/handlers/sensitive_endpoint_test.go",
-    "filename": "sensitive_endpoint_test.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "resolveLibraryMediaForSagas",
-    "trimmedName": "resolveLibraryMediaForSagas",
-    "comments": [
-      "resolveLibraryMediaForSagas uses the public identity carried by API routes.",
-      ""
-    ],
-    "filepath": "internal/handlers/series_details.go",
-    "filename": "series_details.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
     "name": "HandleGetSeriesSagas",
     "trimmedName": "GetSeriesSagas",
     "comments": [
@@ -4560,136 +2347,6 @@
     }
   },
   {
-    "name": "isAuthorized",
-    "trimmedName": "isAuthorized",
-    "comments": [
-      "isAuthorized comprueba si el request cuenta con credenciales válidas",
-      "(X-KameHouse-Token, Authorization Bearer o HMAC token con TTL en query param o header).",
-      ""
-    ],
-    "filepath": "internal/handlers/server_auth_middleware.go",
-    "filename": "server_auth_middleware.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "isStreamTokenRequest",
-    "trimmedName": "isStreamTokenRequest",
-    "comments": [
-      "isStreamTokenRequest indica si el pedido es una lectura de una ruta de streaming.",
-      ""
-    ],
-    "filepath": "internal/handlers/server_auth_middleware.go",
-    "filename": "server_auth_middleware.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "isValidHMACToken",
-    "trimmedName": "isValidHMACToken",
-    "comments": [
-      "isValidHMACToken valida un token HMAC contra la ruta pedida. El token de",
-      "streaming lleva endpoint \"*\" y va en la URL (historial, Referer, logs): solo",
-      "vale para leer rutas de reproducción, nunca para ajustes, apagado o borrados.",
-      ""
-    ],
-    "filepath": "internal/handlers/server_auth_middleware.go",
-    "filename": "server_auth_middleware.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "isLoopbackRequest",
-    "trimmedName": "isLoopbackRequest",
-    "comments": [
-      "isLoopbackRequest comprueba si la petición HTTP se originó desde la máquina local (loopback).",
-      ""
-    ],
-    "filepath": "internal/handlers/server_auth_middleware.go",
-    "filename": "server_auth_middleware.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "isRestrictedWrite",
-    "trimmedName": "isRestrictedWrite",
-    "comments": [
-      "isRestrictedWrite indica si el pedido modifica estado y no figura entre las",
-      "escrituras que se permiten a la LAN.",
-      ""
-    ],
-    "filepath": "internal/handlers/server_auth_middleware.go",
-    "filename": "server_auth_middleware.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "isSensitiveEndpoint",
-    "trimmedName": "isSensitiveEndpoint",
-    "comments": [
-      "isSensitiveEndpoint comprueba si la ruta expone diagnósticos profundos, logs, o control de sistema.",
-      ""
-    ],
-    "filepath": "internal/handlers/server_auth_middleware.go",
-    "filename": "server_auth_middleware.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
     "name": "HandleGetSettings",
     "trimmedName": "GetSettings",
     "comments": [
@@ -4714,51 +2371,6 @@
       "returns": "models.Settings",
       "returnGoType": "models.Settings",
       "returnTypescriptType": "Models_Settings"
-    }
-  },
-  {
-    "name": "normalizeLibraryPath",
-    "trimmedName": "normalizeLibraryPath",
-    "comments": [
-      "normalizeLibraryPath limpia una carpeta de la biblioteca antes de guardarla. Devuelve",
-      "\"\" si está vacía y un error si no se admite: las comas rompen el guardado en CSV y las",
-      "carpetas de sistema (C:\\, Windows, Program Files, /etc, .ssh…) nunca pueden ser una",
-      "biblioteca, porque de ella dependen los chequeos de qué archivos se sirven y se borran.",
-      ""
-    ],
-    "filepath": "internal/handlers/settings.go",
-    "filename": "settings.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "normalizeLibraryPaths",
-    "trimmedName": "normalizeLibraryPaths",
-    "comments": [
-      "normalizeLibraryPaths aplica normalizeLibraryPath a una lista y descarta las vacías.",
-      ""
-    ],
-    "filepath": "internal/handlers/settings.go",
-    "filename": "settings.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
     }
   },
   {
@@ -4919,143 +2531,6 @@
       "returns": "handlers.Status",
       "returnGoType": "handlers.Status",
       "returnTypescriptType": "Status"
-    }
-  },
-  {
-    "name": "waitSettingsMigrations",
-    "trimmedName": "waitSettingsMigrations",
-    "comments": [
-      "The background migration legitimately fills the legacy default. Finish it",
-      "before seeding a deliberately legacy row, so GET is the only actor tested.",
-      ""
-    ],
-    "filepath": "internal/handlers/settings_immutable_test.go",
-    "filename": "settings_immutable_test.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "shelfImageURLs",
-    "trimmedName": "shelfImageURLs",
-    "comments": [
-      "shelfImageURLs devuelve las imágenes que dibuja la estantería de /series para",
-      "las series de la biblioteca: póster y banner en w342 (nítido) y w185 (fondo",
-      "desenfocado), igual que shelfImageUrls en el front; y el póster w342 de las",
-      "películas, igual que moviePosterUrls.",
-      ""
-    ],
-    "filepath": "internal/handlers/shelf_images.go",
-    "filename": "shelf_images.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "episodeStillURLs",
-    "trimmedName": "episodeStillURLs",
-    "comments": [
-      "episodeStillURLs devuelve los stills de episodios de TMDB en w300, el tamaño con que la",
-      "Cronología dibuja sus momentos (tmdbSize=\"w300\" en EpisodeThumbnailImg). Sin esto, la",
-      "primera visita a la Cronología pedía a TMDB, uno por uno, cientos de stills.",
-      ""
-    ],
-    "filepath": "internal/handlers/shelf_images.go",
-    "filename": "shelf_images.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "prewarmShelfImages",
-    "trimmedName": "prewarmShelfImages",
-    "comments": [
-      "prewarmShelfImages baja al disco del proxy local las imágenes de la",
-      "estantería. El front las pide a través de /image-proxy: así cargan en",
-      "milisegundos desde la primera apertura y también sin conexión.",
-      ""
-    ],
-    "filepath": "internal/handlers/shelf_images.go",
-    "filename": "shelf_images.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "TestShelfImageURLsCoincideConElFront",
-    "trimmedName": "TestShelfImageURLsCoincideConElFront",
-    "comments": [
-      "Las URLs esperadas son las mismas que fija el test del front",
-      "(apps/web/src/lib/helpers/series-images.test.ts): la URL exacta es la clave",
-      "de la caché del proxy local.",
-      ""
-    ],
-    "filepath": "internal/handlers/shelf_images_test.go",
-    "filename": "shelf_images_test.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "NewStatus",
-    "trimmedName": "NewStatus",
-    "comments": [
-      "NewStatus returns a new Status struct.",
-      "It uses the RouteCtx to get the App instance containing the Database instance.",
-      ""
-    ],
-    "filepath": "internal/handlers/status.go",
-    "filename": "status.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
     }
   },
   {
@@ -5509,71 +2984,6 @@
     }
   },
   {
-    "name": "isLexicallyUnder",
-    "trimmedName": "isLexicallyUnder",
-    "comments": [
-      "isLexicallyUnder reports whether path is inside dir by path syntax alone,",
-      "without touching the filesystem.",
-      ""
-    ],
-    "filepath": "internal/handlers/thumbnail.go",
-    "filename": "thumbnail.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "thumbnailHash",
-    "trimmedName": "thumbnailHash",
-    "comments": [
-      "thumbnailHash identifies a frame by source path, mtime, size and offset.",
-      "The disk file, memory LRU entry and ETag all derive from it.",
-      ""
-    ],
-    "filepath": "internal/handlers/thumbnail.go",
-    "filename": "thumbnail.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "etagMatches",
-    "trimmedName": "etagMatches",
-    "comments": [
-      "etagMatches reports whether an If-None-Match header lists etag (weak or strong).",
-      ""
-    ],
-    "filepath": "internal/handlers/thumbnail.go",
-    "filename": "thumbnail.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
     "name": "HandleGetVideoThumbnail",
     "trimmedName": "GetVideoThumbnail",
     "comments": [
@@ -5597,226 +3007,6 @@
       "methods": [
         "GET"
       ],
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "EnsureThumbnailWithContext",
-    "trimmedName": "EnsureThumbnailWithContext",
-    "comments": [
-      "EnsureThumbnailWithContext generates or returns the cached thumbnail path with context cancellation support.",
-      ""
-    ],
-    "filepath": "internal/handlers/thumbnail.go",
-    "filename": "thumbnail.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "EnsureThumbnailWithOffset",
-    "trimmedName": "EnsureThumbnailWithOffset",
-    "comments": [
-      "EnsureThumbnailWithOffset generates or returns the cached thumbnail path at an optional second offset.",
-      ""
-    ],
-    "filepath": "internal/handlers/thumbnail.go",
-    "filename": "thumbnail.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "ensureThumbnailFile",
-    "trimmedName": "ensureThumbnailFile",
-    "comments": [
-      "ensureThumbnailFile returns the disk path of the thumbnail identified by hash, extracting",
-      "it with ffmpeg when missing. parentCtx only bounds how long the caller waits: the",
-      "extraction itself is shared and keeps running if that caller goes away.",
-      ""
-    ],
-    "filepath": "internal/handlers/thumbnail.go",
-    "filename": "thumbnail.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "clearThumbnailFailures",
-    "trimmedName": "clearThumbnailFailures",
-    "comments": [
-      "clearThumbnailFailures forgets failed extractions, e.g. after a manual cache purge.",
-      ""
-    ],
-    "filepath": "internal/handlers/thumbnail.go",
-    "filename": "thumbnail.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "getSeekTimestamp",
-    "trimmedName": "getSeekTimestamp",
-    "comments": [
-      "getSeekTimestamp returns the timestamp to seek to for thumbnail extraction.",
-      "Targets 5 minutes, or 25% of duration if the video is shorter than 5 minutes.",
-      ""
-    ],
-    "filepath": "internal/handlers/thumbnail.go",
-    "filename": "thumbnail.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "runThumbnailWarmPool",
-    "trimmedName": "runThumbnailWarmPool",
-    "comments": [
-      "runThumbnailWarmPool reparte los archivos entre `workers` goroutines. Se detiene al",
-      "cancelarse ctx. Un panic en un archivo cuenta como fallo y no mata al worker.",
-      ""
-    ],
-    "filepath": "internal/handlers/thumbnail_warm.go",
-    "filename": "thumbnail_warm.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "warmOneThumbnail",
-    "trimmedName": "warmOneThumbnail",
-    "comments": [
-      "warmOneThumbnail deja en disco la miniatura de un archivo (local o de Drive).",
-      ""
-    ],
-    "filepath": "internal/handlers/thumbnail_warm.go",
-    "filename": "thumbnail_warm.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "startThumbnailWarm",
-    "trimmedName": "startThumbnailWarm",
-    "comments": [
-      "startThumbnailWarm arranca el precalentado de miniaturas si no hay otro en curso.",
-      "background=true: un solo worker, con pausa mientras haya una reproducción transcodificando.",
-      "Devuelve started=false si ya había uno corriendo.",
-      ""
-    ],
-    "filepath": "internal/handlers/thumbnail_warm.go",
-    "filename": "thumbnail_warm.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "warmThumbnailsAfterScan",
-    "trimmedName": "warmThumbnailsAfterScan",
-    "comments": [
-      "warmThumbnailsAfterScan genera en segundo plano las miniaturas que faltan después de un",
-      "escaneo (o de indexar Drive), para que estén listas cuando el usuario las mire. Es",
-      "idempotente: si ya hay un precalentado en curso (manual o de un escaneo anterior) no",
-      "arranca otro, y las que ya están en disco se saltan sin tocar ffmpeg ni Drive. Se cancela",
-      "con la misma acción `cancel` del precalentado manual.",
-      ""
-    ],
-    "filepath": "internal/handlers/thumbnail_warm.go",
-    "filename": "thumbnail_warm.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "thumbnailWarmWorkers",
-    "trimmedName": "thumbnailWarmWorkers",
-    "comments": [
-      "thumbnailWarmWorkers es la concurrencia del precalentado manual (el botón de Ajustes).",
-      ""
-    ],
-    "filepath": "internal/handlers/thumbnail_warm.go",
-    "filename": "thumbnail_warm.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
       "params": [],
       "bodyFields": [],
       "returns": "bool",
@@ -5979,136 +3169,6 @@
       "methods": [
         "GET"
       ],
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "TraceMiddleware",
-    "trimmedName": "TraceMiddleware",
-    "comments": [
-      "TraceMiddleware injects a unique trace ID into every request context",
-      "and logs slow requests (\u003e500ms) with their trace ID for correlation.",
-      ""
-    ],
-    "filepath": "internal/handlers/trace_middleware.go",
-    "filename": "trace_middleware.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "isLongLivedRequest",
-    "trimmedName": "isLongLivedRequest",
-    "comments": [
-      "isLongLivedRequest detecta conexiones que duran por diseño (WebSocket, SSE,",
-      "streaming de video): marcarlas como \"lentas\" solo mete ruido en el log y",
-      "esconde las lentitudes reales.",
-      ""
-    ],
-    "filepath": "internal/handlers/trace_middleware.go",
-    "filename": "trace_middleware.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "GetTraceID",
-    "trimmedName": "GetTraceID",
-    "comments": [
-      "GetTraceID extracts the trace ID from the context. Returns empty string if not set.",
-      ""
-    ],
-    "filepath": "internal/handlers/trace_middleware.go",
-    "filename": "trace_middleware.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "generateTraceID",
-    "trimmedName": "generateTraceID",
-    "comments": [
-      "generateTraceID creates a 16-character hex trace ID (8 random bytes).",
-      ""
-    ],
-    "filepath": "internal/handlers/trace_middleware.go",
-    "filename": "trace_middleware.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "extractWSToken",
-    "trimmedName": "extractWSToken",
-    "comments": [
-      "extractWSToken extracts the authentication token from a WebSocket request.",
-      "Priority: Authorization header \u003e Sec-WebSocket-Protocol \u003e query parameter.",
-      ""
-    ],
-    "filepath": "internal/handlers/websocket.go",
-    "filename": "websocket.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "TestWebSocketCierraLaConexionConUnMensajeEnorme",
-    "trimmedName": "TestWebSocketCierraLaConexionConUnMensajeEnorme",
-    "comments": [
-      "Un mensaje de más de wsMaxClientMessageBytes cierra la conexión en vez de cargarse en memoria.",
-      ""
-    ],
-    "filepath": "internal/handlers/websocket_limit_test.go",
-    "filename": "websocket_limit_test.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
       "params": [],
       "bodyFields": [],
       "returns": "bool",

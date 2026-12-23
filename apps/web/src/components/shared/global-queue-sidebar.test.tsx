@@ -224,10 +224,34 @@ describe("GlobalQueueSidebar: cascada de Mi Lista al abrir", () => {
 
 describe("GlobalQueueSidebar vacío", () => {
     it("muestra el estado vacío sin filas", async () => {
-        useQueueStore.setState({ playlistQueue: [], currentQueueIndex: -1 })
+        useQueueStore.setState({ playlistQueue: [], currentQueueIndex: -1, activeQueuePlayItem: null })
         useUIStore.setState({ globalQueueOpen: true })
         render(<GlobalQueueSidebar />)
         await waitFor(() => expect(screen.getByText("Mi Lista está vacía")).toBeTruthy())
         expect(screen.queryAllByRole("button", { name: /^Reproducir / })).toHaveLength(0)
+    })
+
+    it("al pulsar Anterior en cola con índice > 0 retrocede y cierra el panel", () => {
+        const queue = makeQueue(3)
+        useQueueStore.setState({ playlistQueue: queue, currentQueueIndex: 1, activeQueuePlayItem: null })
+        useUIStore.setState({ globalQueueOpen: true })
+        render(<GlobalQueueSidebar />)
+        fireEvent.click(screen.getByRole("button", { name: "Anterior" }))
+        expect(useQueueStore.getState().currentQueueIndex).toBe(0)
+        expect(useQueueStore.getState().activeQueuePlayItem).toEqual(queue[0])
+        expect(useUIStore.getState().globalQueueOpen).toBe(false)
+    })
+
+    it("al quitar una fila enfoca la fila vecina por data-index", async () => {
+        const queue = makeQueue(3)
+        useQueueStore.setState({ playlistQueue: queue, currentQueueIndex: 0, activeQueuePlayItem: null })
+        useUIStore.setState({ globalQueueOpen: true })
+        render(<GlobalQueueSidebar />)
+        const removeBtn = screen.getByRole("button", { name: "Quitar Item 1 de Mi Lista" })
+        removeBtn.focus()
+        fireEvent.click(removeBtn)
+        await waitFor(() => {
+            expect(screen.getByRole("button", { name: "Reproducir Item 2" })).toHaveFocus()
+        })
     })
 })

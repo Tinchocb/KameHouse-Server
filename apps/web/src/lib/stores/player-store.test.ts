@@ -37,14 +37,32 @@ describe("preferencias tras retirar el modo TV", () => {
         expect(saved).not.toHaveProperty("tvModePrevPrefs")
     })
 
-    it("el espejo de la app también descarta TV de perfiles antiguos", async () => {
+    it("el espejo de la app también descarta TV y estado persistido de perfiles antiguos", async () => {
         localStorage.setItem("kamehouse-app-settings", JSON.stringify({
             version: useAppStore.persist.getOptions().version,
             state: { tvMode: true, tvModePrevPrefs: {}, marathonMode: true },
         }))
         await useAppStore.persist.rehydrate()
-        expect(useAppStore.getState().marathonMode).toBe(true)
+        expect(useAppStore.getState().marathonMode).toBe(false)
         expect(useAppStore.getState()).not.toHaveProperty("tvMode")
         expect(useAppStore.getState()).not.toHaveProperty("tvModePrevPrefs")
+    })
+
+    it("controlsHideDelayMs usa 3000 por defecto, persiste cambios y descarta valores inválidos", async () => {
+        expect(usePlayerStore.getState().controlsHideDelayMs).toBe(3000)
+        usePlayerStore.getState().setControlsHideDelayMs(5000)
+        expect(usePlayerStore.getState().controlsHideDelayMs).toBe(5000)
+        const saved = JSON.parse(localStorage.getItem("kamehouse-player-settings") ?? "{}").state
+        expect(saved.controlsHideDelayMs).toBe(5000)
+
+        for (const bad of [-5, "bad"]) {
+            usePlayerStore.setState(usePlayerStore.getInitialState(), true)
+            localStorage.setItem("kamehouse-player-settings", JSON.stringify({
+                version: 0,
+                state: { controlsHideDelayMs: bad },
+            }))
+            await usePlayerStore.persist.rehydrate()
+            expect(usePlayerStore.getState().controlsHideDelayMs).toBe(3000)
+        }
     })
 })

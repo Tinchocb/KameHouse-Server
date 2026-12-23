@@ -24,9 +24,11 @@ export function shelfImageUrls(entries: (Anime_LibraryCollectionEntry | null | u
         const title = media.titleSpanish || media.titleEnglish || media.titleRomaji || media.titleOriginal || ""
         const seriesId = getSeriesIdFromMedia(media, title)
         const canonical = seriesId ? DRAGON_BALL_SERIES_INFO[seriesId] : undefined
-        const poster = seriesId === "dragon_ball_daima"
-            ? DAIMA_VERTICAL_POSTER
-            : (media.posterImage || media.bannerImage || canonical?.poster || "")
+        const poster = canonical?.poster
+            || (seriesId === "dragon_ball_daima" ? DAIMA_VERTICAL_POSTER : "")
+            || media.posterImage
+            || media.bannerImage
+            || ""
         const banner = media.bannerImage || media.posterImage || canonical?.banner || ""
         for (const src of [poster, banner]) {
             if (!src) continue

@@ -351,6 +351,23 @@ describe("matchPreferredAudioTrack: latino en la mejor calidad", () => {
         ]
         expect(matchPreferredAudioTrack({ tracks: t, preferredAudioProfile: "latino" })?.index).toBe(1)
     })
+
+    it("en Direct Play (preferPlayable) prioriza una pista nativa del mismo idioma antes que AC-3/EAC-3", () => {
+        const playable = (c?: string) => c === "aac" || c === "flac"
+        const dual = [
+            { index: 0, language: "ja", title: "Japonés", codec: "flac", channels: 2 },
+            { index: 1, language: "es", title: "Español Latino AMZN", codec: "ac3", channels: 6 },
+            { index: 2, language: "es", title: "Latino AAC", codec: "aac", channels: 2 },
+        ]
+        // Sin preferPlayable (HLS): elige AC-3 5.1 por mayor puntaje
+        expect(matchPreferredAudioTrack({ tracks: dual, preferredAudioProfile: "latino" })?.index).toBe(1)
+        // Con preferPlayable (Direct Play): elige Latino AAC para evitar transcodificar
+        expect(matchPreferredAudioTrack({ tracks: dual, preferredAudioProfile: "latino", preferPlayable: playable })?.index).toBe(2)
+
+        // Si el idioma preferido solo existe en AC-3, no cambia de idioma (sigue eligiendo AC-3)
+        const onlyAc3Latino = [dual[0], dual[1]]
+        expect(matchPreferredAudioTrack({ tracks: onlyAc3Latino, preferredAudioProfile: "latino", preferPlayable: playable })?.index).toBe(1)
+    })
 })
 
 describe("resolveNativeAudioTrackPosition", () => {

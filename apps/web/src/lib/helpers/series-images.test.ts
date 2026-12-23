@@ -5,13 +5,13 @@ import { shelfImageUrls } from "./series-images"
 const entry = (media: Record<string, unknown>) => ({ media } as unknown as Anime_LibraryCollectionEntry)
 
 describe("shelfImageUrls", () => {
-    it("incluye póster y banner de las series, en media y baja resolución, sin repetir", () => {
+    it("incluye póster curado y banner de las series canónicas, sin películas ni repetidos", () => {
         const urls = shelfImageUrls([
             entry({ format: "TV", titleSpanish: "Dragon Ball", posterImage: "https://image.tmdb.org/t/p/original/p.jpg", bannerImage: "https://image.tmdb.org/t/p/original/b.jpg" }),
             entry({ format: "MOVIE", titleSpanish: "Película", posterImage: "https://image.tmdb.org/t/p/original/m.jpg" }),
             null,
         ])
-        expect(urls.some((u) => u.includes("p.jpg"))).toBe(true)
+        expect(urls).toContain("/posters/512/db.webp")
         expect(urls.some((u) => u.includes("b.jpg"))).toBe(true)
         expect(urls.some((u) => u.includes("m.jpg"))).toBe(false) // las películas no van en la estantería
         expect(new Set(urls).size).toBe(urls.length)

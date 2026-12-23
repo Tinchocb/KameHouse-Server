@@ -9,7 +9,6 @@ import (
 	"kamehouse/internal/api/metadata_provider"
 	"kamehouse/internal/database/db"
 	"kamehouse/internal/database/models"
-	"kamehouse/internal/platforms/platform"
 	"sort"
 )
 
@@ -33,7 +32,6 @@ type (
 		MediaID             int
 		LocalFiles          []*LocalFile // All local files
 		Database            *db.Database
-		PlatformRef         platform.Platform
 		MetadataProviderRef metadata_provider.Provider
 		LibraryEpisodes     map[string]*models.LibraryEpisode
 		IntelligenceSvc     *IntelligenceService
@@ -45,8 +43,7 @@ type (
 
 func NewSimpleEntry(ctx context.Context, opts *NewSimpleAnimeEntryOptions) (*SimpleEntry, error) {
 
-	if opts.Database == nil ||
-		opts.PlatformRef == nil {
+	if opts.Database == nil {
 		return nil, errors.New("missing arguments when creating simple media entry")
 	}
 	// Create new Entry

@@ -13,7 +13,7 @@ vi.mock("framer-motion", async (importOriginal) => {
     const actual = await importOriginal<typeof import("framer-motion")>()
     const { createElement } = await import("react")
     const layered = (tag: "div" | "span") =>
-        function Layered({ layout, layoutId, transition, ...rest }: Record<string, unknown>) {
+        function Layered({ layout, layoutId, layoutDependency: _layoutDependency, transition, ...rest }: Record<string, unknown>) {
             if (layout || layoutId) railTransitions.push(transition as { type?: string; duration?: number })
             return createElement(tag, rest)
         }

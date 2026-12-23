@@ -1,4 +1,5 @@
 import { SERIES_HERO_ART } from "./hero-art"
+import { SERIES_POSTER_ART } from "./series-posters"
 import type { EraThemeId } from "@/lib/theme/era.theme"
 // Definition of the 6 canonical Dragon Ball eras in chronological order
 export const ERAS = [
@@ -97,7 +98,7 @@ export const ERA_DEFAULTS: Record<EraId, EraDefaultInfo> = {
         subtitle: "Dragon Ball (Original)",
         description: "Goku, un niño con cola de mono y una fuerza sobrehumana, conoce a Bulma y emprende un viaje legendario en busca de las siete Esferas del Dragón, entrenando con el Maestro Roshi y enfrentando villanos en torneos de artes marciales.",
         backdropUrl: SERIES_HERO_ART.db.src,
-        posterUrl: "https://image.tmdb.org/t/p/w500/dJlS1BsXxGEemIxs1uv4jqisJFQ.jpg",
+        posterUrl: SERIES_POSTER_ART.db.src,
         year: 1986,
         episodes: "153 Episodios",
     },
@@ -106,7 +107,7 @@ export const ERA_DEFAULTS: Record<EraId, EraDefaultInfo> = {
         subtitle: "Dragon Ball Z",
         description: "Cinco años después del final de Dragon Ball, Goku descubre su origen extraterrestre como guerrero Saiyajin. Junto a los Guerreros Z, defiende la Tierra y el universo de amenazas colosales como Vegeta, Freezer, Cell y Majin Buu.",
         backdropUrl: SERIES_HERO_ART.dbz.src,
-        posterUrl: "https://image.tmdb.org/t/p/w500/f2zhRLqwRLrKhEMeIM7Z5buJFo3.jpg",
+        posterUrl: SERIES_POSTER_ART.dbz.src,
         year: 1989,
         episodes: "291 Episodios",
     },
@@ -115,7 +116,7 @@ export const ERA_DEFAULTS: Record<EraId, EraDefaultInfo> = {
         subtitle: "Dragon Ball GT",
         description: "Tras un deseo accidental de las Esferas de la Estrella Negra, Goku vuelve a ser niño y viaja por el cosmos junto a Trunks y Pan para salvar la Tierra, enfrentando a Baby, Super 17 y los temibles 7 Dragones Malignos con el legendario Super Saiyajin 4.",
         backdropUrl: SERIES_HERO_ART.dbgt.src,
-        posterUrl: "https://image.tmdb.org/t/p/w500/621kwKHFsA0JYnHPmvzwdRw0dbr.jpg",
+        posterUrl: SERIES_POSTER_ART.dbgt.src,
         year: 1996,
         episodes: "64 Episodios",
     },
@@ -124,7 +125,7 @@ export const ERA_DEFAULTS: Record<EraId, EraDefaultInfo> = {
         subtitle: "Dragon Ball Z Kai",
         description: "Versión remasterizada en alta definición de Dragon Ball Z, fiel al manga original de Akira Toriyama sin episodios de relleno, con edición dinámica y sonido renovado.",
         backdropUrl: SERIES_HERO_ART.dbkai.src,
-        posterUrl: "https://image.tmdb.org/t/p/w500/ojsPI8fNwcecKLhVC4rB4ZZhFMc.jpg",
+        posterUrl: SERIES_POSTER_ART.dbkai.src,
         year: 2009,
         episodes: "167 Episodios",
     },
@@ -133,7 +134,7 @@ export const ERA_DEFAULTS: Record<EraId, EraDefaultInfo> = {
         subtitle: "Dragon Ball Super",
         description: "Goku y Vegeta alcanzan el reino de los dioses enfrentando al Dios de la Destrucción Beerus, al renacido Freezer Dorado, a Goku Black y compitiendo en el Torneo del Poder entre universos con el poder del Ultra Instinto.",
         backdropUrl: SERIES_HERO_ART.dbs.src,
-        posterUrl: "https://image.tmdb.org/t/p/w500/ruLBbIX15HrECgLJ3uZPo6X3YCN.jpg",
+        posterUrl: SERIES_POSTER_ART.dbs.src,
         year: 2015,
         episodes: "131 Episodios",
     },
@@ -142,7 +143,7 @@ export const ERA_DEFAULTS: Record<EraId, EraDefaultInfo> = {
         subtitle: "Dragon Ball Daima",
         description: "Debido a una misteriosa conspiración, Goku y sus amigos son transformados en niños pequeños. Para desentrañar el misterio y revertir la transformación, parten hacia el Reino Demoniaco en una nueva aventura llena de acción y magia.",
         backdropUrl: SERIES_HERO_ART.dbdaima.src,
-        posterUrl: "https://image.tmdb.org/t/p/w500/lMULbSFZNXUC87MqOZQ4SSV9DXI.jpg",
+        posterUrl: SERIES_POSTER_ART.dbdaima.src,
         year: 2024,
         episodes: "20 Episodios",
     },

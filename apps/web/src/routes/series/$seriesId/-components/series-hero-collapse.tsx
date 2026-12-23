@@ -1,5 +1,6 @@
 import * as React from "react"
 import { useMinWidth, useNavCompact } from "@/components/ui/app-layout/use-nav-compact"
+import { useIsMinimalistMode } from "@/lib/theme/use-classic-mode"
 import { IconButton } from "@/components/ui/button"
 import { cn } from "@/components/ui/core/styling"
 import { IconMediaPlay } from "@/components/ui/icons"
@@ -48,13 +49,15 @@ export function SeriesHeroCollapse({
   const heroRef = React.useRef<HTMLDivElement>(null)
   const [visible, setVisible] = React.useState(false)
 
-  // Sigue el estado compacto de la isla del logo para no solaparse cuando muestra "KAMEHOUSE".
-  // En resoluciones de 1024px a 1440px la píldora se ancla al logo compacto (left-[5.75rem])
-  // y restringe su ancho dinámicamente para dejar siempre >=20px de margen de seguridad
-  // respecto a la isla central de navegación (FloatingPillNav).
+  // Sigue exactamente los mismos breakpoints y el estado compacto compartido de FloatingPillNav.
+  // Entre 1024px y 1439px, si "KAMEHOUSE" está expandido, baja debajo de la isla izquierda
+  // para no solaparse con el logo ni con la barra central.
   const { compact } = useNavCompact()
-  const isWide = useMinWidth(1440)
-  const showBrandText = isWide && !compact
+  const isDesktop = useMinWidth(768)
+  const isWide = useMinWidth(1024)
+  const isExtraWide = useMinWidth(1440)
+  const isMinimalist = useIsMinimalistMode()
+  const showBrandText = !isMinimalist && isWide && !compact
 
   React.useEffect(() => {
     const scroller = scrollContainerRef?.current
@@ -107,11 +110,17 @@ export function SeriesHeroCollapse({
         aria-hidden={!visible}
         inert={!visible}
         className={cn(
-          "fixed z-navbar pointer-events-none top-3.5",
-          showBrandText
-            ? "left-[12.25rem] max-w-[min(360px,calc(50vw-31rem))]"
-            : "left-[5.75rem] max-w-[min(360px,calc(50vw-22.5rem))] xl:max-w-[min(360px,calc(50vw-24.5rem))]",
-          "transform-gpu transition-[opacity,transform,left] duration-quick ease-out-strong",
+          "fixed z-navbar pointer-events-none",
+          isMinimalist
+            ? "top-[calc(var(--chrome-top)+0.75rem)] left-4 sm:left-6 md:left-8 max-w-[min(360px,calc(100vw-2rem))]"
+            : !isDesktop
+              ? "top-[4.25rem] left-4 sm:left-6 max-w-[min(360px,calc(100vw-2rem))]"
+              : showBrandText && !isExtraWide
+                ? "top-[4.25rem] left-8 max-w-[min(360px,calc(100vw-4rem))]"
+                : showBrandText
+                  ? "top-3.5 left-[13.25rem] max-w-[min(360px,calc(50vw-29.5rem))]"
+                  : "top-3.5 left-[6rem] max-w-[min(360px,calc(50vw-13rem))]",
+          "transform-gpu transition-[opacity,transform] duration-quick ease-out-strong",
           visible
             ? "translate-y-0 scale-100 opacity-100"
             : "-translate-y-2 scale-95 opacity-0",

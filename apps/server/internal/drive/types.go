@@ -10,6 +10,7 @@ type DriveFile struct {
 	MimeType       string    `json:"mimeType"`
 	ModifiedTime   time.Time `json:"modifiedTime"`
 	MD5Checksum    string    `json:"md5Checksum,omitempty"`
+	Parents        []string  `json:"parents,omitempty"`
 	RelativePath   string    `json:"relativePath"` // e.g. "S01/Dragon Ball Kai - 01.mkv" or "Dragon Ball Kai - 01.mkv"
 	DurationMillis int64     `json:"durationMillis,omitempty"`
 	Width          int       `json:"width,omitempty"`
@@ -42,9 +43,11 @@ type DriveStatus struct {
 	Connected       bool   `json:"connected"`
 	UserEmail       string `json:"userEmail,omitempty"`
 	DisplayName     string `json:"displayName,omitempty"`
-	FolderID        string `json:"folderId,omitempty"`
-	FolderName      string `json:"folderName,omitempty"`
-	IndexedEpisodes int    `json:"indexedEpisodes"`
+	FolderID           string `json:"folderId,omitempty"`
+	FolderName         string `json:"folderName,omitempty"`
+	FolderAccessDenied bool   `json:"folderAccessDenied,omitempty"`
+	FolderAccessError  string `json:"folderAccessError,omitempty"`
+	IndexedEpisodes    int    `json:"indexedEpisodes"`
 	IsScanning      bool   `json:"isScanning"`
 	Error           string `json:"error,omitempty"`
 	// Progress is the live (or last finished) scan snapshot; nil if no scan ran since startup.

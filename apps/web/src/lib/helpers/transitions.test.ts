@@ -6,6 +6,7 @@ afterEach(() => {
     vi.useRealTimers()
     vi.unstubAllGlobals()
     delete document.documentElement.dataset.eraFade
+    delete document.documentElement.dataset.flat
     if (originalTransition) Object.defineProperty(document, "startViewTransition", originalTransition)
     else Reflect.deleteProperty(document, "startViewTransition")
 })
@@ -77,6 +78,15 @@ describe("transiciones manuales y movimiento reducido", () => {
         startViewTransition(update)
         crossfadeThemeChange(update)
         expect(update).toHaveBeenCalledTimes(2)
+        expect(document.documentElement).not.toHaveAttribute("data-era-fade")
+    })
+
+    it("omite el fundido de paleta cuando data-flat está activo", () => {
+        vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
+        document.documentElement.dataset.flat = "true"
+        const update = vi.fn()
+        crossfadeThemeChange(update)
+        expect(update).toHaveBeenCalledTimes(1)
         expect(document.documentElement).not.toHaveAttribute("data-era-fade")
     })
 

@@ -77,4 +77,19 @@ describe('image prewarming', () => {
         prewarmImages(['/a.webp'])
         expect(jobs).toHaveLength(0)
     })
+
+    it('normaliza URLs directas de TMDB por localImage para compartir caché con DeferredImage', async () => {
+        const { prewarmImages, localImage, isImageLoaded } = await import('./images')
+        const raw = 'https://image.tmdb.org/t/p/w500/poster.jpg'
+        const proxied = localImage(raw)
+        expect(proxied).toContain('/api/v1/image-proxy?url=')
+        prewarmImages([raw, proxied])
+        expect(jobs).toHaveLength(1)
+        const finished = jobs[0]()
+        const img = FakeImage.instances[0]
+        expect(img.src).toBe(proxied)
+        img.onload?.()
+        await finished
+        expect(isImageLoaded(proxied)).toBe(true)
+    })
 })

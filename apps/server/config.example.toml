@@ -17,7 +17,6 @@ version = "3.5.0"
 [server]
 host = "127.0.0.1"        # Dirección IP de escucha (0.0.0.0 para acceso externo)
 port = 43211              # Puerto del servidor web
-useBinaryPath = true      # Usa la ruta del ejecutable como directorio de trabajo (útil en macOS)
 password = ""             # Contraseña para proteger el servidor web (opcional)
 # authTokenTTL = "24h"    # Tiempo de vida del token HMAC (mínimo 5m, ej: "1h", "30m", "24h")
 

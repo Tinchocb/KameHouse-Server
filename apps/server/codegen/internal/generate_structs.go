@@ -451,7 +451,6 @@ func fieldTypeString(fieldType ast.Expr) string {
 	case *ast.Ident:
 		return t.Name
 	case *ast.StarExpr:
-		//return "*" + fieldTypeString(t.X)
 		return fieldTypeString(t.X)
 	case *ast.ArrayType:
 		if fieldTypeString(t.Elt) == "byte" {
@@ -600,7 +599,6 @@ func fieldTypeUnformattedString(fieldType ast.Expr) string {
 	case *ast.Ident:
 		return t.Name
 	case *ast.StarExpr:
-		//return "*" + fieldTypeString(t.X)
 		return fieldTypeUnformattedString(t.X)
 	case *ast.ArrayType:
 		return fieldTypeUnformattedString(t.Elt)

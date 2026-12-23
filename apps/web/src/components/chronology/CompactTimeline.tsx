@@ -96,7 +96,7 @@ export const CompactTimeline: React.FC<CompactTimelineProps> = memo(({
               {group.sagas.map((saga) => (
                 <div
                   key={`${group.seriesId}-${saga.sagaId}`}
-                  className="rounded-2xl border border-l-[5px] p-3 sm:p-4"
+                  className="rounded-2xl border border-l-[5px] p-2.5 sm:p-4"
                   style={{
                     borderColor: 'rgb(var(--era) / 0.25)',
                     borderLeftColor: 'rgb(var(--era) / 0.85)',
@@ -195,13 +195,13 @@ const CompactRow = memo(function CompactRow({ volume, order, accentHex, isRead, 
       id={`timeline-node-${volume.id}`}
       tabIndex={-1}
       data-status={status}
-      style={{ '--era': hexToRgbChannels(accentHex), height: ROW_HEIGHT_PX, containIntrinsicSize: `auto ${ROW_HEIGHT_PX}px` } as React.CSSProperties}
-      className="scroll-mt-28 py-1 [content-visibility:auto]"
+      style={{ '--era': hexToRgbChannels(accentHex), containIntrinsicSize: `auto ${ROW_HEIGHT_PX}px` } as React.CSSProperties}
+      className="min-h-[84px] scroll-mt-28 py-1 [content-visibility:auto]"
     >
       {near ? (
         <div
           className={cn(
-            'chronology-compact-row flex h-full items-center gap-2 rounded-xl border bg-[var(--surface-content)] pr-2 transition-[border-color,box-shadow] ease-smooth-out motion-reduce:transition-none',
+            'chronology-compact-row flex min-h-[76px] sm:min-h-[80px] items-center gap-1.5 sm:gap-2 rounded-xl border bg-[var(--surface-content)] pr-1.5 sm:pr-2 transition-[border-color,box-shadow] ease-smooth-out motion-reduce:transition-none',
             // El resaltado (j/k, búsqueda) aparece al instante; al apagarse, borde y anillo se funden juntos.
             isHighlighted ? 'duration-0' : 'duration-medium',
             isHighlighted ? 'border-[rgb(var(--era)/0.7)] ring-2 ring-[rgb(var(--era)/0.5)]' : isRead ? 'border-status-success/30' : 'border-[var(--neutral-separator)]',
@@ -211,9 +211,9 @@ const CompactRow = memo(function CompactRow({ volume, order, accentHex, isRead, 
             type="button"
             onClick={() => onOpen(volume)}
             aria-label={`Abrir ${volume.title}`}
-            className="flex h-full min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-xl p-1.5 text-left transition-[background-color,transform] duration-fast ease-smooth-out motion-safe:active:scale-[0.99] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--neutral-elev-1)]"
+            className="flex min-h-[76px] sm:min-h-[80px] min-w-0 flex-1 cursor-pointer items-center gap-2.5 sm:gap-3 rounded-xl p-1.5 sm:p-2 text-left transition-[background-color,transform] duration-fast ease-smooth-out motion-safe:active:scale-[0.99] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--neutral-elev-1)]"
           >
-            <span className={cn('relative h-full w-20 sm:w-24 shrink-0 overflow-hidden rounded-lg bg-gradient-to-br', volume.coverArt.auraGradient)}>
+            <span className={cn('relative w-16 sm:w-24 md:w-28 aspect-video self-center shrink-0 overflow-hidden rounded-lg bg-gradient-to-br', volume.coverArt.auraGradient)}>
               <span aria-hidden="true" className="absolute inset-0 grid place-items-center font-kanji text-3xl font-black text-white/[0.12]">
                 {volume.coverArt.symbolGlyph}
               </span>
@@ -226,11 +226,11 @@ const CompactRow = memo(function CompactRow({ volume, order, accentHex, isRead, 
               />
             </span>
             <span className="flex min-w-0 flex-1 flex-col gap-1">
-              <span className="chronology-compact-title truncate font-display text-sm font-bold leading-tight text-on-surface text-balance" title={volume.title}>
+              <span className="chronology-compact-title line-clamp-2 sm:line-clamp-1 font-display text-xs sm:text-sm font-bold leading-snug text-on-surface text-balance" title={volume.title}>
                 {volume.title}
               </span>
-              <span className="flex items-baseline justify-between gap-2 text-xs text-label-2 tabular-nums">
-                <span className="truncate">{year}</span>
+              <span className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 text-2xs sm:text-xs text-label-2 tabular-nums">
+                <span className="min-w-0 truncate">{year}</span>
                 <span
                   className={cn(
                     'shrink-0 whitespace-nowrap',
@@ -259,7 +259,7 @@ const CompactRow = memo(function CompactRow({ volume, order, accentHex, isRead, 
         <div
           aria-hidden="true"
           data-skeleton="row"
-          className="h-full animate-pulse rounded-xl border border-[var(--neutral-separator)] bg-surface-container-lowest motion-reduce:animate-none"
+          className="h-[76px] sm:h-[80px] animate-pulse rounded-xl border border-[var(--neutral-separator)] bg-surface-container-lowest motion-reduce:animate-none"
         />
       )}
     </li>

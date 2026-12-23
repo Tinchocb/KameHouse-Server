@@ -4,6 +4,7 @@ import { API_ENDPOINTS } from "@/api/generated/endpoints"
 import type { SagaDetailSearchParams } from "@/api/types/series.types"
 import { AppErrorBoundary } from "@/components/shared/app-error-boundary"
 import { whenCacheRestored } from "@/lib/query-persister"
+import { preloadAnimeEntry } from "@/lib/entry-preloader"
 import { prefetchSeriesDetailData } from "./-prefetch"
 
 export const Route = createFileRoute("/series/$seriesId/")({
@@ -16,10 +17,16 @@ export const Route = createFileRoute("/series/$seriesId/")({
         momentTitle: (search.momentTitle as string) || undefined,
         chrono: (search.chrono as string) || undefined,
     }),
-    loader: async ({ params: { seriesId }, context }) => {
+    loader: async ({ params: { seriesId }, context, preload }) => {
         const qc = context.queryClient
         // La caché de IndexedDB llega unos ms después del primer render: esperarla evita pedir a red lo que ya está guardado.
         await whenCacheRestored()
+        // En preload especulativo (hover/intent) solo se calienta el entry sujeto a presupuesto;
+        // las 4 queries secundarias corren al navegar de verdad para no saturar con barridos de mouse.
+        if (preload) {
+            preloadAnimeEntry(qc, seriesId)
+            return
+        }
         // En paralelo con el entry (no se esperan): evita la cascada entry → montar → 4 pedidos.
         prefetchSeriesDetailData(qc, seriesId)
         const entryKey = [API_ENDPOINTS.ANIME_ENTRIES.GetAnimeEntry.key, seriesId]

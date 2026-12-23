@@ -179,7 +179,7 @@ func (scn *Scanner) resolveNfoMetadata(ctx context.Context, localFiles []*dto.Lo
 // CPU/IO, sin tocar la DB) y devuelve una entrada por NFO encontrado.
 func (scn *Scanner) parseNfoEntries(ctx context.Context, localFiles []*dto.LocalFile) []*nfoEntry {
 	// Bounded worker pool for NFO resolution
-	maxWorkers := runtime.NumCPU()
+	maxWorkers := runtime.GOMAXPROCS(0)
 	if maxWorkers < 4 {
 		maxWorkers = 4
 	}

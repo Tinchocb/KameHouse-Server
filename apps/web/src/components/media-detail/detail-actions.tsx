@@ -125,11 +125,12 @@ export function MoreActionsMenu({ items, label = "Más opciones" }: { items: Mor
                                 item.onSelect()
                             }}
                             className={cn(
-                                "flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left type-label text-on-surface",
+                                "group flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left type-label text-on-surface",
+                                "transition-[background-color,color,transform] duration-quick ease-smooth-out motion-safe:active:scale-[0.98] motion-reduce:transition-none",
                                 "[@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--neutral-elev-2)] focus-visible:bg-[var(--neutral-elev-2)] outline-none cursor-pointer"
                             )}
                         >
-                            {item.icon && <span aria-hidden="true" className="flex h-5 w-5 items-center justify-center text-on-surface-variant">{item.icon}</span>}
+                            {item.icon && <span aria-hidden="true" className="flex h-5 w-5 items-center justify-center text-on-surface-variant transition-colors duration-quick ease-smooth-out [@media(hover:hover)_and_(pointer:fine)]:group-hover:text-on-surface">{item.icon}</span>}
                             {item.label}
                         </button>
                     </li>

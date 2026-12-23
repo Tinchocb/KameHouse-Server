@@ -445,17 +445,22 @@ func IndexDriveFiles(ctx context.Context, db *gorm.DB, driveFiles []DriveFile, h
 		return 0, fmt.Errorf("failed to upsert local_file records for Drive files: %w", err)
 	}
 
-	// Batch upsert LibraryEpisodes
+	// Batch upsert LibraryEpisodes (preserve imported/enriched episode titles over generic "Episodio N")
 	if len(episodes) > 0 {
+		epUpdates := clause.AssignmentColumns([]string{
+			"absolute_number", "saga_name", "saga_id", "type", "updated_at",
+		})
+		epUpdates = append(epUpdates, clause.Assignment{
+			Column: clause.Column{Name: "title"},
+			Value: gorm.Expr(`CASE WHEN library_episodes.title IS NULL OR library_episodes.title = '' OR library_episodes.title GLOB 'Episodio [0-9]*' THEN excluded.title ELSE library_episodes.title END`),
+		})
 		if err := db.WithContext(ctx).Clauses(clause.OnConflict{
 			Columns: []clause.Column{
 				{Name: "library_media_id"},
 				{Name: "episode_number"},
 				{Name: "season_number"},
 			},
-			DoUpdates: clause.AssignmentColumns([]string{
-				"absolute_number", "title", "saga_name", "saga_id", "type", "updated_at",
-			}),
+			DoUpdates: epUpdates,
 		}).CreateInBatches(episodes, 50).Error; err != nil {
 			return 0, fmt.Errorf("failed to upsert library_episode records for Drive files: %w", err)
 		}

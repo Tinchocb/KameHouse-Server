@@ -95,8 +95,15 @@ func EnsureFrame(ctx context.Context, cacheDir, key, input, ffmpeg string, segme
 	filter := fmt.Sprintf("scale=%d:%d:force_original_aspect_ratio=decrease,pad=%d:%d:(ow-iw)/2:(oh-ih)/2", Width, Height, Width, Height)
 	cmd := util.NewCmdCtxLowPriority(work, ffmpeg, "-hide_banner", "-loglevel", "error", "-nostdin", "-threads", "1", "-ss", strconv.Itoa(segment*Interval), "-i", input, "-map", "0:v:0", "-an", "-sn", "-dn", "-vf", filter, "-filter_threads", "1", "-frames:v", "1", "-threads", "1", "-q:v", "5", "-y", name)
 	cmd.WaitDelay = 2 * time.Second
+	stderr := &boundedBuffer{max: stderrLimit}
+	cmd.Stderr = stderr
 	if err = cmd.Run(); err != nil {
-		return nil, errors.New("preview frame extraction failed")
+		// El reproductor web cancela el pedido al pasar a otro punto de la barra: no es una
+		// falla de ffmpeg, y quien llama tiene que poder distinguirlo.
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return nil, ctxErr
+		}
+		return nil, extractionError("preview frame extraction failed", err, stderr)
 	}
 	data, err := readFrame(name)
 	if err != nil {

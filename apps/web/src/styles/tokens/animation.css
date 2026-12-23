@@ -13,7 +13,6 @@
      --duration-slow   = 400ms → panel open, skeleton reveal, input clear
      --duration-very-slow = 500ms → badge appear, text reveal, success check */
   --duration-stagger:   40ms;
-  --duration-instant:   50ms;
   --duration-micro:     80ms;
   --duration-quick:     150ms;
   --duration-fast:      var(--duration-quick);   /* alias de 150 ms: no usar para 250 ms, para eso --duration-base */
@@ -28,14 +27,10 @@
   --dot-accent: var(--brand-accent-hex);
 
   /* Alias --dur para uso inline en keyframes */
-  --dur: var(--duration-base);
 
   /* Transitions.dev Distances */
   --distance-micro:     4px;
-  --distance-small:     6px;
   --distance-base:      8px;
-  --distance-medium:    12px;
-  --distance-large:     30px;
 
   /* Transitions.dev Scales */
   --scale-large:        0.96;
@@ -46,21 +41,15 @@
   /* Transitions.dev Blur */
   --blur-small:         2px;
   --blur-medium:        3px;
-  --blur-large:         8px;
 
   /* ─── Easings ──────────────────────────────────────────────────────── */
-  --ease-linear:        linear;                           /* shimmer, skeleton pulse, spinner */
-  --ease-in:            cubic-bezier(0.4, 0, 1, 1);
   --ease-out:           cubic-bezier(0.23, 1, 0.32, 1);   /* ease-out fuerte: entradas, press, fades de UI */
   --ease-drawer:        cubic-bezier(0.32, 0.72, 0, 1);   /* paneles y hojas que se deslizan (estilo iOS) */
   --ease-in-out:        ease-in-out;                      /* transitions.dev canonical — icon swap, text swap, skeleton reveal */
   --ease-smooth:        cubic-bezier(0.25, 0.1, 0.25, 1.0);
-  --ease-spring:        cubic-bezier(0.34, 1.56, 0.64, 1);
   --ease-smooth-out:    cubic-bezier(0.22, 1, 0.36, 1);   /* modal/dropdown/panel open+close, page slide */
   --ease-bounce:        cubic-bezier(0.34, 1.36, 0.64, 1); /* badge pop open */
-  --ease-bounce-strong: cubic-bezier(0.34, 3.85, 0.64, 1); /* bouncy hover-out (avatar return) */
   --ease-expo-out:      cubic-bezier(0.16, 1, 0.3, 1);
-  --ease-glass:         cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* ─── Keyframes ─────────────────────────────────────────────────────── */
@@ -121,7 +110,6 @@
 /* scaleX: solo compositor — sin layout ni paint. transform-origin: left para expandir desde el borde izquierdo. */
 .animate-hero-progress  { animation: hero-progress var(--hero-rotation-duration, 5s) linear forwards; transform-origin: left center; will-change: transform; }
 
-
 /* ─── Transitions.dev Keyframes & Micro-interactions ────────────────── */
 
 @keyframes success-pop {
@@ -143,7 +131,7 @@
 }
 
 @keyframes text-swap-in {
-  from { opacity: 0; transform: translateY(var(--distance-micro)); filter: blur(3px); }
+  from { opacity: 0; transform: translateY(var(--distance-micro)); filter: blur(var(--blur-medium)); }
   to   { opacity: 1; transform: translateY(0); filter: blur(0); }
 }
 

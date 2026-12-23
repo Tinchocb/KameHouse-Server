@@ -365,8 +365,9 @@ func makeDummyKeyframes(ffprobePath, path, hash string) ([]float64, error) {
 // extractKeyframesFromMatroska parses MKV/WebM cues directly (takes only milliseconds)
 func extractKeyframesFromMatroska(path string, ki *KeyframeIndex, unblock func(), logger *zerolog.Logger) error {
 	start := time.Now()
+	isRemote := httprange.IsRemote(path)
 	var file io.ReadSeeker
-	if httprange.IsRemote(path) {
+	if isRemote {
 		// Fuente remota: se leen por Range solo la cabecera, el SeekHead y los Cues.
 		// El fallback a ffprobe descargaría el archivo entero para listar keyframes.
 		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
@@ -391,7 +392,15 @@ func extractKeyframesFromMatroska(path string, ki *KeyframeIndex, unblock func()
 
 	// Solo info, pistas y Cues: tags, capítulos y adjuntos (fuentes de varios MB)
 	// no hacen falta y, en fuentes remotas, cuestan pedidos extra.
-	demuxer, err := matroska.NewDemuxer(file, matroska.IDSegmentInfo, matroska.IDTracks, matroska.IDCues)
+	var (
+		demuxer *matroska.Demuxer
+		err     error
+	)
+	if isRemote {
+		demuxer, err = matroska.NewDemuxerNoFullScan(file, matroska.IDSegmentInfo, matroska.IDTracks, matroska.IDCues)
+	} else {
+		demuxer, err = matroska.NewDemuxer(file, matroska.IDSegmentInfo, matroska.IDTracks, matroska.IDCues)
+	}
 	if err != nil {
 		return err
 	}

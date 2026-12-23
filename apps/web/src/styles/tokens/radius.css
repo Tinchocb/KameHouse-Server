@@ -13,26 +13,15 @@
   --radius-xl:      20px;    /* cards grandes, hero sections */
   --radius-2xl:     24px;    /* panels, sidebars */
   --radius-3xl:     28px;    /* hero banners, layouts principales (MD3 Corner Extra Large) */
-  --radius-4xl:     32px;    /* casos especiales */
   --radius-full:    9999px;  /* pills, avatares, badges redondos */
 
   /* ─── Alias Semánticos MD3 ─────────────────────────────────────────────────── */
-  --radius-card:        var(--radius-lg);      /* 16px - Card estándar (MD3 Container) */
-  --radius-button:      var(--radius-full);    /* Pills (MD3 Button) */
-  --radius-input:       var(--radius-full);    /* Pills (MD3 Text Field) */
-  --radius-badge:       var(--radius-full);    /* Pills, chips */
-  --radius-avatar:      var(--radius-full);    /* Avatares circulares */
-  --radius-modal:       var(--radius-2xl);     /* 24px - Modales, dialogs */
-  --radius-popover:     var(--radius-md);      /* 12px - Popovers, dropdowns, menus */
   --radius-hero:        var(--radius-3xl);     /* 28px - Hero banners (MD3 Corner XL) */
   --radius-container:   var(--radius-lg);      /* 16px - MD3 Surface Container */
   --radius-corner-lg:   var(--radius-3xl);     /* 28px - MD3 Corner Extra Large */
   --radius-pill:        var(--radius-full);    /* 9999px - MD3 Pill shape */
 
   /* ─── Legacy aliases (para compatibilidad gradual) ─────────────────────────── */
-  --radius-player:      var(--radius-2xl);     /* 24px - Player overlays */
-  --radius-sidebar:     var(--radius-2xl);     /* 24px - Sidebar panels */
-  --radius-navbar:      var(--radius-3xl);     /* 28px - Navbar (redondeo superior en móvil) */
 }
 
 /* ─── Clases Utilitarias Tailwind Compatibles (solo las usadas en tsx) ─────── */

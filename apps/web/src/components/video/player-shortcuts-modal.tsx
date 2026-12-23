@@ -41,8 +41,9 @@ const SHORTCUT_GROUPS: { groupName: string; shortcuts: ShortcutItem[] }[] = [
     {
         groupName: "Episodios y paneles",
         shortcuts: [
-            { keyCombination: ["S"], description: "Saltar intro o créditos" },
+            { keyCombination: ["S"], description: "Saltar intro, resumen o créditos" },
             { keyCombination: ["N"], description: "Siguiente episodio" },
+            { keyCombination: ["P"], description: "Episodio anterior" },
             { keyCombination: ["E"], description: "Abrir lista de episodios" },
             { keyCombination: ["Q"], description: "Abrir Mi Lista" },
             { keyCombination: ["O"], description: "Abrir Más opciones" },

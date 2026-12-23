@@ -1,16 +1,13 @@
 import * as React from "react"
 import { AnimatePresence, m, type PanInfo } from "framer-motion"
-import { IconNavigationLayers, IconUiInfo } from "@/components/ui/icons"
+import { IconUiInfo } from "@/components/ui/icons"
 import { EraOpeningPlayer } from "@/components/shared/era-opening-player"
 import { PrimaryPlayButton } from "@/components/media-detail/detail-actions"
 import { Button } from "@/components/ui/button/button"
-import type { SagaDefinition } from "@/lib/config/dragonball_sagas"
 import type { ERAS, ERA_COLOR_MAP, EraId } from "@/lib/config/eras"
 import { SERIES_HERO_ART, heroArtFromUrl } from "@/lib/config/hero-art"
 import { HeroBackdrop, heroHighResSrc } from "@/components/ui/spotlight/hero-backdrop"
 import { HERO_PARALLAX_OVERSCAN, HERO_STAGE_CLASS } from "@/lib/config/hero-stage"
-import { shortSagaTitle } from "@/lib/helpers/series"
-import { prewarmImages } from "@/lib/helpers/images"
 import { cn } from "@/components/ui/core/styling"
 import { useSound } from "@/hooks/use-sound"
 import { useImagePalette } from "@/hooks/use-image-palette"
@@ -38,13 +35,13 @@ function PaletteAmbient({
     colors: typeof ERA_COLOR_MAP[EraId] | undefined
     isClassic?: boolean
 }) {
-    const palette = useImagePalette(imageSrc)
+    const palette = useImagePalette(imageSrc, { idle: true })
     if (isClassic) {
         return <div className="absolute inset-0 w-full h-full pointer-events-none bg-black" />
     }
     return (
         <div
-            className="absolute inset-0 w-full h-full pointer-events-none bg-black transition-[background,filter] duration-500 ease-smooth-out"
+            className="absolute inset-0 w-full h-full pointer-events-none bg-black"
             style={{
                 background: palette
                     ? `linear-gradient(to right, #000000 0%, color-mix(in srgb, ${palette.left} 18%, #000000) 34%, rgba(0,0,0,0) 58%), radial-gradient(ellipse 70% 60% at 78% 32%, color-mix(in srgb, ${palette.right} 26%, transparent) 0%, transparent 70%), #000000`
@@ -64,11 +61,8 @@ interface SpotlightHeroProps {
     effectiveBackdropSrc: string
     colors?: typeof ERA_COLOR_MAP[EraId]
     currentEraConfig?: EraConfig
-    activeEraSagas: SagaDefinition[]
-    activeEraSeriesId: number
     backdropRef: React.RefObject<HTMLDivElement | null>
     onNavigateHero: () => void
-    onNavigateSaga: (seriesId: number, sagaId: string) => void
     availableEras?: EraConfig[]
     onSelectEra?: (eraId: EraId) => void
     direction?: number
@@ -85,11 +79,8 @@ export const SpotlightHero = React.memo(function SpotlightHero({
     effectiveBackdropSrc,
     colors,
     currentEraConfig,
-    activeEraSagas,
-    activeEraSeriesId,
     backdropRef,
     onNavigateHero,
-    onNavigateSaga,
     availableEras,
     onSelectEra,
     direction = 1,
@@ -103,13 +94,8 @@ export const SpotlightHero = React.memo(function SpotlightHero({
     // Ken Burns y slides solo en equipos capaces y sin reduced-m.
     const allowCinematicMotion = motionTier === "full"
     const canSlide = (availableEras?.length ?? 0) > 1
-
-    // Precarga en reposo de las portadas de todas las eras para transiciones sin latencia
-    React.useEffect(() => {
-        const urls = Object.values(SERIES_HERO_ART).map((art) => art.src)
-        prewarmImages(urls)
-    }, [])
     const pressSpring = useSpringPreset("press")
+    const didDragRef = React.useRef(false)
 
     const goToOffset = React.useCallback((offset: number) => {
         if (!availableEras || availableEras.length <= 1 || !onSelectEra) return
@@ -120,7 +106,14 @@ export const SpotlightHero = React.memo(function SpotlightHero({
         onSelectEra(availableEras[nextIndex].id)
     }, [availableEras, activeEraId, onSelectEra, playSound])
 
+    const handleDragStart = () => {
+        didDragRef.current = true
+    }
+
     const handleDragEnd = (_event: unknown, info: PanInfo) => {
+        setTimeout(() => {
+            didDragRef.current = false
+        }, 0)
         if (!canSlide) return
         const SWIPE_THRESHOLD = 50
         if (info.offset.x > SWIPE_THRESHOLD) {
@@ -128,6 +121,11 @@ export const SpotlightHero = React.memo(function SpotlightHero({
         } else if (info.offset.x < -SWIPE_THRESHOLD) {
             goToOffset(1)
         }
+    }
+
+    const handleBackdropClick = () => {
+        if (didDragRef.current) return
+        onNavigateHero()
     }
 
     // Arte curado de la era (punto focal + composición); si el backdrop vino
@@ -145,12 +143,13 @@ export const SpotlightHero = React.memo(function SpotlightHero({
                 drag={canSlide ? "x" : false}
                 dragConstraints={{ left: 0, right: 0 }}
                 dragElastic={0.2}
+                onDragStart={handleDragStart}
                 onDragEnd={handleDragEnd}
                 // Al arrastrar el hero cede apenas: confirma que el gesto se tomó.
                 whileDrag={allowCinematicMotion && canSlide ? { scale: 0.99 } : undefined}
                 transition={pressSpring}
                 className={cn(
-                    "spotlight-hero-card group w-full relative z-10 rounded-hero overflow-hidden flex flex-col justify-end border border-white/10 shadow-hero transition-colors duration-700",
+                    "spotlight-hero-card group w-full relative z-10 rounded-hero overflow-hidden flex flex-col justify-end border border-white/10 shadow-hero transition-colors duration-slow ease-smooth-out",
                     !isMinimalist && "bg-black",
                     HERO_STAGE_CLASS
                 )}
@@ -218,6 +217,13 @@ export const SpotlightHero = React.memo(function SpotlightHero({
                     </AnimatePresence>
                 </div>
 
+                <button
+                    type="button"
+                    aria-label={`Más información sobre ${displayTitle}`}
+                    onClick={handleBackdropClick}
+                    className="absolute inset-0 z-hero-base w-full h-full cursor-pointer bg-transparent border-0 p-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-accent"
+                />
+
                 {/* Columna de texto en Zona Segura (máximo 480px para no tapar los personajes a la derecha) */}
                 <div className="relative z-hero-content flex flex-col justify-end p-5 sm:p-6 md:p-8 space-y-2.5 w-full pointer-events-none">
                     <div className="grid w-full max-w-sm sm:max-w-md lg:max-w-hero-content">
@@ -266,36 +272,12 @@ export const SpotlightHero = React.memo(function SpotlightHero({
                                         className={cn(
                                             "hero-synopsis leading-relaxed select-none line-clamp-3",
                                             isMinimalist
-                                                ? "text-white text-xs sm:text-[14.5px] max-w-[48ch] [text-shadow:0_1px_8px_rgba(0,0,0,0.9)]"
+                                                ? "text-white text-xs sm:text-sm max-w-[48ch] [text-shadow:0_1px_8px_rgba(0,0,0,0.9)]"
                                                 : "text-on-surface text-xs sm:text-sm font-normal max-w-xl drop-shadow"
                                         )}
                                     >
                                         {displayDescription}
                                     </m.p>
-                                )}
-
-                                {/* Chips de sagas — máx 4, glass, 1 línea (ocultos en modo minimalista) */}
-                                {!isMinimalist && activeEraSagas.length > 0 && (
-                                    <m.div
-                                        variants={heroItemVariants}
-                                        className="flex items-center gap-1.5 pt-1 overflow-x-auto no-scrollbar [mask-image:linear-gradient(to_right,black_calc(100%-20px),transparent)] sm:[mask-image:none]"
-                                        onClick={(e) => e.stopPropagation()}
-                                    >
-                                        <span className="text-3xs font-mono uppercase tracking-wider text-on-surface-variant font-bold mr-1 flex items-center gap-1 shrink-0">
-                                            <IconNavigationLayers size={11} className="text-[var(--spotlight-title-hover)]" /> Sagas:
-                                        </span>
-                                        {activeEraSagas.slice(0, 4).map((saga) => (
-                                            <button
-                                                key={saga.id}
-                                                type="button"
-                                                onClick={() => onNavigateSaga(activeEraSeriesId, saga.id)}
-                                                className="spotlight-saga-chip inline-flex items-center px-3 py-1 min-h-[28px] [@media(pointer:coarse)]:min-h-[44px] rounded-full text-2xs font-semibold bg-black/60 border border-white/15 text-on-surface-variant [@media(hover:hover)_and_(pointer:fine)]:hover:bg-black/80 [@media(hover:hover)_and_(pointer:fine)]:hover:border-white/30 [@media(hover:hover)_and_(pointer:fine)]:hover:text-on-surface transition-[color,background-color,border-color,transform] duration-quick ease-out-strong cursor-pointer select-none motion-safe:active:scale-[0.97] truncate max-w-[168px] shrink-0"
-                                                title={`Ir a ${saga.title}`}
-                                            >
-                                                {shortSagaTitle(saga.title)}
-                                            </button>
-                                        ))}
-                                    </m.div>
                                 )}
                             </HeroContent>
                         </AnimatePresence>

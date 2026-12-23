@@ -134,7 +134,7 @@ function KanjiCell({ item, active, progressStyle = "ring" }: { item: EraRailItem
 const ROW_BASE = [
     "group relative flex items-center text-left select-none cursor-pointer",
     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-accent",
-    "transition-[background-color,color,opacity,transform] duration-150 motion-reduce:transition-none motion-safe:active:scale-[0.97]",
+    "[transition:background-color_var(--duration-base)_var(--ease-smooth-out),color_var(--duration-base)_var(--ease-smooth-out),opacity_var(--duration-base)_var(--ease-smooth-out),transform_var(--duration-quick)_var(--ease-out)] motion-reduce:transition-none motion-safe:active:scale-[0.97]",
 ].join(" ")
 
 /** Fondo del activo y del hover: translúcido con vidrio, sólido (--neutral-elev-*) en plano. */
@@ -155,6 +155,7 @@ function Rail<Id extends string>({ eras, activeId, onSelect, label, onItemHover,
     const scroller = React.useRef<HTMLDivElement | null>(null)
     const railSpring = useSpringPreset("railResize")
     const transition = animate ? railSpring : { duration: 0 }
+    const activeIndicatorId = React.useId()
 
     const checkedIndex = eras.findIndex((e) => e.id === activeId)
     const tabbableIndex = checkedIndex >= 0 && !eras[checkedIndex]?.disabled ? checkedIndex : eras.findIndex((e) => !e.disabled)
@@ -197,6 +198,7 @@ function Rail<Id extends string>({ eras, activeId, onSelect, label, onItemHover,
                 {/* Vidrio: capa aparte que cambia de tamaño por transform (layout), así el contenido no se deforma. */}
                 <m.div
                     layout
+                    layoutDependency={`${engaged}|${eras.length}`}
                     aria-hidden="true"
                     transition={transition}
                     className="glass-frosted-pill pointer-events-none absolute inset-0"
@@ -233,20 +235,28 @@ function Rail<Id extends string>({ eras, activeId, onSelect, label, onItemHover,
                                     disabled && "cursor-not-allowed opacity-45",
                                 )}
                             >
-                                {/* Fondo del activo/hover en capa propia: crece con el mismo layout que el vidrio. */}
-                                <m.span
-                                    layout
-                                    aria-hidden="true"
-                                    transition={transition}
-                                    className={cn("pointer-events-none absolute inset-0 transition-colors duration-150 motion-reduce:transition-none", active ? [ROW_ACTIVE_BG, "era-row-active"] : !disabled && ROW_GROUP_HOVER_BG)}
-                                    style={{ borderRadius: 9999 }}
-                                />
+                                {/* Fondo del activo/hover en capa propia: el activo viaja entre filas con layoutId; el hover se funde en su lugar. */}
+                                {active ? (
+                                    <m.span
+                                        layout
+                                        layoutId={animate ? activeIndicatorId : undefined}
+                                        aria-hidden="true"
+                                        transition={transition}
+                                        className={cn("pointer-events-none absolute inset-0", ROW_ACTIVE_BG, "era-row-active")}
+                                        style={{ borderRadius: 9999 }}
+                                    />
+                                ) : !disabled ? (
+                                    <span
+                                        aria-hidden="true"
+                                        className={cn("pointer-events-none absolute inset-0 rounded-full transition-colors duration-base ease-smooth-out motion-reduce:transition-none", ROW_GROUP_HOVER_BG)}
+                                    />
+                                ) : null}
                                 <KanjiCell item={item} active={active} progressStyle={progressStyle} />
                                 <span
                                     aria-hidden="true"
                                     className={cn(
                                         "relative flex min-w-0 flex-1 items-center justify-between gap-2 overflow-hidden pr-4",
-                                        "transition-[opacity,transform] duration-150 motion-reduce:transition-none",
+                                        "transition-[opacity,transform] duration-quick ease-out-strong motion-reduce:transition-none",
                                         engaged ? "translate-x-0 opacity-100 delay-75" : "-translate-x-1 opacity-0",
                                     )}
                                 >
@@ -277,6 +287,9 @@ function Rail<Id extends string>({ eras, activeId, onSelect, label, onItemHover,
 
 function Bar<Id extends string>({ eras, activeId, onSelect, label, onItemHover, spyId, progressStyle, inline }: EraRailProps<Id>) {
     const reduceMotion = useReducedMotion()
+    const isMinimalist = useIsMinimalistMode()
+    const isDesktop = useMinWidth(768, true)
+    const showAllLabels = isMinimalist && isDesktop
     const refs = React.useRef<Array<HTMLButtonElement | null>>([])
     const scroller = React.useRef<HTMLDivElement | null>(null)
 
@@ -349,10 +362,10 @@ function Bar<Id extends string>({ eras, activeId, onSelect, label, onItemHover, 
                                     aria-hidden="true"
                                     className={cn(
                                         "era-selector-label min-w-0 overflow-hidden transition-[max-width,opacity] duration-base ease-smooth-out",
-                                        active ? "max-w-[14rem] opacity-100" : "max-w-0 opacity-0",
+                                        active || showAllLabels ? "max-w-[14rem] opacity-100" : "max-w-0 opacity-0",
                                     )}
                                 >
-                                    <span className="inline-block whitespace-nowrap pr-4 text-sm font-semibold text-label-1">
+                                    <span className={cn("inline-block whitespace-nowrap pr-4 text-sm font-semibold", active ? "text-label-1" : "text-label-2")}>
                                         {item.label}
                                     </span>
                                 </span>
@@ -361,7 +374,7 @@ function Bar<Id extends string>({ eras, activeId, onSelect, label, onItemHover, 
                                     <span
                                         aria-hidden="true"
                                         className={cn(
-                                        "era-selector-indicator pointer-events-none absolute inset-x-5 bottom-0.5 h-[3px] rounded-full transition-opacity duration-quick ease-smooth-out motion-reduce:transition-none",
+                                        "era-selector-indicator pointer-events-none absolute inset-x-5 bottom-0.5 h-[3px] rounded-full transition-opacity duration-base ease-smooth-out motion-reduce:transition-none",
                                             active ? "opacity-100" : "opacity-0",
                                         )}
                                         style={{ background: item.accent }}

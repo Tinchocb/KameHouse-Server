@@ -54,8 +54,12 @@ func (db *Database) runDataMigrationsInternal() error {
 	healDragonBallKai(db, db.Logger)
 	healDragonBallMoviesAndSpecials(db, db.Logger)
 	healDragonBallShortsArt(db, db.Logger)
+	healDragonBallMissingPosters(db, db.Logger)
 	purgeStaleSkipTimes(db, db.Logger)
 	purgeEdlessAnimeThemesSkipTimes(db, db.Logger)
+	purgeStaleAutoSkipTimesV2(db, db.Logger)
+	purgeStaleAutoSkipTimesV3(db, db.Logger)
+	purgeStaleAutoSkipTimesV4(db, db.Logger)
 	defaultAutoDetectSkipTimes(db, db.Logger)
 	if err := migratePlaybackAndPerformanceDefaults(db, db.Logger); err != nil {
 		return err
@@ -97,7 +101,6 @@ func migrateSchema(ctx context.Context, db *gorm.DB, logger *zerolog.Logger) err
 	if err := db.WithContext(ctx).AutoMigrate(
 		&models.LocalFile{},
 		&models.Settings{},
-		&models.ScanSummary{},
 
 		&models.MediaSourcePreference{},
 		&models.MediaAudioPreference{},
@@ -515,5 +518,137 @@ func purgeEdlessAnimeThemesSkipTimes(d *Database, logger *zerolog.Logger) {
 
 	if err := UpsertMetadataCache(d, "migrations", migrationKey, true, 0); err != nil {
 		logger.Error().Err(err).Msg("db: no se pudo marcar purge_edless_animethemes_skip_times como completado")
+	}
+}
+
+// purgeStaleAutoSkipTimesV2 borra, UNA SOLA VEZ, las marcas autodetectadas
+// ('animethemes', 'fpcross', 'subtitle', 'propagated', 'heuristic') escritas antes
+// del fix de merge OP+Recap, snap-to-zero en 00:00 y extensión de ED hasta el final.
+// Preserva marcas 'manual' y 'aniskip' del usuario/comunidad.
+func purgeStaleAutoSkipTimesV2(d *Database, logger *zerolog.Logger) {
+	const migrationKey = "purge_auto_skip_times_v2"
+	if migrationDone(d, logger, migrationKey) {
+		return
+	}
+
+	result := d.gormdb.Exec("DELETE FROM episode_skip_times WHERE source IN ('animethemes', 'fpcross', 'subtitle', 'propagated', 'heuristic')")
+	if result.Error != nil {
+		logger.Error().Err(result.Error).Msg("db: fallo al purgar skip times autodetectados v2")
+		return
+	}
+	if result.RowsAffected > 0 {
+		logger.Info().Int64("rows", result.RowsAffected).
+			Msg("db: skip times autodetectados obsoletos purgados (one-shot v2); se re-detectan en el próximo scan")
+	}
+
+	if err := UpsertMetadataCache(d, "migrations", migrationKey, true, 0); err != nil {
+		logger.Error().Err(err).Msg("db: no se pudo marcar purge_auto_skip_times_v2 como completado")
+	}
+}
+
+// purgeStaleAutoSkipTimesV3 borra, UNA SOLA VEZ:
+//  1. Todas las filas autodetectadas de baja confianza ('subtitle', 'fpcross', 'propagated', 'heuristic'),
+//     preservando 'manual' y 'animethemes'.
+//  2. Las filas 'aniskip' corruptas con ed_offset > 0 cuyo ED solapa o antecede al preview,
+//     supera la duración conocida del archivo (p. ej. DBZ Kai E013: 1291s en archivo de 1281s)
+//     o excede el umbral seguro (>= 1480s sin duración conocida).
+func purgeStaleAutoSkipTimesV3(d *Database, logger *zerolog.Logger) {
+	const migrationKey = "purge_auto_skip_times_v3"
+	if migrationDone(d, logger, migrationKey) {
+		return
+	}
+
+	autoRes := d.gormdb.Exec("DELETE FROM episode_skip_times WHERE source IN ('subtitle', 'fpcross', 'propagated', 'heuristic')")
+	if autoRes.Error != nil {
+		logger.Error().Err(autoRes.Error).Msg("db: fallo al purgar skip times autodetectados v3")
+		return
+	}
+
+	var aniskipRows []models.EpisodeSkipTime
+	if err := d.gormdb.Where("source = ? AND ed_offset > 0", "aniskip").Find(&aniskipRows).Error; err != nil {
+		logger.Error().Err(err).Msg("db: fallo al leer filas aniskip para purga v3")
+		return
+	}
+
+	dursByMedia := make(map[int]map[int]float64)
+	for _, row := range aniskipRows {
+		if _, loaded := dursByMedia[row.MediaID]; loaded {
+			continue
+		}
+		durMap := make(map[int]float64)
+		if lfs, err := GetLocalFilesByMediaIDRelational(d, row.MediaID); err == nil {
+			for _, lf := range lfs {
+				if lf == nil || lf.GetType() == dto.LocalFileTypeSpecial || lf.GetType() == dto.LocalFileTypeNC {
+					continue
+				}
+				epNum := lf.GetEpisodeNumber()
+				if epNum <= 0 || lf.TechnicalInfo == nil || lf.TechnicalInfo.Duration <= 0 {
+					continue
+				}
+				if _, exists := durMap[epNum]; !exists {
+					durMap[epNum] = lf.TechnicalInfo.Duration.Seconds()
+				}
+			}
+		}
+		dursByMedia[row.MediaID] = durMap
+	}
+
+	var corruptAniskipIDs []uint
+	for _, row := range aniskipRows {
+		dur := dursByMedia[row.MediaID][row.EpisodeNumber]
+		previewConflict := row.PreviewStart > 0 && (
+			(row.EdEnd > 0 && (row.PreviewStart < row.EdEnd-2.0 || row.EdEnd > row.PreviewStart+2.0)) ||
+				(row.EdEnd <= 0 && row.PreviewStart < row.EdOffset))
+		pastDuration := dur > 0 && (row.EdOffset >= dur || (row.EdEnd > 0 && row.EdEnd > dur+15.0))
+		pastFallbackLimit := dur <= 0 && row.EdOffset >= 1480.0
+		if previewConflict || pastDuration || pastFallbackLimit {
+			corruptAniskipIDs = append(corruptAniskipIDs, row.ID)
+		}
+	}
+
+	var deletedAniskip int64
+	for i := 0; i < len(corruptAniskipIDs); i += 500 {
+		end := min(i+500, len(corruptAniskipIDs))
+		res := d.gormdb.Where("id IN ?", corruptAniskipIDs[i:end]).Delete(&models.EpisodeSkipTime{})
+		if res.Error != nil {
+			logger.Error().Err(res.Error).Msg("db: fallo al purgar filas aniskip corruptas v3")
+			return
+		}
+		deletedAniskip += res.RowsAffected
+	}
+
+	if autoRes.RowsAffected > 0 || deletedAniskip > 0 {
+		logger.Info().
+			Int64("autoRows", autoRes.RowsAffected).
+			Int64("corruptAniskipRows", deletedAniskip).
+			Msg("db: skip times obsoletos/corruptos purgados (one-shot v3); se re-detectan en el próximo scan")
+	}
+
+	if err := UpsertMetadataCache(d, "migrations", migrationKey, true, 0); err != nil {
+		logger.Error().Err(err).Msg("db: no se pudo marcar purge_auto_skip_times_v3 como completado")
+	}
+}
+
+// purgeStaleAutoSkipTimesV4 borra, UNA SOLA VEZ, las filas autodetectadas
+// ('subtitle', 'fpcross', 'propagated', 'heuristic') y las filas comunitarias
+// ('aniskip') escritas antes de Wave 3, preservando siempre 'manual' y 'animethemes'.
+func purgeStaleAutoSkipTimesV4(d *Database, logger *zerolog.Logger) {
+	const migrationKey = "purge_auto_skip_times_v4"
+	if migrationDone(d, logger, migrationKey) {
+		return
+	}
+
+	result := d.gormdb.Exec("DELETE FROM episode_skip_times WHERE source IN ('subtitle', 'fpcross', 'propagated', 'heuristic', 'aniskip')")
+	if result.Error != nil {
+		logger.Error().Err(result.Error).Msg("db: fallo al purgar skip times autodetectados/aniskip v4")
+		return
+	}
+	if result.RowsAffected > 0 {
+		logger.Info().Int64("rows", result.RowsAffected).
+			Msg("db: skip times autodetectados y aniskip obsoletos purgados (one-shot v4); se re-detectan en el próximo scan")
+	}
+
+	if err := UpsertMetadataCache(d, "migrations", migrationKey, true, 0); err != nil {
+		logger.Error().Err(err).Msg("db: no se pudo marcar purge_auto_skip_times_v4 como completado")
 	}
 }

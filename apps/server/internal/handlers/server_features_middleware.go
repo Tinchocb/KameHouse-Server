@@ -32,19 +32,16 @@ var (
 var staticPathFeatureRules = []pathFeatureRule{
 	// settings
 	{"/api/v1/settings", core.ViewSettings, readMethodsMap, nil},
-	{"/api/v1/mediastream/settings", core.ViewSettings, readMethodsMap, nil},
 	{"/api/v1/report", core.ViewSettings, readMethodsMap, nil},
 	{"/api/v1/db/backup", core.ViewSettings, nil, nil},
 	{"/api/v1/db/backup", core.UpdateSettings, updateMethodsMap, nil},
 	{"/api/v1/start", core.UpdateSettings, updateMethodsMap, nil},
 	{"/api/v1/settings", core.UpdateSettings, updateMethodsMap, nil},
-	{"/api/v1/mediastream/settings", core.UpdateSettings, updateMethodsMap, nil},
 	{"/api/v1/memory", core.UpdateSettings, nil, nil},
 	// lists & progress
 	{"/api/v1/library/anime-entry/progress", core.ManageLists, updateMethodsMap, nil},
 	{"/api/v1/library/scan", core.RefreshMetadata, updateMethodsMap, map[string]struct{}{
-		"/api/v1/library/scan":           {},
-		"/api/v1/library/scan-summaries": {},
+		"/api/v1/library/scan": {},
 	}},
 	// proxy
 	{"/api/v1/image-proxy", core.Proxy, nil, nil},
@@ -54,9 +51,7 @@ var staticPathFeatureRules = []pathFeatureRule{
 	{"/api/v1/logs", core.ViewLogs, nil, nil},
 	{"/api/v1/logs", core.UpdateSettings, deleteMethodMap, nil},
 	// transcode & stream
-	{"/api/v1/mediastream", core.WatchingLocalAnime, updateMethodsMap, map[string]struct{}{
-		"/api/v1/mediastream/settings": {},
-	}},
+	{"/api/v1/mediastream", core.WatchingLocalAnime, updateMethodsMap, nil},
 	{"/api/v1/mediastream", core.WatchingLocalAnime, nil, nil},
 	{"/api/v1/library", core.ManageLocalAnimeLibrary, updateMethodsMap, map[string]struct{}{
 		"/api/v1/library/anime-entry/progress": {},

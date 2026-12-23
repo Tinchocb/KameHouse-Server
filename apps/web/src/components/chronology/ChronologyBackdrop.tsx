@@ -7,12 +7,12 @@ import { ALL_ERAS_HEX, hexToRgbChannels } from './utils/eraColor';
 import { useIsClassicMode, useIsFlatMode } from '@/lib/theme/use-classic-mode';
 
 const ERA_BACKDROP: Record<EraFilter, string> = {
-  all: '/backdrops/dbz.webp',
-  'db-clasico': '/backdrops/db.webp',
-  'db-z': '/backdrops/dbz.webp',
-  'db-daima': '/backdrops/dbdaima.webp',
-  'db-super': '/backdrops/dbs.webp',
-  'db-gt': '/backdrops/dbgt.webp',
+  all: '/backdrops/640/dbz.webp',
+  'db-clasico': '/backdrops/640/db.webp',
+  'db-z': '/backdrops/640/dbz.webp',
+  'db-daima': '/backdrops/640/dbdaima.webp',
+  'db-super': '/backdrops/640/dbs.webp',
+  'db-gt': '/backdrops/640/dbgt.webp',
 };
 
 const TINTS: ReadonlyArray<{ era: EraFilter; channels: string; backdrop: string }> = [

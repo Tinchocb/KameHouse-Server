@@ -46,7 +46,7 @@ export const ArcCinematicCard = React.memo(function ArcCinematicCard({
             data-active={isActive ? "true" : "false"}
             className={cn(
                 "arc-cinematic-card group relative w-full text-left flex items-center justify-between gap-3 px-3.5 sm:px-4 py-2.5 sm:py-3 min-h-[50px] rounded-lg select-none cursor-pointer transform-gpu isolate",
-                "transition-[border-color,background-color,box-shadow,transform] duration-fast ease-out-strong motion-safe:active:scale-[0.97]",
+                "transition-[border-color,background-color,transform] duration-fast ease-out-strong motion-safe:active:scale-[0.97]",
                 "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-accent/70",
                 "border",
                 // El aspecto activo (degradado, borde y elevación) vive en el
@@ -74,7 +74,7 @@ export const ArcCinematicCard = React.memo(function ArcCinematicCard({
                 {/* Barra de acento */}
                 <div
                     className={cn(
-                        "arc-card-accent-bar w-1 h-7 rounded-full shrink-0 [transition:background-color_var(--duration-base)_var(--ease-smooth-out),transform_var(--duration-base)_var(--ease-smooth-out),opacity_var(--duration-base)_var(--ease-smooth-out),box-shadow_var(--duration-base)_var(--ease-smooth-out)]",
+                        "arc-card-accent-bar w-1 h-7 rounded-full shrink-0 [transition:background-color_var(--duration-base)_var(--ease-smooth-out),transform_var(--duration-base)_var(--ease-smooth-out),opacity_var(--duration-base)_var(--ease-smooth-out)]",
                         isActive
                             ? "bg-brand-accent shadow-[0_0_8px_hsl(var(--brand-accent)/0.45)] opacity-100 scale-100"
                             : "bg-white/20 opacity-0 [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-100 scale-75 motion-safe:[@media(hover:hover)_and_(pointer:fine)]:group-hover:scale-100"
@@ -121,10 +121,10 @@ export const ArcCinematicCard = React.memo(function ArcCinematicCard({
                 <div className="absolute bottom-0 inset-x-4 h-0.5 bg-white/10 rounded-full overflow-hidden">
                     <div
                         className={cn(
-                            "arc-card-progress-fill h-full transition-[width] duration-300",
+                            "arc-card-progress-fill w-full h-full origin-left transition-transform duration-base ease-smooth-out",
                             isActive ? "bg-brand-accent shadow-[0_0_6px_hsl(var(--brand-accent)/0.8)]" : "bg-white/40"
                         )}
-                        style={{ width: `${Math.min(100, Math.max(0, progressPercent))}%` }}
+                        style={{ transform: `scaleX(${Math.min(100, Math.max(0, progressPercent)) / 100})` }}
                     />
                 </div>
             )}

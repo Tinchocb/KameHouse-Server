@@ -12,7 +12,7 @@ const PopoverAnatomy = defineStyleAnatomy({
         "UI-Popover__root",
         "z-popover w-72 rounded-xl border border-white/[0.08] bg-[var(--glass-bg)] backdrop-blur-overlay-md p-4 text-base shadow-elevation-4 outline-none",
         "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0",
-        "data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-100 data-[state=open]:zoom-in-[0.98]",
+        "data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-[0.98] data-[state=open]:zoom-in-[0.98]",
         "data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2",
         "data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2",
         // Crece discretamente desde el botón; cierre más rápido que la apertura.
@@ -29,16 +29,27 @@ const PopoverAnatomy = defineStyleAnatomy({
 type PopoverProps =
     React.ComponentPropsWithoutRef<typeof PopoverPrimitive.Root> &
     Omit<React.ComponentPropsWithoutRef<typeof PopoverPrimitive.Content>, "asChild"> &
-    {
-        /**
-         * The trigger element that opens the popover
-         */
-        trigger: React.ReactElement,
-    }
+    (
+        | {
+              /**
+               * The trigger element that opens the popover
+               */
+              trigger: React.ReactElement
+              anchorRef?: undefined
+          }
+        | {
+              trigger?: undefined
+              /**
+               * External anchor ref when the trigger remains mounted outside Popover
+               */
+              anchorRef: React.RefObject<HTMLElement | null>
+          }
+    )
 
 export const Popover = React.forwardRef<HTMLDivElement, PopoverProps>((props, ref) => {
     const {
         trigger,
+        anchorRef,
         // Root
         defaultOpen,
         open,
@@ -48,6 +59,9 @@ export const Popover = React.forwardRef<HTMLDivElement, PopoverProps>((props, re
         className,
         align = "center",
         sideOffset = 8,
+        onOpenAutoFocus,
+        onCloseAutoFocus,
+        onInteractOutside,
         ...contentProps
     } = props
 
@@ -58,9 +72,15 @@ export const Popover = React.forwardRef<HTMLDivElement, PopoverProps>((props, re
             onOpenChange={onOpenChange}
             modal={modal}
         >
-            <PopoverPrimitive.Trigger asChild>
-                {trigger}
-            </PopoverPrimitive.Trigger>
+            {anchorRef ? (
+                <PopoverPrimitive.Anchor
+                    virtualRef={anchorRef as React.ComponentPropsWithoutRef<typeof PopoverPrimitive.Anchor>["virtualRef"]}
+                />
+            ) : (
+                <PopoverPrimitive.Trigger asChild>
+                    {trigger}
+                </PopoverPrimitive.Trigger>
+            )}
             <PopoverPrimitive.Portal>
                 <PopoverPrimitive.Content
                     data-liquid-surface="panel"
@@ -68,7 +88,29 @@ export const Popover = React.forwardRef<HTMLDivElement, PopoverProps>((props, re
                     align={align}
                     sideOffset={sideOffset}
                     className={cn(PopoverAnatomy.root(), className)}
-                    onOpenAutoFocus={(e) => e.preventDefault()}
+                    onOpenAutoFocus={(e) => {
+                        if (onOpenAutoFocus) {
+                            onOpenAutoFocus(e)
+                            return
+                        }
+                        e.preventDefault()
+                    }}
+                    onInteractOutside={(e) => {
+                        if (anchorRef?.current && e.target instanceof Node && anchorRef.current.contains(e.target)) {
+                            e.preventDefault()
+                        }
+                        onInteractOutside?.(e)
+                    }}
+                    onCloseAutoFocus={(e) => {
+                        if (onCloseAutoFocus) {
+                            onCloseAutoFocus(e)
+                            return
+                        }
+                        if (anchorRef?.current) {
+                            e.preventDefault()
+                            anchorRef.current.focus()
+                        }
+                    }}
                     {...contentProps}
                 />
             </PopoverPrimitive.Portal>

@@ -70,10 +70,12 @@ describe("mapLibraryEntryToMediaCard", () => {
         expect(complete.isSeriesComplete).toBe(true)
     })
 
-    it("onClick navega con el id resuelto", () => {
+    it("onClick navega con el id resuelto y mediaId prioriza tmdbId sobre media.id interno", () => {
         const onNavigate = vi.fn()
-        card(entry({ mediaId: 0 }, { tmdbId: 99 }), onNavigate).onClick()
-        expect(onNavigate).toHaveBeenCalledWith(99)
+        const item = card(entry({ mediaId: 0 }, { id: 28, tmdbId: 12697 }), onNavigate)
+        expect(item.mediaId).toBe(12697)
+        item.onClick()
+        expect(onNavigate).toHaveBeenCalledWith(12697)
     })
 })
 

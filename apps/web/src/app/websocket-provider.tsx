@@ -79,20 +79,6 @@ const WebsocketBridge = React.memo(function WebsocketBridge() {
     const { data: status } = useGetStatus()
     const isBackendReady = Boolean(status)
 
-    const { lastJsonMessage, sendJsonMessage, readyState } = useWebSocket(wsUrl, {
-        protocols: getWebSocketProtocols(),
-        shouldReconnect: () => true,
-        reconnectAttempts: Infinity,
-        reconnectInterval,
-        share: true, // Allow multiple hooks to share this connection
-        onOpen: () => {
-        },
-        onError: () => {
-            // Silencioso: ERR_CONNECTION_REFUSED es esperado mientras el servidor arranca.
-            // react-use-websocket ya maneja el reconectar automáticamente.
-        },
-    }, isBackendReady)
-
     const flushUpdates = useCallback(() => {
         // Flush events array sin copiar ni recortar más allá del límite de 5000 entradas
         if (eventQueue.current.length > 0) {
@@ -147,28 +133,17 @@ const WebsocketBridge = React.memo(function WebsocketBridge() {
         if (!running) setEvents([])
     }, [queueState, setEvents])
 
-    useEffect(() => {
-        return () => {
-            if (flushTimeout.current) clearTimeout(flushTimeout.current)
-            if (invalidationTimeout.current) clearTimeout(invalidationTimeout.current)
+    const handleWsMessage = useCallback((event: MessageEvent) => {
+        let parsed: unknown
+        try {
+            if (typeof event.data !== "string") return
+            parsed = JSON.parse(event.data)
+        } catch {
+            return
         }
-    }, [])
+        if (!isWebSocketMessage(parsed)) return
 
-    // Heartbeat loop activo solo mientras el socket está abierto
-    useEffect(() => {
-        if (readyState !== ReadyState.OPEN) return
-        const interval = setInterval(() => {
-            sendJsonMessage({ type: "ping", payload: { timestamp: Date.now() } })
-        }, 25000)
-        return () => {
-            clearInterval(interval)
-        }
-    }, [readyState, sendJsonMessage])
-
-    useEffect(() => {
-        if (!isWebSocketMessage(lastJsonMessage)) return
-
-        const msg = lastJsonMessage
+        const msg = parsed
 
         // Respeta los toggles de Sistema > Notificaciones para avisos flotantes.
         // La invalidación de queries/campana sigue siempre (sincroniza estado, no flota).
@@ -404,7 +379,43 @@ const WebsocketBridge = React.memo(function WebsocketBridge() {
         } catch (err) {
             console.error("[ws] mensaje descartado:", msg.type, err)
         }
-    }, [lastJsonMessage, queryClient, debouncedInvalidateLibrary, queueState, beginLocalScan])
+    }, [queryClient, debouncedInvalidateLibrary, queueState, beginLocalScan])
+
+    const { sendJsonMessage, readyState } = useWebSocket(wsUrl, {
+        protocols: getWebSocketProtocols(),
+        shouldReconnect: () => true,
+        reconnectAttempts: Infinity,
+        reconnectInterval,
+        share: true, // Allow multiple hooks to share this connection
+        // WebsocketBridge despacha por onMessage sin leer lastJsonMessage: sin filtro,
+        // react-use-websocket re-renderiza el puente en cada frame del socket.
+        filter: () => false,
+        onMessage: handleWsMessage,
+        onOpen: () => {
+        },
+        onError: () => {
+            // Silencioso: ERR_CONNECTION_REFUSED es esperado mientras el servidor arranca.
+            // react-use-websocket ya maneja el reconectar automáticamente.
+        },
+    }, isBackendReady)
+
+    useEffect(() => {
+        return () => {
+            if (flushTimeout.current) clearTimeout(flushTimeout.current)
+            if (invalidationTimeout.current) clearTimeout(invalidationTimeout.current)
+        }
+    }, [])
+
+    // Heartbeat loop activo solo mientras el socket está abierto
+    useEffect(() => {
+        if (readyState !== ReadyState.OPEN) return
+        const interval = setInterval(() => {
+            sendJsonMessage({ type: "ping", payload: { timestamp: Date.now() } })
+        }, 25000)
+        return () => {
+            clearInterval(interval)
+        }
+    }, [readyState, sendJsonMessage])
 
     return null
 })

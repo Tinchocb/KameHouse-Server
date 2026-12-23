@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import { useDebounce } from "use-debounce"
-import { useUIStore } from "@/lib/store"
+import { useUIStore } from "@/lib/stores/ui-store"
 import { useShallow } from "zustand/react/shallow"
 import { getServerBaseUrl } from "@/api/client/server-url"
 import { authorizeResourceUrl } from "@/api/client/auth"

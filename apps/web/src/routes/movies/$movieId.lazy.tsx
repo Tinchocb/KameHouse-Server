@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef } from "react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { useQueueStore, useUIStore } from "@/lib/store"
+import { buildMoviePlaylistItem, pickPlayableLocalFile, resolveMovieEpisodeNumber } from "@/lib/stores/queue-store"
 import { getHighResImage, getMediumResImage } from "@/lib/helpers/images"
 import { useGetAnimeEntry, useGetAnimeEntrySource, useUpdateAnimeEntryProgress } from "@/api/hooks/anime_entries.hooks"
 import { useGetContinuityWatchHistoryItem } from "@/api/hooks/continuity.hooks"
@@ -15,11 +16,11 @@ import { LibraryErrorState } from "@/components/shared/library-error-state"
 import { isNotFoundError } from "@/api/client/requests"
 import { describeMissingSources } from "@/routes/series/$seriesId/-hooks/missing-sources"
 import { PlayerFallback } from "@/components/video/player-fallback"
-import { prewarmVideoPlayer } from "@/components/video/prewarm"
+import { getPrewarmedVideoPlayer, prewarmVideoPlayer } from "@/components/video/prewarm"
 import { BentoDetailsSkeleton } from "@/components/ui/shimmer-skeleton"
 
 const VideoPlayer = React.lazy(() => import("@/components/video/player").then(m => ({ default: m.VideoPlayer })))
-import { startViewTransition } from "@/lib/helpers/transitions"
+import { requestPlaybackFullscreen } from "@/components/video/playback-fullscreen"
 import { cn } from "@/components/ui/core/styling"
 import { IconSwap, useTransientFlag } from "@/components/ui/kinetics"
 import { useSound } from "@/hooks/use-sound"
@@ -103,7 +104,7 @@ function MovieDetailClient({ movieId }: { movieId: string }) {
     const { mutate: preloadStream } = usePreloadMediastreamMediaContainer()
 
     // Warm the media container ahead of the click (page load + hover intent).
-    const defaultTargetPath = entry?.localFiles?.[0]?.path || null
+    const defaultTargetPath = pickPlayableLocalFile(entry?.localFiles)?.path || null
     const preloadedPathsRef = useRef<Set<string>>(new Set())
     useEffect(() => {
         if (!defaultTargetPath) return
@@ -282,22 +283,24 @@ function MovieDetailClient({ movieId }: { movieId: string }) {
 
     const handlePlayLocalFile = (localFile: Anime_LocalFile) => {
         if (!localFile.path) return toast.error("Archivo no disponible.", { description: "Revisa la biblioteca en Ajustes." })
-        const epNum = localFile.parsedInfo?.episode || localFile.metadata?.episode || 1
+        const epNum = resolveMovieEpisodeNumber(media.format ?? "MOVIE", localFile)
         const targetType = "direct"
-        startViewTransition(() => {
-            setPlayTarget({
-                path: localFile.path,
-                streamType: targetType as Mediastream_StreamType,
-                episodeLabel: localFile.name,
-                episodeNumber: Number(epNum),
-                malId: media.idMal ?? null,
-            })
+        // Sin View Transition: entrar a pantalla completa cambia el tamaño del viewport y el navegador
+        // la abortaba (corte seco). El fundido propio de VideoPlayer sí sobrevive al cambio de tamaño.
+        requestPlaybackFullscreen()
+        setPlayTarget({
+            path: localFile.path,
+            streamType: targetType as Mediastream_StreamType,
+            episodeLabel: localFile.name,
+            episodeNumber: epNum,
+            malId: media.idMal ?? null,
         })
     }
 
     const handlePlayDefault = () => {
-        if (entry.localFiles && entry.localFiles.length > 0) {
-            handlePlayLocalFile(entry.localFiles[0])
+        const localFile = pickPlayableLocalFile(entry.localFiles)
+        if (localFile) {
+            handlePlayLocalFile(localFile)
         } else {
             const missing = describeMissingSources(sourceInfo, "esta película")
             toast.info(missing.title, {
@@ -314,19 +317,20 @@ function MovieDetailClient({ movieId }: { movieId: string }) {
     }
 
     const handleAddToQueue = () => {
-        if (validNumericMovieId == null) return
-        if (entry.localFiles && entry.localFiles.length > 0) {
-            const localFile = entry.localFiles[0]
-            addToQueue({
-                id: validNumericMovieId,
-                title: title,
-                playableUrl: localFile.path || "",
-                thumbnail: getMediumResImage(media.posterImage || ""),
-                mediaId: validNumericMovieId,
-                episodeNumber: 1,
+        const canonicalMediaId = entry.mediaId > 0 ? entry.mediaId : validNumericMovieId
+        if (canonicalMediaId == null) return
+        const localFile = pickPlayableLocalFile(entry.localFiles)
+        if (localFile && localFile.path) {
+            addToQueue(buildMoviePlaylistItem({
+                mediaId: canonicalMediaId,
+                title,
+                playableUrl: localFile.path,
+                mediaFormat: media.format ?? "MOVIE",
                 malId: media.idMal ?? null,
-                mediaFormat: media.format ?? "MOVIE"
-            })
+                posterThumbnail: getMediumResImage(media.posterImage || ""),
+                bannerThumbnail: media.bannerImage ? getMediumResImage(media.bannerImage) : undefined,
+                localFile,
+            }))
             toast.success("Añadido a Mi Lista")
             triggerJustQueued()
             playSound("category", 0.3)
@@ -376,7 +380,7 @@ function MovieDetailClient({ movieId }: { movieId: string }) {
                             onClick={handlePlayDefault}
                             onHoverIntent={preloadTarget}
                         />
-                        {entry.localFiles && entry.localFiles.length > 0 && (
+                        {Boolean(defaultTargetPath) && (
                             <RoundAction
                                 label={justQueued ? "Añadido a Mi Lista" : "Añadir a Mi Lista"}
                                 onClick={handleAddToQueue}
@@ -417,24 +421,24 @@ function MovieDetailClient({ movieId }: { movieId: string }) {
             {/* Video Player (modal overlay fixed) */}
             {playTarget && (
                 <React.Suspense fallback={<PlayerFallback />}>
-                    <VideoPlayer
-                        streamUrl={playTarget.path}
-                        streamType={playTarget.streamType as "local" | "online" | "direct"}
-                        title={title}
-                        episodeLabel={playTarget.episodeLabel}
-                        episodeNumber={playTarget.episodeNumber}
-                        initialProgressSeconds={resumeSeconds}
-                        mediaId={validNumericMovieId ?? 0}
-                        malId={playTarget.malId}
-                        mediaFormat={media.format ?? "MOVIE"}
-                        onNextEpisode={() => {}}
-                        hasNextEpisode={false}
-                        onClose={() => {
-                            startViewTransition(() => setPlayTarget(null))
+                    {React.createElement(getPrewarmedVideoPlayer() ?? VideoPlayer, {
+                        streamUrl: playTarget.path,
+                        streamType: playTarget.streamType as "local" | "online" | "direct",
+                        title,
+                        episodeLabel: playTarget.episodeLabel,
+                        episodeNumber: playTarget.episodeNumber,
+                        initialProgressSeconds: resumeSeconds,
+                        mediaId: validNumericMovieId ?? 0,
+                        malId: playTarget.malId,
+                        mediaFormat: media.format ?? "MOVIE",
+                        onNextEpisode: () => {},
+                        hasNextEpisode: false,
+                        onClose: () => {
+                            setPlayTarget(null)
                             refetchContinuity()
                             queryClient.invalidateQueries({ queryKey: [API_ENDPOINTS.ANIME_ENTRIES.GetAnimeEntry.key, String(movieId)] })
-                        }}
-                    />
+                        },
+                    })}
                 </React.Suspense>
             )}
         </div>

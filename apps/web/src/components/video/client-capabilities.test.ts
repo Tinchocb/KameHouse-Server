@@ -58,4 +58,24 @@ describe("client-capabilities", () => {
 
         expect(caps.matroska).toBe(false)
     })
+
+    it("reports nativeAudioTracks when HTMLMediaElement.prototype exposes audioTracks", async () => {
+        const hadAudioTracks = "audioTracks" in HTMLMediaElement.prototype
+        const originalDesc = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, "audioTracks")
+        Object.defineProperty(HTMLMediaElement.prototype, "audioTracks", {
+            value: [],
+            configurable: true,
+        })
+        try {
+            vi.spyOn(HTMLMediaElement.prototype, "canPlayType").mockReturnValue("")
+            const { getClientCapabilities } = await import("./client-capabilities")
+            expect(getClientCapabilities().nativeAudioTracks).toBe(true)
+        } finally {
+            if (hadAudioTracks && originalDesc) {
+                Object.defineProperty(HTMLMediaElement.prototype, "audioTracks", originalDesc)
+            } else {
+                delete (HTMLMediaElement.prototype as unknown as Record<string, unknown>).audioTracks
+            }
+        }
+    })
 })

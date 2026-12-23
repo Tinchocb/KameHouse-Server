@@ -15,8 +15,22 @@
   border: none !important;
 }
 
-[data-ui-style="classic-minimalist"]:not([data-tv="true"]) .player-hud-capsule.rounded-full {
+[data-ui-style="classic-minimalist"]:not([data-tv="true"]) .player-hud-capsule.rounded-full:not(.player-center-flash) {
   border-radius: var(--minimal-radius-md) !important;
+}
+
+[data-ui-style="classic-minimalist"]:not([data-tv="true"]) .player-center-flash {
+  border-radius: var(--minimal-radius-pill) !important;
+}
+
+/* Diálogos y paneles flotantes del reproductor conservan sombra de modal */
+[data-ui-style="classic-minimalist"]:not([data-tv="true"]) :is(
+  .player-hud-capsule[role="dialog"],
+  [role="dialog"][aria-label="Episodios"],
+  [role="dialog"][aria-label="Atajos de teclado del reproductor"],
+  [role="dialog"][aria-label="Mi Lista"]
+) {
+  box-shadow: var(--minimal-shadow-modal) !important;
 }
 
 [data-ui-style="classic-minimalist"]:not([data-tv="true"]) :is(.player-hud-capsule button.rounded-full, [data-settings-view] button.w-full.rounded-full, .player-hud-capsule [data-settings-view] button) {
@@ -71,7 +85,7 @@
 }
 
 [data-ui-style="classic-minimalist"]:not([data-tv="true"]) .player-seek-bar[data-disabled="true"] {
-  opacity: 0.45;
+  opacity: var(--minimal-disabled-opacity);
   pointer-events: none;
 }
 

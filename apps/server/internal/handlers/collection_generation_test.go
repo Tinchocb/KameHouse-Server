@@ -16,40 +16,35 @@ import (
 	"github.com/stretchr/testify/require"
 	"kamehouse/internal/core"
 	"kamehouse/internal/database/db"
-	"kamehouse/internal/platforms/platform"
-	"kamehouse/internal/platforms/simulated_platform"
 )
 
-type blockedCollectionPlatform struct {
-	simulated_platform.SimulatedPlatform
+type blockedCollectionHook struct {
 	calls                           atomic.Int32
 	oldStarted, newStarted, release chan struct{}
 	fail                            bool
 }
 
-func (p *blockedCollectionPlatform) GetAnimeCollection(context.Context, bool) (interface{}, error) {
+func (p *blockedCollectionHook) run(context.Context) error {
 	if p.calls.Add(1) == 1 {
 		close(p.oldStarted)
 		<-p.release
 		if p.fail {
-			return nil, errors.New("old generation fixture")
+			return errors.New("old generation fixture")
 		}
-		return &platform.UnifiedCollection{}, nil
+		return nil
 	}
 	close(p.newStarted)
 	if p.fail {
-		return nil, errors.New("new generation fixture")
+		return errors.New("new generation fixture")
 	}
-	return &platform.UnifiedCollection{}, nil
+	return nil
 }
 
 func TestCollectionInvalidationDoesNotJoinRetiredBuild(t *testing.T) {
 	ClearLibraryCollectionCache()
 	t.Cleanup(ClearLibraryCollectionCache)
-	p := &blockedCollectionPlatform{oldStarted: make(chan struct{}), newStarted: make(chan struct{}), release: make(chan struct{}), fail: true}
-	app := &core.App{}
-	app.Metadata.Platform = platform.NewDynamicPlatform(p)
-	h := &Handler{App: app}
+	p := &blockedCollectionHook{oldStarted: make(chan struct{}), newStarted: make(chan struct{}), release: make(chan struct{}), fail: true}
+	h := &Handler{App: &core.App{}, collectionBuildHook: p.run}
 	e := echo.New()
 	oldDone, newDone := make(chan struct{}), make(chan struct{})
 	request := func(done chan struct{}) {
@@ -78,12 +73,11 @@ func TestCollectionRetiredBuildCannotReplaceNewCache(t *testing.T) {
 	database, err := db.NewDatabase(t.Context(), t.TempDir(), "generation", &logger)
 	require.NoError(t, err)
 	defer database.Close()
-	p := &blockedCollectionPlatform{oldStarted: make(chan struct{}), newStarted: make(chan struct{}), release: make(chan struct{})}
+	p := &blockedCollectionHook{oldStarted: make(chan struct{}), newStarted: make(chan struct{}), release: make(chan struct{})}
 	app := &core.App{}
 	app.Database = database
 	app.Logger = &logger
-	app.Metadata.Platform = platform.NewDynamicPlatform(p)
-	h := &Handler{App: app}
+	h := &Handler{App: app, collectionBuildHook: p.run}
 	e := echo.New()
 	request := func() *httptest.ResponseRecorder {
 		rec := httptest.NewRecorder()

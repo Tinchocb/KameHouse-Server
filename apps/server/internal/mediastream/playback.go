@@ -49,6 +49,16 @@ type (
 		// Chromium no (se queda cargando sin dar error). Sin informar se asume que sí, así
 		// los clientes que no lo mandan (la web) siguen igual.
 		HlsHevc *bool `json:"hlsHevc,omitempty"`
+		// NativeAudioTracks: el cliente soporta video.audioTracks en Direct Play (p. ej.
+		// WebView2 de escritorio con --enable-blink-features=AudioVideoTracks o Safari) y
+		// puede cambiar a cualquier pista decodificable sin reconstruir el stream.
+		NativeAudioTracks bool `json:"nativeAudioTracks,omitempty"`
+		// PreferredAudioProfile / PreferredAudioLang: preferencia del espectador para este
+		// medio ("latino", "castellano", "japanese", "english" o código de idioma). Permite
+		// evaluar Direct Play sobre la pista que realmente quiere escuchar el usuario en vez
+		// de rechazar un MKV solo porque otra pista (ej. AC-3) vino marcada como default.
+		PreferredAudioProfile string `json:"preferredAudioProfile,omitempty"`
+		PreferredAudioLang    string `json:"preferredAudioLang,omitempty"`
 	}
 
 	PlaybackManager struct {
@@ -78,6 +88,9 @@ type (
 		// transcode master offers only the video-copy tier (audio still → AAC).
 		// Per client (containers are cloned before setting it), never serialized.
 		VideoPassthrough bool `json:"-"`
+		// VideoCopy: true cuando el stream HLS copia el video original sin recodificar
+		// (passthrough HEVC o transmux H.264 8-bit) y solo convierte el audio a AAC.
+		VideoCopy bool `json:"videoCopy,omitempty"`
 		//Metadata  *Metadata       `json:"metadata"`
 		// todo: add more fields (e.g. metadata)
 	}
@@ -121,7 +134,15 @@ func (c *ClientCapabilities) fingerprint() string {
 		}
 		return '0'
 	}
-	return string([]byte{b(c.Hevc), b(c.Hevc10Bit), b(c.Av1), b(c.Vp9), b(c.Ac3), b(c.Eac3), b(c.Dts), b(c.Matroska)})
+	base := string([]byte{
+		b(c.Hevc), b(c.Hevc10Bit), b(c.Av1), b(c.Vp9),
+		b(c.Ac3), b(c.Eac3), b(c.Dts), b(c.Matroska),
+		b(c.NativeAudioTracks),
+	})
+	if c.PreferredAudioProfile == "" && c.PreferredAudioLang == "" {
+		return base
+	}
+	return base + "|" + strings.ToLower(strings.TrimSpace(c.PreferredAudioProfile)) + ":" + strings.ToLower(strings.TrimSpace(c.PreferredAudioLang))
 }
 
 // RequestPlayback is called by the frontend to stream a media file
@@ -603,26 +624,176 @@ func isDirectPlayableByClient(info *videofile.MediaInfo, caps *ClientCapabilitie
 		}
 	}
 
-	// The DEFAULT audio track must be decodable by the client. In direct play the
-	// browser plays whichever track the container marks as default and exposes no API
-	// to switch it (Chromium/WebView2), so it is not enough that *some* track is
-	// supported: if the default is e.g. E-AC3 while a secondary FLAC track exists, the
-	// browser would still try (and fail) to play the E-AC3 default → black screen /
-	// silence. Falling back to transcode here lets hls.js expose both tracks switchably.
-	if len(info.Audios) > 0 {
-		defaultAudio := info.Audios[0]
-		for _, audio := range info.Audios {
-			if audio.IsDefault {
-				defaultAudio = audio
-				break
-			}
-		}
-		if !isAudioCodecSupported(defaultAudio.Codec, caps) {
-			return false
-		}
+	if !canDirectPlayAudio(info.Audios, caps) {
+		return false
 	}
 
 	return true
+}
+
+// canDirectPlayAudio decide si el cliente puede reproducir en Direct Play el audio que el
+// espectador realmente va a escuchar, sin caer en silencio ni cambiar de idioma por error.
+//
+// El demuxer de Chromium/WebView2 descarta las pistas cuyo códec no decodifica (AC-3,
+// E-AC-3, DTS) y expone únicamente las pistas decodificables, eligiendo por defecto la
+// primera pista decodificable marcada como default (o la primera decodificable si ninguna
+// lo está). Además, los clientes con NativeAudioTracks (app de escritorio con
+// AudioVideoTracks o Safari) pueden conmutar al instante entre cualquier pista decodificable.
+func canDirectPlayAudio(audios []videofile.Audio, caps *ClientCapabilities) bool {
+	if len(audios) == 0 {
+		return true
+	}
+
+	var playable []videofile.Audio
+	for _, a := range audios {
+		if isAudioCodecSupported(a.Codec, caps) {
+			playable = append(playable, a)
+		}
+	}
+	if len(playable) == 0 {
+		return false
+	}
+
+	nativeDefault := playable[0]
+	for _, a := range playable {
+		if a.IsDefault {
+			nativeDefault = a
+			break
+		}
+	}
+
+	if caps != nil && (caps.PreferredAudioProfile != "" || caps.PreferredAudioLang != "") {
+		if matched, hasAnyMatch := matchPreferredAudioForDirectPlay(audios, caps); hasAnyMatch {
+			if matched == nil {
+				// El archivo tiene el idioma preferido, pero SOLO en códecs no decodificables
+				// (ej. Latino en AC-3 y Japonés en AAC): pasar a HLS para respetar el idioma.
+				return false
+			}
+			// Existe una pista decodificable del idioma preferido: con video.audioTracks se
+			// selecciona en 0 ms; sin video.audioTracks sirve si coincide con la pista
+			// decodificable que el navegador arranca por defecto.
+			return caps.NativeAudioTracks || nativeDefault.Index == matched.Index
+		}
+	}
+
+	// Sin preferencia (o el archivo no tiene pistas del idioma preferido): comprobar las
+	// pistas marcadas como default. Algunos MKVs multi-audio (p. ej. remuxes de películas)
+	// marcan varias pistas como default (AC-3 + FLAC): si alguna default es decodificable,
+	// Chromium ignora la AC-3 y reproduce la FLAC directamente.
+	hasAnyDefault := false
+	for _, a := range audios {
+		if a.IsDefault {
+			hasAnyDefault = true
+			if isAudioCodecSupported(a.Codec, caps) {
+				return true
+			}
+		}
+	}
+	if hasAnyDefault {
+		return false
+	}
+
+	// Ninguna pista viene marcada como default y ya sabemos que len(playable) > 0:
+	// el demuxer descarta las pistas no decodificables (p. ej. AC-3/DTS en la pista 0)
+	// y arranca directamente la primera pista decodificable (playable[0]).
+	return true
+}
+
+// matchPreferredAudioForDirectPlay busca si el archivo tiene pistas para el perfil/idioma
+// preferido del cliente y, de ser así, devuelve la mejor pista decodificable (o nil si todas
+// las pistas que coinciden con ese idioma requieren transcodificación).
+func matchPreferredAudioForDirectPlay(audios []videofile.Audio, caps *ClientCapabilities) (bestPlayable *videofile.Audio, hasAnyMatch bool) {
+	lower := func(p *string) string {
+		if p == nil {
+			return ""
+		}
+		return strings.ToLower(*p)
+	}
+	isSpanish := func(lang string) bool {
+		return lang == "spa" || lang == "es" || strings.HasPrefix(lang, "es-") || strings.HasPrefix(lang, "spa-")
+	}
+	eval := func(pred func(a videofile.Audio) bool) (*videofile.Audio, bool) {
+		var best *videofile.Audio
+		bestScore := -1
+		matchedAny := false
+		for i := range audios {
+			a := audios[i]
+			if !pred(a) {
+				continue
+			}
+			matchedAny = true
+			if !isAudioCodecSupported(a.Codec, caps) {
+				continue
+			}
+			if s := audioQualityScore(a); s > bestScore {
+				cp := a
+				best = &cp
+				bestScore = s
+			}
+		}
+		return best, matchedAny
+	}
+
+	profile := strings.ToLower(strings.TrimSpace(caps.PreferredAudioProfile))
+	switch profile {
+	case "latino":
+		if best, ok := eval(func(a videofile.Audio) bool {
+			lang, title := lower(a.Language), lower(a.Title)
+			return lang == "spa-lat" || lang == "es-la" || lang == "es-419" || lang == "es-mx" || lang == "lat" ||
+				strings.Contains(title, "latino") || strings.Contains(title, "latin") ||
+				strings.Contains(title, "mexico") || strings.Contains(title, "hispano")
+		}); ok {
+			return best, true
+		}
+		if best, ok := eval(func(a videofile.Audio) bool {
+			lang, title := lower(a.Language), lower(a.Title)
+			return isSpanish(lang) && !strings.Contains(title, "castellano") && !strings.Contains(title, "spain")
+		}); ok {
+			return best, true
+		}
+	case "castellano":
+		if best, ok := eval(func(a videofile.Audio) bool {
+			lang, title := lower(a.Language), lower(a.Title)
+			return lang == "spa-es" || lang == "es-es" ||
+				strings.Contains(title, "castellano") || strings.Contains(title, "españa") || strings.Contains(title, "spain")
+		}); ok {
+			return best, true
+		}
+		if best, ok := eval(func(a videofile.Audio) bool {
+			return isSpanish(lower(a.Language))
+		}); ok {
+			return best, true
+		}
+	case "japanese":
+		if best, ok := eval(func(a videofile.Audio) bool {
+			lang, title := lower(a.Language), lower(a.Title)
+			return lang == "jpn" || lang == "ja" ||
+				strings.Contains(title, "japon") || strings.Contains(title, "japan") ||
+				strings.Contains(title, "raw") || strings.Contains(title, "orig")
+		}); ok {
+			return best, true
+		}
+	case "english":
+		if best, ok := eval(func(a videofile.Audio) bool {
+			lang, title := lower(a.Language), lower(a.Title)
+			return lang == "eng" || lang == "en" ||
+				strings.Contains(title, "english") || strings.Contains(title, "ingl")
+		}); ok {
+			return best, true
+		}
+	}
+
+	prefLang := strings.ToLower(strings.TrimSpace(caps.PreferredAudioLang))
+	if prefLang != "" && prefLang != "und" {
+		if best, ok := eval(func(a videofile.Audio) bool {
+			lang := lower(a.Language)
+			return lang == prefLang || strings.HasPrefix(lang, prefLang) || (isSpanish(prefLang) && isSpanish(lang))
+		}); ok {
+			return best, true
+		}
+	}
+
+	return nil, false
 }
 
 // isAudioCodecSupported reports whether the client can natively decode the given audio

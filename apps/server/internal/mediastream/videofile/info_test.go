@@ -61,3 +61,31 @@ func TestExtractAttachment(t *testing.T) {
 		t.Logf("Entry: %s, Size: %d\n", entry.Name(), info.Size())
 	}
 }
+
+func TestClassifyChapterName(t *testing.T) {
+	cases := []struct {
+		name string
+		want string
+	}{
+		{"Opening", "opening"},
+		{"OP1", "opening"},
+		{"OP 2", "opening"},
+		{"Apertura", "opening"},
+		{"Ending", "ending"},
+		{"ED1", "ending"},
+		{"Créditos", "ending"},
+		{"Creditos finales", "ending"},
+		{"Preview", "preview"},
+		{"Adelanto del próximo episodio", "preview"},
+		{"Resumen", "prologue"},
+		{"Anteriormente", "prologue"},
+		{"Cold Open", "prologue"},
+		{"Stop the villain", "general"},
+		{"Edited Scene", "general"},
+	}
+	for _, tc := range cases {
+		if got := ClassifyChapterName(tc.name); got != tc.want {
+			t.Errorf("ClassifyChapterName(%q) = %q, want %q", tc.name, got, tc.want)
+		}
+	}
+}

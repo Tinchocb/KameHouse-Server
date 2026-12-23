@@ -8,8 +8,6 @@
 [data-ui-style="classic-minimalist"]:not([data-tv="true"]) .spotlight-saga-card {
   --saga-accent: var(--minimal-accent) !important;
   --saga-text: var(--minimal-text-hi) !important;
-  --saga-border: var(--minimal-line-2) !important;
-  --saga-glow: transparent !important;
   --spotlight-title-hover: var(--minimal-text-hi) !important;
   border: 1px solid var(--minimal-line-2) !important;
   border-radius: var(--minimal-radius-md) !important;
@@ -32,15 +30,11 @@
   color: var(--minimal-text-2) !important;
 }
 
-[data-ui-style="classic-minimalist"]:not([data-tv="true"]) .spotlight-saga-card [title^="Saga #"] {
-  color: var(--minimal-text-3) !important;
-}
-
 [data-ui-style="classic-minimalist"]:not([data-tv="true"]) .spotlight-saga-card .text-amber-400 {
   color: var(--minimal-text-2) !important;
 }
 
-/* Cajón de sub-arcos y botón de reproducción en hover */
+/* Botón de reproducción en hover */
 [data-ui-style="classic-minimalist"]:not([data-tv="true"]) .spotlight-saga-card .saga-play-cta {
   background: var(--minimal-accent) !important;
   color: var(--minimal-on-accent) !important;
@@ -50,11 +44,6 @@
 
 [data-ui-style="classic-minimalist"]:not([data-tv="true"]) .spotlight-saga-card .saga-play-cta svg {
   color: var(--minimal-on-accent) !important;
-}
-
-[data-ui-style="classic-minimalist"]:not([data-tv="true"]) .spotlight-saga-card .card-detail-drawer {
-  background: var(--minimal-surface) !important;
-  border-top: 1px solid var(--minimal-line-2) !important;
 }
 
 /* SpotlightMovieCard (Home) & MoviePosterCard (Películas): superficie monocroma, radios concéntricos
@@ -126,7 +115,7 @@
   --poster-era-accent: var(--minimal-text-1) !important;
 }
 
-[data-ui-style="classic-minimalist"]:not([data-tv="true"]) .movie-poster-card :is(.text-amber-400, .text-amber-300, .text-orange-400, .text-orange-200) {
+[data-ui-style="classic-minimalist"]:not([data-tv="true"]) .movie-poster-card .text-orange-200 {
   color: var(--minimal-text-1) !important;
 }
 
@@ -138,24 +127,18 @@
   border-color: var(--minimal-line-4) !important;
 }
 
-[data-ui-style="classic-minimalist"]:not([data-tv="true"]) .movie-poster-card div[style*="linear-gradient"] {
-  background: var(--minimal-surface) !important;
-}
-
 [data-ui-style="classic-minimalist"]:not([data-tv="true"]) .movie-poster-card span.rounded-full {
   border-radius: var(--minimal-radius-xs) !important;
 }
 
-[data-ui-style="classic-minimalist"]:not([data-tv="true"]) .movie-poster-card span[style*="boxShadow"],
 [data-ui-style="classic-minimalist"]:not([data-tv="true"]) .movie-poster-card span[style*="box-shadow"] {
   background-color: var(--minimal-text-2) !important;
   box-shadow: none !important;
 }
 
-[data-ui-style="classic-minimalist"]:not([data-tv="true"]) :is(.movie-slot, .movie-poster-card) button[tabindex="-1"] {
-  border-radius: var(--minimal-radius-sm) !important;
-  border-color: var(--minimal-line-3) !important;
-  background: var(--minimal-fill-3) !important;
+[data-ui-style="classic-minimalist"]:not([data-tv="true"]) .card-progress-fill {
+  background-color: var(--minimal-accent) !important;
+  box-shadow: none !important;
 }
 
 /* Carrusel de Personajes: retrato con filete, sin sombra */

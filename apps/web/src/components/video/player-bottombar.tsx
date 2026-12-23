@@ -4,9 +4,8 @@ import {
     IconMediaPause,
     IconMediaVolumeX,
     IconMediaVolume2,
-    IconNavigationList,
-    IconMediaQueue,
     IconMediaSkipNext,
+    IconMediaSkipPrevious,
     IconMediaMinimize,
     IconMediaMaximize,
     IconStatusZap,
@@ -16,7 +15,6 @@ import { cn } from "@/components/ui/core/styling"
 import { AnimatedTooltip } from "@/components/ui/kinetics/animated-tooltip"
 import { IconSwap } from "@/components/ui/kinetics"
 import { PlayerSettingsMenu } from "@/components/ui/PlayerSettingsMenu"
-import { SkipTenIcon } from "./skip-ten-icon"
 import { SeekBar } from "./seek-bar"
 import { PLAYER_GLASS, PLAYER_ICON_BTN, PLAYER_ICON_BTN_ACTIVE } from "./player-theme"
 import type { AudioTrack, SubtitleTrack } from "@/components/ui/track-types"
@@ -37,7 +35,6 @@ interface PlayerBottomBarProps {
     handleSeekEnd?: (e: React.MouseEvent<HTMLInputElement> | React.TouchEvent<HTMLInputElement> | React.KeyboardEvent<HTMLInputElement>) => void
     isPlaying: boolean
     togglePlay: () => void
-    skipTime: (amount: number) => void
     isMuted: boolean
     toggleMute: () => void
     volume: number
@@ -72,6 +69,8 @@ interface PlayerBottomBarProps {
 
     onNextEpisode?: () => void
     hasNextEpisode?: boolean
+    onPreviousEpisode?: () => void
+    hasPreviousEpisode?: boolean
 
     hlsLevels?: { index: number; label: string; height: number }[]
     activeHlsLevel?: number
@@ -92,21 +91,22 @@ interface PlayerBottomBarProps {
     marathonMode?: boolean
     onMarathonModeChange?: (enabled: boolean) => void
 
+    controlsHideDelayMs?: number
+    onControlsHideDelayMsChange?: (ms: number) => void
+
     /** AniSkip intervals for rendering visual markers on the timeline */
     skipTimesOp?: { startTime: number; endTime: number; source?: string }
     skipTimesEd?: { startTime: number; endTime: number; source?: string }
+    skipTimesRecap?: { startTime: number; endTime: number; source?: string }
+    skipTimesPreview?: { startTime: number; endTime: number; source?: string }
 
     // Chapters
     chapters?: Chapter[]
     activeChapter?: string | null
 
-    // Episode Selector
-    isEpisodesSidebarOpen?: boolean
+    // Episodios y Mi lista no tienen botón en la barra: se abren desde el menú de ajustes
     onToggleEpisodesSidebar?: () => void
     hasEpisodes?: boolean
-
-    // Queue Selector
-    isQueueSidebarOpen?: boolean
     onToggleQueueSidebar?: () => void
     hasQueue?: boolean
 
@@ -118,6 +118,13 @@ interface PlayerBottomBarProps {
     mediaElementRef?: React.RefObject<HTMLVideoElement | null>
     onOpenInMpv?: () => void
     mpvPending?: boolean
+    controlsVisible?: boolean
+}
+
+function handleMouseButtonClick(e: React.MouseEvent<HTMLButtonElement>, action: () => void) {
+    e.stopPropagation()
+    if (e.detail > 0) e.currentTarget.blur()
+    action()
 }
 
 const CONTROL_BTN = PLAYER_ICON_BTN
@@ -148,7 +155,7 @@ function RemainingTime({ mediaElementRef, duration }: { mediaElementRef?: React.
 export const PlayerBottomBar = React.memo(function PlayerBottomBar({
     mediaFormat,
     duration, progressBarRef, thumbRef, progressInputRef, handleSeek, handleSeekStart, handleSeekEnd,
-    isPlaying, togglePlay, skipTime,
+    isPlaying, togglePlay,
     isMuted, toggleMute, volume, handleVolume,
     timeTextRef,
     audioTracks, activeAudioIndex, onSelectAudio,
@@ -161,20 +168,23 @@ export const PlayerBottomBar = React.memo(function PlayerBottomBar({
     autoSkipOutro = false, onAutoSkipOutroChange,
     onNextEpisode,
     hasNextEpisode,
+    onPreviousEpisode,
+    hasPreviousEpisode,
     hlsLevels = [], activeHlsLevel = -1, onHlsLevelChange,
     aspectRatio = "contain", onAspectRatioChange,
     subtitleSize = 100, onSubtitleSizeChange,
     loopEnabled = false, onLoopEnabledChange,
     autoDisableSubtitlesWhenDubbed = true, onAutoDisableSubtitlesWhenDubbedChange,
     marathonMode = false, onMarathonModeChange,
+    controlsHideDelayMs = 3000, onControlsHideDelayMsChange,
     skipTimesOp,
     skipTimesEd,
+    skipTimesRecap,
+    skipTimesPreview,
     chapters = [],
     activeChapter,
-    isEpisodesSidebarOpen,
     onToggleEpisodesSidebar,
     hasEpisodes,
-    isQueueSidebarOpen,
     onToggleQueueSidebar,
     hasQueue,
     mediaId,
@@ -182,6 +192,7 @@ export const PlayerBottomBar = React.memo(function PlayerBottomBar({
     mediaElementRef,
     onOpenInMpv,
     mpvPending,
+    controlsVisible = true,
 }: PlayerBottomBarProps) {
     const isMinimalist = useIsMinimalistMode()
     const isMovie = React.useMemo(() => {
@@ -214,12 +225,14 @@ export const PlayerBottomBar = React.memo(function PlayerBottomBar({
         subtitleSize, onSubtitleSizeChange,
         loopEnabled, onLoopEnabledChange,
         autoDisableSubtitlesWhenDubbed, onAutoDisableSubtitlesWhenDubbedChange,
-        marathonMode, onMarathonModeChange,
+        marathonMode: isMovie ? false : marathonMode,
+        onMarathonModeChange: isMovie ? undefined : onMarathonModeChange,
+        controlsHideDelayMs, onControlsHideDelayMsChange,
         mediaId, mediaFormat,
     }
 
     return (
-        <div className="absolute inset-x-0 bottom-0 z-player-ui pointer-events-auto select-none">
+        <div className={cn("absolute inset-x-0 bottom-0 z-player-ui select-none", controlsVisible ? "pointer-events-auto" : "pointer-events-none")}>
             {/* Scrim: gradiente suave y más corto para mantener la pureza del vídeo */}
             <div aria-hidden className="absolute inset-x-0 bottom-0 h-40 -z-10 pointer-events-none bg-gradient-to-t from-black/80 via-black/35 to-transparent" />
 
@@ -241,6 +254,8 @@ export const PlayerBottomBar = React.memo(function PlayerBottomBar({
                     handleSeekEnd={handleSeekEnd}
                     skipTimesOp={skipTimesOp}
                     skipTimesEd={skipTimesEd}
+                    skipTimesRecap={skipTimesRecap}
+                    skipTimesPreview={skipTimesPreview}
                     chapters={chapters}
                     isMovie={isMovie}
                     previewManager={previewManager}
@@ -255,7 +270,7 @@ export const PlayerBottomBar = React.memo(function PlayerBottomBar({
                 <div className="flex items-center min-w-0 gap-2">
                     <div
                         role="group"
-                        aria-label="Controles de reproducción y volumen"
+                        aria-label={isMinimalist ? "Controles de reproducción" : "Controles de reproducción y volumen"}
                         className={cn("flex items-center p-1 rounded-full", PLAYER_GLASS)}
                     >
                         {/* Play / Pausa */}
@@ -263,7 +278,7 @@ export const PlayerBottomBar = React.memo(function PlayerBottomBar({
                             <button
                                 type="button"
                                 tabIndex={0}
-                                onClick={(e) => { e.stopPropagation(); togglePlay(); }}
+                                onClick={(e) => handleMouseButtonClick(e, togglePlay)}
                                 aria-label={isPlaying ? "Pausar [Espacio]" : "Reproducir [Espacio]"}
                                 className={CONTROL_BTN}
                             >
@@ -275,93 +290,58 @@ export const PlayerBottomBar = React.memo(function PlayerBottomBar({
                             </button>
                         </AnimatedTooltip>
 
-                        {/* Retroceder 10s (oculto en modo minimalista) */}
+                        {/* Volumen: en Minimalista no ocupa la barra; se ajusta con ↑/↓ y M */}
                         {!isMinimalist && (
-                            <AnimatedTooltip side="top" content="Retroceder 10s [J / ←]">
-                                <button
-                                    type="button"
-                                    tabIndex={0}
-                                    onClick={(e) => { e.stopPropagation(); skipTime(-10); }}
-                                    aria-label="Retroceder 10s [←]"
-                                    className={cn(CONTROL_BTN, "player-skip-back-btn")}
-                                >
-                                    <div className="w-4 h-4">
-                                        <SkipTenIcon direction="back" />
-                                    </div>
-                                </button>
-                            </AnimatedTooltip>
-                        )}
-
-                        {/* Avanzar 10s (oculto en modo minimalista) */}
-                        {!isMinimalist && (
-                            <AnimatedTooltip side="top" content="Avanzar 10s [L / →]">
-                                <button
-                                    type="button"
-                                    tabIndex={0}
-                                    onClick={(e) => { e.stopPropagation(); skipTime(10); }}
-                                    aria-label="Avanzar 10s [→]"
-                                    className={cn(CONTROL_BTN, "player-skip-fwd-btn")}
-                                >
-                                    <div className="w-4 h-4">
-                                        <SkipTenIcon direction="forward" />
-                                    </div>
-                                </button>
-                            </AnimatedTooltip>
-                        )}
-
-                        {/* Separador vertical fino (oculto en modo minimalista) */}
-                        {!isMinimalist && <div className="player-skip-separator hidden sm:block h-4 w-px bg-white/15 mx-0.5" />}
-
-                        {/* Volumen */}
-                        <div
-                            role="group"
-                            aria-label="Control de volumen"
-                            className="hidden sm:flex items-center"
-                            onMouseEnter={() => setIsVolumeOpen(true)}
-                            onMouseLeave={() => setIsVolumeOpen(false)}
-                            onFocus={() => setIsVolumeOpen(true)}
-                            onBlur={(e) => {
-                                if (!e.currentTarget.contains(e.relatedTarget as Node)) {
-                                    setIsVolumeOpen(false)
-                                }
-                            }}
-                        >
-                            <button
-                                type="button"
-                                tabIndex={0}
-                                onClick={(e) => { e.stopPropagation(); toggleMute(); }}
-                                aria-label={isMuted || volume === 0 ? "Activar sonido [M]" : "Silenciar [M]"}
-                                title={isMuted || volume === 0 ? "Activar sonido [M]" : "Silenciar [M]"}
-                                className={CONTROL_BTN}
-                            >
-                                <IconSwap subtle swapKey={isMuted || volume === 0 ? "muted" : "unmuted"}>
-                                    {isMuted || volume === 0
-                                        ? <IconMediaVolumeX className="w-4 h-4" />
-                                        : <IconMediaVolume2 className="w-4 h-4" />}
-                                </IconSwap>
-                            </button>
-
                             <div
-                                className={cn(
-                                    "h-10 flex items-center overflow-hidden transition-[width,opacity] duration-fast ease-smooth-out",
-                                    volumeExpanded ? "w-[92px] opacity-100" : "w-0 opacity-0"
-                                )}
+                                role="group"
+                                aria-label="Control de volumen"
+                                className="hidden sm:flex items-center"
+                                onMouseEnter={() => setIsVolumeOpen(true)}
+                                onMouseLeave={() => setIsVolumeOpen(false)}
+                                onFocus={() => setIsVolumeOpen(true)}
+                                onBlur={(e) => {
+                                    if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+                                        setIsVolumeOpen(false)
+                                    }
+                                }}
                             >
-                                <input
-                                    type="range"
-                                    min={0}
-                                    max={1}
-                                    step={0.02}
-                                    value={isMuted ? 0 : volume}
-                                    tabIndex={volumeExpanded ? 0 : -1}
-                                    aria-label="Volumen"
-                                    aria-valuetext={`${Math.round((isMuted ? 0 : volume) * 100)}%`}
-                                    onClick={(e) => e.stopPropagation()}
-                                    onChange={(e) => { e.stopPropagation(); handleVolume(e); }}
-                                    className="shrink-0 w-[80px] mx-1.5 h-1 cursor-pointer accent-[hsl(var(--brand-accent))] outline-none focus-visible:ring-2 focus-visible:ring-brand-accent rounded"
-                                />
+                                <button
+                                    type="button"
+                                    tabIndex={0}
+                                    onClick={(e) => handleMouseButtonClick(e, toggleMute)}
+                                    aria-label={isMuted || volume === 0 ? "Activar sonido [M]" : "Silenciar [M]"}
+                                    title={isMuted || volume === 0 ? "Activar sonido [M]" : "Silenciar [M]"}
+                                    className={CONTROL_BTN}
+                                >
+                                    <IconSwap subtle swapKey={isMuted || volume === 0 ? "muted" : "unmuted"}>
+                                        {isMuted || volume === 0
+                                            ? <IconMediaVolumeX className="w-4 h-4" />
+                                            : <IconMediaVolume2 className="w-4 h-4" />}
+                                    </IconSwap>
+                                </button>
+
+                                <div
+                                    className={cn(
+                                        "h-10 flex items-center overflow-hidden transition-[width,opacity] duration-fast ease-smooth-out",
+                                        volumeExpanded ? "w-[92px] opacity-100" : "w-0 opacity-0"
+                                    )}
+                                >
+                                    <input
+                                        type="range"
+                                        min={0}
+                                        max={1}
+                                        step={0.02}
+                                        value={isMuted ? 0 : volume}
+                                        tabIndex={volumeExpanded ? 0 : -1}
+                                        aria-label="Volumen"
+                                        aria-valuetext={`${Math.round((isMuted ? 0 : volume) * 100)}%`}
+                                        onClick={(e) => e.stopPropagation()}
+                                        onChange={(e) => { e.stopPropagation(); handleVolume(e); }}
+                                        className="shrink-0 w-[80px] mx-1.5 h-1 cursor-pointer accent-[hsl(var(--brand-accent))] outline-none focus-visible:ring-2 focus-visible:ring-brand-accent rounded"
+                                    />
+                                </div>
                             </div>
-                        </div>
+                        )}
                     </div>
 
                     {hasChapters && activeChapter && (
@@ -373,42 +353,12 @@ export const PlayerBottomBar = React.memo(function PlayerBottomBar({
 
                 {/* Derecha: controles unificados en una sola cápsula limpia */}
                 <div className={cn("flex items-center shrink-0 gap-0.5 p-1 rounded-full", PLAYER_GLASS)}>
-                    {!isMinimalist && hasEpisodes && (
-                        <AnimatedTooltip side="top" content="Episodios [E]">
-                            <button
-                                type="button"
-                                tabIndex={0}
-                                onClick={(e) => { e.stopPropagation(); onToggleEpisodesSidebar?.(); }}
-                                aria-label="Episodios [E]"
-                                aria-expanded={isEpisodesSidebarOpen}
-                                className={cn(CONTROL_BTN, isEpisodesSidebarOpen && CONTROL_BTN_ACTIVE)}
-                            >
-                                <IconNavigationList className="w-4 h-4" />
-                            </button>
-                        </AnimatedTooltip>
-                    )}
-
-                    {!isMinimalist && hasQueue && (
-                        <AnimatedTooltip side="top" content="Mi Lista [Q]">
-                            <button
-                                type="button"
-                                tabIndex={0}
-                                onClick={(e) => { e.stopPropagation(); onToggleQueueSidebar?.(); }}
-                                aria-label="Mi Lista [Q]"
-                                aria-expanded={isQueueSidebarOpen}
-                                className={cn(CONTROL_BTN, "player-queue-btn", isQueueSidebarOpen && CONTROL_BTN_ACTIVE)}
-                            >
-                                <IconMediaQueue className="w-4 h-4" />
-                            </button>
-                        </AnimatedTooltip>
-                    )}
-
-                    {onMarathonModeChange && (
+                    {!isMovie && onMarathonModeChange && (
                         <AnimatedTooltip side="top" content={marathonMode ? "Maratón activo (salto continuo)" : "Activar modo Maratón"}>
                             <button
                                 type="button"
                                 tabIndex={0}
-                                onClick={(e) => { e.stopPropagation(); onMarathonModeChange(!marathonMode); }}
+                                onClick={(e) => handleMouseButtonClick(e, () => onMarathonModeChange(!marathonMode))}
                                 aria-label={marathonMode ? "Desactivar modo Maratón" : "Activar modo Maratón"}
                                 aria-pressed={marathonMode}
                                 className={cn(CONTROL_BTN, "player-marathon-btn", marathonMode && CONTROL_BTN_ACTIVE)}
@@ -418,12 +368,25 @@ export const PlayerBottomBar = React.memo(function PlayerBottomBar({
                         </AnimatedTooltip>
                     )}
 
-                    {onNextEpisode && hasNextEpisode && (
+                    {!isMinimalist && onPreviousEpisode && hasPreviousEpisode && (
+                        <AnimatedTooltip side="top" content="Episodio anterior [P]">
+                            <button
+                                type="button"
+                                tabIndex={0}
+                                onClick={(e) => handleMouseButtonClick(e, onPreviousEpisode)}
+                                aria-label="Episodio anterior [P]"
+                                className={CONTROL_BTN}>
+                                <IconMediaSkipPrevious className="w-4 h-4" />
+                            </button>
+                        </AnimatedTooltip>
+                    )}
+
+                    {!isMinimalist && onNextEpisode && hasNextEpisode && (
                         <AnimatedTooltip side="top" content="Siguiente episodio [N]">
                             <button
                                 type="button"
                                 tabIndex={0}
-                                onClick={(e) => { e.stopPropagation(); onNextEpisode(); }}
+                                onClick={(e) => handleMouseButtonClick(e, onNextEpisode)}
                                 aria-label="Siguiente episodio [N]"
                                 className={CONTROL_BTN}>
                                 <IconMediaSkipNext className="w-4 h-4" />
@@ -436,8 +399,9 @@ export const PlayerBottomBar = React.memo(function PlayerBottomBar({
                         {...sharedMenuProps}
                         variant="all"
                         title={isMinimalist ? "Más opciones" : undefined}
-                        onOpenQueue={isMinimalist && hasQueue ? onToggleQueueSidebar : undefined}
-                        onOpenInMpv={isMinimalist ? onOpenInMpv : undefined}
+                        onOpenEpisodes={hasEpisodes ? onToggleEpisodesSidebar : undefined}
+                        onOpenQueue={hasQueue ? onToggleQueueSidebar : undefined}
+                        onOpenInMpv={onOpenInMpv}
                         mpvPending={mpvPending}
                         open={Boolean(settingsOpen)}
                         onOpenChange={(open) => onToggleSettings?.(open)}
@@ -447,7 +411,7 @@ export const PlayerBottomBar = React.memo(function PlayerBottomBar({
                         <button
                             type="button"
                             tabIndex={0}
-                            onClick={(e) => { e.stopPropagation(); toggleFullscreen(); }}
+                            onClick={(e) => handleMouseButtonClick(e, toggleFullscreen)}
                             aria-label={isFullscreen ? "Salir de pantalla completa [F]" : "Pantalla completa [F]"}
                             className={CONTROL_BTN}>
                             <IconSwap subtle swapKey={isFullscreen ? "minimize" : "maximize"}>

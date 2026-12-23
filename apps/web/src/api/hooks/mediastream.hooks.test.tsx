@@ -3,7 +3,12 @@ import { act, renderHook, waitFor } from "@testing-library/react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import type { RequestMediastreamMediaContainer_Variables } from "@/api/generated/endpoint.types"
-import { useRequestMediastreamMediaContainer } from "./mediastream.hooks"
+import type { Mediastream_StreamType } from "@/api/generated/types"
+import {
+    resetMediastreamPreloadCacheForTests,
+    usePreloadMediastreamMediaContainer,
+    useRequestMediastreamMediaContainer,
+} from "./mediastream.hooks"
 
 const mocks = vi.hoisted(() => ({ navigate: vi.fn() }))
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => mocks.navigate }))
@@ -85,5 +90,154 @@ describe("identidad de la preparación del stream", () => {
         const second = renderHook(() => useRequestMediastreamMediaContainer(base, true), { wrapper })
         await waitFor(() => expect(second.result.current.isSuccess).toBe(true))
         expect(fetch).toHaveBeenCalledTimes(2)
+    })
+})
+
+describe("usePreloadMediastreamMediaContainer", () => {
+    const preloadBase: {
+        path: string
+        streamType: Mediastream_StreamType
+        audioStreamIndex: number
+        preferredAudioLang: string
+        warmOnly?: boolean
+    } = {
+        path: "/episode-1.mkv",
+        streamType: "direct",
+        audioStreamIndex: 0,
+        preferredAudioLang: "",
+    }
+
+    beforeEach(() => {
+        resetMediastreamPreloadCacheForTests()
+    })
+
+    afterEach(() => {
+        vi.useRealTimers()
+        resetMediastreamPreloadCacheForTests()
+        for (const client of clients) client.clear()
+        clients.length = 0
+        vi.unstubAllGlobals()
+    })
+
+    it("deduplica llamadas concurrentes en vuelo reutilizando la misma promesa", async () => {
+        let resolveFetch: ((response: Response) => void) | undefined
+        const fetchMock = vi.fn(
+            () =>
+                new Promise<Response>((resolve) => {
+                    resolveFetch = resolve
+                }),
+        )
+        vi.stubGlobal("fetch", fetchMock)
+
+        const { wrapper } = setup()
+        const first = renderHook(() => usePreloadMediastreamMediaContainer(), { wrapper })
+        const second = renderHook(() => usePreloadMediastreamMediaContainer(), { wrapper })
+
+        let p1: Promise<boolean | undefined> | undefined
+        let p2: Promise<boolean | undefined> | undefined
+        await act(async () => {
+            p1 = first.result.current.mutateAsync(preloadBase)
+            // warmOnly: false equivale a warmOnly: undefined en la clave estable
+            p2 = second.result.current.mutateAsync({ ...preloadBase, warmOnly: false })
+        })
+
+        expect(fetchMock).toHaveBeenCalledTimes(1)
+
+        await act(async () => {
+            resolveFetch?.(new Response(JSON.stringify({ data: true }), { status: 200 }))
+            await Promise.all([p1, p2])
+        })
+
+        await expect(p1).resolves.toBe(true)
+        await expect(p2).resolves.toBe(true)
+        expect(first.result.current.isSuccess).toBe(true)
+        expect(second.result.current.isSuccess).toBe(true)
+    })
+
+    it("deduplica llamadas repetidas dentro del TTL de 15 s", async () => {
+        vi.useFakeTimers({ toFake: ["Date"] })
+        vi.setSystemTime(new Date("2026-01-01T00:00:00Z"))
+        const fetchMock = vi.fn(async () => new Response(JSON.stringify({ data: true }), { status: 200 }))
+        vi.stubGlobal("fetch", fetchMock)
+
+        const { wrapper } = setup()
+        const first = renderHook(() => usePreloadMediastreamMediaContainer(), { wrapper })
+        const second = renderHook(() => usePreloadMediastreamMediaContainer(), { wrapper })
+
+        await act(async () => {
+            await expect(first.result.current.mutateAsync(preloadBase)).resolves.toBe(true)
+        })
+        expect(fetchMock).toHaveBeenCalledTimes(1)
+
+        vi.advanceTimersByTime(14_999)
+
+        await act(async () => {
+            await expect(second.result.current.mutateAsync({ ...preloadBase, warmOnly: false })).resolves.toBe(true)
+        })
+        expect(fetchMock).toHaveBeenCalledTimes(1)
+    })
+
+    it("vuelve a llamar al backend cuando expira el TTL de 15 s", async () => {
+        vi.useFakeTimers({ toFake: ["Date"] })
+        vi.setSystemTime(new Date("2026-01-01T00:00:00Z"))
+        const fetchMock = vi.fn(async () => new Response(JSON.stringify({ data: true }), { status: 200 }))
+        vi.stubGlobal("fetch", fetchMock)
+
+        const { wrapper } = setup()
+        const view = renderHook(() => usePreloadMediastreamMediaContainer(), { wrapper })
+
+        await act(async () => {
+            await view.result.current.mutateAsync(preloadBase)
+        })
+        expect(fetchMock).toHaveBeenCalledTimes(1)
+
+        vi.advanceTimersByTime(15_000)
+
+        await act(async () => {
+            await view.result.current.mutateAsync(preloadBase)
+        })
+        expect(fetchMock).toHaveBeenCalledTimes(2)
+    })
+
+    it.each<[string, Partial<typeof preloadBase>]>([
+        ["path", { path: "/episode-2.mkv" }],
+        ["streamType", { streamType: "transcode" }],
+        ["audioStreamIndex", { audioStreamIndex: 1 }],
+        ["preferredAudioLang", { preferredAudioLang: "ja" }],
+        ["warmOnly", { warmOnly: true }],
+    ])("dispara un nuevo preload al cambiar %s", async (_label, patch) => {
+        const fetchMock = vi.fn(async () => new Response(JSON.stringify({ data: true }), { status: 200 }))
+        vi.stubGlobal("fetch", fetchMock)
+
+        const { wrapper } = setup()
+        const view = renderHook(() => usePreloadMediastreamMediaContainer(), { wrapper })
+
+        await act(async () => {
+            await view.result.current.mutateAsync(preloadBase)
+            await view.result.current.mutateAsync({ ...preloadBase, ...patch })
+        })
+
+        expect(fetchMock).toHaveBeenCalledTimes(2)
+    })
+
+    it("no cachea errores y limpia el mapa en vuelo tras un fallo", async () => {
+        const fetchMock = vi
+            .fn()
+            .mockResolvedValueOnce(new Response(JSON.stringify({ error: "preload failed" }), { status: 500 }))
+            .mockResolvedValueOnce(new Response(JSON.stringify({ data: true }), { status: 200 }))
+        vi.stubGlobal("fetch", fetchMock)
+
+        const { wrapper } = setup()
+        const view = renderHook(() => usePreloadMediastreamMediaContainer(), { wrapper })
+
+        await act(async () => {
+            await expect(view.result.current.mutateAsync(preloadBase)).rejects.toThrow()
+        })
+        expect(fetchMock).toHaveBeenCalledTimes(1)
+
+        await act(async () => {
+            await expect(view.result.current.mutateAsync(preloadBase)).resolves.toBe(true)
+        })
+        expect(fetchMock).toHaveBeenCalledTimes(2)
     })
 })

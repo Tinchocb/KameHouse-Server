@@ -8,7 +8,6 @@ import (
 	"kamehouse/internal/api/metadata_provider"
 	"kamehouse/internal/database/db"
 	"kamehouse/internal/database/models"
-	"kamehouse/internal/platforms/platform"
 	"path/filepath"
 	"slices"
 	"sort"
@@ -307,7 +306,6 @@ func (lc *LibraryCollection) hydrateContinueWatchingList(
 	ctx context.Context,
 	localFiles []*LocalFile,
 	database *db.Database,
-	platformRef platform.Platform,
 	metadataProviderRef metadata_provider.Provider,
 ) {
 
@@ -413,7 +411,6 @@ func (lc *LibraryCollection) hydrateContinueWatchingList(
 				MediaID:             mID,
 				LocalFiles:          localFiles,
 				Database:            database,
-				PlatformRef:         platformRef,
 				MetadataProviderRef: metadataProviderRef,
 				LibraryEpisodes:     eps,
 			})

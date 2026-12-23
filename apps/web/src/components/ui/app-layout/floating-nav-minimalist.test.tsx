@@ -1,8 +1,9 @@
 import type { ComponentPropsWithoutRef } from "react"
-import { describe, expect, it, vi, beforeEach, afterEach } from "vitest"
+import { describe, expect, it, vi, beforeAll, beforeEach, afterEach } from "vitest"
 import { render, screen, fireEvent, act } from "@testing-library/react"
 import { LazyMotion, domAnimation } from "framer-motion"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { useRouterState } from "@tanstack/react-router"
 import { FloatingPillNav } from "./floating-pill-nav"
 import { useUIStore, usePlayerStore } from "@/lib/store"
 
@@ -66,6 +67,10 @@ function renderNav() {
 }
 
 describe("floating-nav-minimalist · regresión de navegación en franja", () => {
+    beforeAll(async () => {
+        await import("./quick-actions-popover")
+    })
+
     beforeEach(() => {
         vi.clearAllMocks()
         document.documentElement.dataset.uiStyle = "classic-minimalist"
@@ -107,14 +112,14 @@ describe("floating-nav-minimalist · regresión de navegación en franja", () =>
         const { unmount } = renderNav()
         const brandLink768 = screen.getByRole("link", { name: "KameHouse, ir al inicio" })
         expect(brandLink768.querySelector("img")).not.toBeNull()
-        expect(brandLink768.textContent).not.toContain("KAMEHOUSE")
+        expect(brandLink768.textContent).not.toContain("KameHouse")
         unmount()
 
         // A 1024 px
         currentWidth = 1024
         renderNav()
         const brandLink1024 = screen.getByRole("link", { name: "KameHouse, ir al inicio" })
-        expect(brandLink1024.textContent).toContain("KAMEHOUSE")
+        expect(brandLink1024.textContent).toContain("KameHouse")
     })
 
     it("mantiene visibles los nombres de todos los destinos a 768 px y 820 px", () => {
@@ -173,7 +178,7 @@ describe("floating-nav-minimalist · regresión de navegación en franja", () =>
         useUIStore.getState().setGlobalQueueOpen(false)
     })
 
-    it("expande la búsqueda sobre la franja, ocultando e inhabilitando temporalmente los destinos para teclado", () => {
+    it("expande la búsqueda sobre la franja, ocultando e inhabilitando temporalmente los destinos para teclado", async () => {
         renderNav()
         const navGroup = screen.getByRole("navigation", { name: "Destinos principales" })
         expect(navGroup).not.toHaveAttribute("aria-hidden")
@@ -187,11 +192,22 @@ describe("floating-nav-minimalist · regresión de navegación en franja", () =>
         expect(navGroup.getAttribute("inert")).not.toBeNull()
 
         // Cerrar con Escape devuelve la interacción
-        const combobox = screen.getByRole("combobox")
+        const combobox = await screen.findByRole("combobox")
         fireEvent.keyDown(combobox, { key: "Escape" })
 
         expect(navGroup).not.toHaveAttribute("aria-hidden")
         expect(navGroup.getAttribute("inert")).toBeNull()
         expect(searchBtn).toHaveFocus()
+    })
+
+    it.each(["/movies", "/movies/42"])("oculta el botón de Maratón en Películas (%s) sin desmontar el trigger", async (path) => {
+        vi.mocked(useRouterState).mockReturnValue(path as never)
+        renderNav()
+        const triggerBefore = screen.getByRole("button", { name: "Acciones rápidas" })
+        fireEvent.click(triggerBefore)
+        expect(await screen.findByRole("button", { name: "Sorpréndeme" }, { timeout: 5000 })).toBeInTheDocument()
+        expect(screen.getByRole("button", { name: "Acciones rápidas" })).toBe(triggerBefore)
+        expect(screen.queryByRole("button", { name: /Maratón/i })).toBeNull()
+        vi.mocked(useRouterState).mockReturnValue("/home" as never)
     })
 })

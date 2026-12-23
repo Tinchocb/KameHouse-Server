@@ -11,6 +11,8 @@ func (h *Handler) RegisterSettingsRoutes(v1 *echo.Group) {
 
 	// Metadata
 	v1.DELETE("/metadata/cache", h.HandleClearMetadataCache)
+	v1.GET("/metadata/export", h.HandleExportMetadataBundle)
+	v1.POST("/metadata/import", h.HandleImportMetadataBundle)
 
 	// TMDB
 	v1TMDB := v1.Group("/tmdb")

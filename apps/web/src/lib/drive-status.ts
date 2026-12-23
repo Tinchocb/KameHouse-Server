@@ -16,6 +16,8 @@ export interface DriveStatusResponse {
     displayName?: string
     folderId?: string
     folderName?: string
+    folderAccessDenied?: boolean
+    folderAccessError?: string
     indexedEpisodes: number
     isScanning?: boolean
     error?: string
@@ -28,25 +30,25 @@ export interface DriveStatusResponse {
 }
 
 /** Carpeta de Drive tal como la devuelve el selector. */
-export interface DriveFolderEntry {
+interface DriveFolderEntry {
     id: string
     name: string
 }
 
-export interface DriveFoldersResponse {
+interface DriveFoldersResponse {
     parentId: string
     /** Migas de pan desde Mi unidad hasta parentId (incluida). */
     path: DriveFolderEntry[]
     folders: DriveFolderEntry[]
 }
 
-export interface DriveSelectFolderResult {
+interface DriveSelectFolderResult {
     folderId: string
     folderName: string
     scanStarted: boolean
 }
 
-export interface DriveSyncPatch {
+interface DriveSyncPatch {
     disableAutoSync?: boolean
     scanIntervalMinutes?: number
 }

@@ -160,7 +160,7 @@ func (h *Handler) isAllowedWebSocketOrigin(r *http.Request) bool {
 	}
 	// Reuse the HTTP guard's loopback/local-host rules. Matching an arbitrary
 	// public Host is insufficient: DNS rebinding can supply that Host locally.
-	if isTrustedWriteOrigin(origin, r, nil) {
+	if isTrustedWriteOriginFor(origin, r, nil, !h.App.Cloud.Enabled) {
 		return true
 	}
 	h.App.Logger.Warn().Str("origin", origin).Str("host", r.Host).Msg("ws: rejected origin")

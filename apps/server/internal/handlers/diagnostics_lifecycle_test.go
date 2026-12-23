@@ -99,13 +99,16 @@ func TestCancelledDiagnosticsStopsBeforeOptionalWork(t *testing.T) {
 			ctx, cancel := context.WithCancel(t.Context())
 			defer cancel()
 			flushed := false
-			app.OnFlushLogs = func() { flushed = true; cancel() }
+			h := &Handler{
+				App:                     app,
+				onBeforeDiagnosticsLogs: func() { flushed = true; cancel() },
+			}
 			if !cancelOnFlush {
 				cancel()
 			}
 			req := httptest.NewRequest(http.MethodGet, "/report", nil).WithContext(ctx)
 			rec := httptest.NewRecorder()
-			err = (&Handler{App: app}).HandleGetDiagnosticsReport(echo.New().NewContext(req, rec))
+			err = h.HandleGetDiagnosticsReport(echo.New().NewContext(req, rec))
 			require.ErrorIs(t, err, context.Canceled)
 			require.Equal(t, cancelOnFlush, flushed)
 			require.Empty(t, rec.Body.Bytes())

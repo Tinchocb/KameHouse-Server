@@ -160,6 +160,10 @@ type SegmentElement struct {
 //	    log.Fatal(err)
 //	}
 func NewMatroskaParser(r io.ReadSeeker, noSeeking bool, elementsToParse ...uint32) (*MatroskaParser, error) {
+	return newMatroskaParser(r, noSeeking, false, elementsToParse...)
+}
+
+func newMatroskaParser(r io.ReadSeeker, noSeeking bool, skipFullCuesScan bool, elementsToParse ...uint32) (*MatroskaParser, error) {
 	parser := &MatroskaParser{
 		reader:          NewEBMLReader(r),
 		noSeeking:       noSeeking,
@@ -225,7 +229,7 @@ func NewMatroskaParser(r io.ReadSeeker, noSeeking bool, elementsToParse ...uint3
 		_, _ = parser.reader.Seek(currentPos, io.SeekStart)
 	}
 
-	if !noSeeking && parser.cuesPos == 0 {
+	if !noSeeking && !skipFullCuesScan && parser.cuesPos == 0 {
 		// Cues not found in initial scan (e.g. no SeekHead), scan the whole segment
 		currentPos := parser.reader.Position()
 		if _, err := parser.reader.Seek(int64(parser.segmentPos), io.SeekStart); err == nil {
@@ -566,6 +570,9 @@ func (mp *MatroskaParser) parseSegmentInfo(size uint64) error {
 	// Convert duration to nanoseconds after all elements are parsed
 	if durationInTimecodeScale > 0 {
 		mp.fileInfo.Duration = uint64(durationInTimecodeScale * float64(mp.fileInfo.TimecodeScale))
+		if len(mp.chapters) > 0 {
+			normalizeChapterTree(mp.chapters, mp.fileInfo.Duration)
+		}
 	}
 
 	return nil

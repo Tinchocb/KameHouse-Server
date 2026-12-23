@@ -117,6 +117,21 @@ func NewDemuxer(r io.ReadSeeker, elements ...uint32) (*Demuxer, error) {
 	}, nil
 }
 
+// NewDemuxerNoFullScan behaves like NewDemuxer but avoids scanning the entire
+// segment for Cues when they are absent from the SeekHead. This prevents
+// thousands of HTTP Range requests when probing remote MKV streams.
+func NewDemuxerNoFullScan(r io.ReadSeeker, elements ...uint32) (*Demuxer, error) {
+	parser, err := newMatroskaParser(r, false, true, elements...)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create parser: %w", err)
+	}
+
+	return &Demuxer{
+		parser: parser,
+		reader: r,
+	}, nil
+}
+
 // Close closes a demuxer.
 //
 // Close releases any resources associated with the Demuxer.

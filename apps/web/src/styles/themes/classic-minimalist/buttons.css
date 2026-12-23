@@ -11,15 +11,14 @@
   .era-opening-player,
   .UI-SegmentedControl_option,
   [role="radio"],
-  .spotlight-saga-card,
-  .ep-action-btn
+  .spotlight-saga-card
 ):focus-visible {
   outline: none !important;
   box-shadow: var(--minimal-focus-ring) !important;
 }
 
 /* Respuesta táctil: compresión sutil */
-[data-ui-style="classic-minimalist"]:not([data-tv="true"]) :is(.UI-Button_root, .ep-action-btn, .spotlight-play-cta, .era-opening-player, .detail-round-action):active:not(:disabled) {
+[data-ui-style="classic-minimalist"]:not([data-tv="true"]) :is(.UI-Button_root, .spotlight-play-cta, .era-opening-player, .detail-round-action):active:not(:disabled) {
   transform: var(--minimal-press) !important;
 }
 
@@ -28,7 +27,6 @@
 [data-ui-style="classic-minimalist"]:not([data-tv="true"]) .spotlight-play-cta,
 [data-ui-style="classic-minimalist"]:not([data-tv="true"]) .player-skip-btn,
 [data-ui-style="classic-minimalist"]:not([data-tv="true"]) .player-next-ep-btn,
-[data-ui-style="classic-minimalist"]:not([data-tv="true"]) .ep-action-btn.solid,
 [data-ui-style="classic-minimalist"]:not([data-tv="true"]) section[aria-label^="Continuar viendo"] button.bg-brand-accent {
   background: var(--minimal-primary-bg) !important;
   color: var(--minimal-primary-fg) !important;
@@ -49,18 +47,23 @@
 [data-ui-style="classic-minimalist"]:not([data-tv="true"]) .spotlight-play-cta:hover:not(:disabled),
 [data-ui-style="classic-minimalist"]:not([data-tv="true"]) .player-skip-btn:hover:not(:disabled),
 [data-ui-style="classic-minimalist"]:not([data-tv="true"]) .player-next-ep-btn:hover:not(:disabled),
-[data-ui-style="classic-minimalist"]:not([data-tv="true"]) .ep-action-btn.solid:hover:not(:disabled),
 [data-ui-style="classic-minimalist"]:not([data-tv="true"]) section[aria-label^="Continuar viendo"] button.bg-brand-accent:hover:not(:disabled) {
   background: var(--minimal-primary-bg-hover) !important;
 }
+}
+
+/* El anillo de foco de «Reproducir» prevalece sobre el halo y :hover de hero.css */
+[data-ui-style="classic-minimalist"]:not([data-tv="true"]) .spotlight-play-cta:focus-visible,
+[data-ui-style="classic-minimalist"]:not([data-tv="true"]) .spotlight-play-cta:hover:focus-visible {
+  outline: none !important;
+  box-shadow: var(--minimal-focus-ring) !important;
 }
 
 /* B. Receta secundaria: relleno translúcido, filete de 1 px y canto superior */
 [data-ui-style="classic-minimalist"]:not([data-tv="true"]) .UI-Button_root[data-intent="secondary"],
 [data-ui-style="classic-minimalist"]:not([data-tv="true"]) .UI-Button_root[data-intent="glass"],
 [data-ui-style="classic-minimalist"]:not([data-tv="true"]) .era-opening-player,
-[data-ui-style="classic-minimalist"]:not([data-tv="true"]) .detail-round-action,
-[data-ui-style="classic-minimalist"]:not([data-tv="true"]) .ep-action-btn:not(.solid) {
+[data-ui-style="classic-minimalist"]:not([data-tv="true"]) .detail-round-action {
   background: var(--minimal-secondary-bg) !important;
   color: var(--minimal-secondary-fg) !important;
   font-family: inherit !important;
@@ -79,8 +82,7 @@
 [data-ui-style="classic-minimalist"]:not([data-tv="true"]) .UI-Button_root[data-intent="secondary"]:hover:not(:disabled),
 [data-ui-style="classic-minimalist"]:not([data-tv="true"]) .UI-Button_root[data-intent="glass"]:hover:not(:disabled),
 [data-ui-style="classic-minimalist"]:not([data-tv="true"]) .era-opening-player:hover:not(:disabled),
-[data-ui-style="classic-minimalist"]:not([data-tv="true"]) .detail-round-action:hover:not(:disabled),
-[data-ui-style="classic-minimalist"]:not([data-tv="true"]) .ep-action-btn:not(.solid):hover:not(:disabled) {
+[data-ui-style="classic-minimalist"]:not([data-tv="true"]) .detail-round-action:hover:not(:disabled) {
   background: var(--minimal-secondary-bg-hover) !important;
   border-color: var(--minimal-secondary-border-hover) !important;
   /* Actualiza el canto sin competir con el anillo de :focus-visible. */
@@ -94,6 +96,7 @@
   background: transparent !important;
   color: var(--minimal-text-1) !important;
   font-weight: var(--minimal-weight-medium) !important;
+  letter-spacing: normal !important;
   border: 1px solid var(--minimal-secondary-border) !important;
   border-radius: var(--minimal-radius-md) !important;
   box-shadow: none !important;
@@ -115,6 +118,7 @@
 ) {
   background: transparent !important;
   color: var(--minimal-text-3) !important;
+  letter-spacing: normal !important;
   border: 0 !important;
   border-radius: var(--minimal-radius-sm) !important;
   box-shadow: none !important;
@@ -168,12 +172,11 @@
 }
 
 /* G. Tallas: 46 (hero y ficha) · 40 · 36 px; radio concéntrico en la chica */
-[data-ui-style="classic-minimalist"]:not([data-tv="true"]) :is(.UI-Button_root, .ep-action-btn, .player-skip-btn, .player-next-ep-btn):where(:not(.UI-IconButton_root)) {
+[data-ui-style="classic-minimalist"]:not([data-tv="true"]) :is(.UI-Button_root, .player-skip-btn, .player-next-ep-btn):where(:not(.UI-IconButton_root)) {
   font-size: var(--minimal-font-md) !important;
   line-height: var(--minimal-leading-control);
   filter: none !important;
   text-transform: none !important;
-  letter-spacing: normal !important;
   border-radius: var(--minimal-radius-md) !important;
   transition: var(--minimal-transition) !important;
 }
@@ -200,6 +203,17 @@
   padding: 0 !important;
 }
 
+[data-ui-style="classic-minimalist"]:not([data-tv="true"]) .UI-Button_root:not(.UI-IconButton_root)[data-size="icon-sm"] {
+  width: var(--minimal-control-sm) !important;
+  height: var(--minimal-control-sm) !important;
+  border-radius: var(--minimal-radius-sm) !important;
+}
+
+[data-ui-style="classic-minimalist"]:not([data-tv="true"]) .UI-Button_root:not(.UI-IconButton_root)[data-size="icon-lg"] {
+  width: var(--minimal-control-lg) !important;
+  height: var(--minimal-control-lg) !important;
+}
+
 /* IconButton conserva su escala de glifos y su geometría propia. No hereda
    la talla md de Button: el atributo describe la talla real del icono. */
 [data-ui-style="classic-minimalist"]:not([data-tv="true"]) .UI-IconButton_root {
@@ -212,20 +226,16 @@
   border-radius: var(--minimal-radius-sm) !important;
 }
 
-[data-ui-style="classic-minimalist"]:not([data-tv="true"]) .ep-action-btn {
-  font-size: var(--minimal-font-sm) !important;
-}
-
 /* Pulsación: el contraste cambia sin sumar sombra ni depender del hover. */
 [data-ui-style="classic-minimalist"]:not([data-tv="true"]) .UI-Button_root[data-intent="primary"]:active:not(:disabled) {
   background: var(--minimal-primary-bg-pressed) !important;
 }
 
-[data-ui-style="classic-minimalist"]:not([data-tv="true"]) :is(.spotlight-play-cta, .player-skip-btn, .player-next-ep-btn, .ep-action-btn.solid):active:not(:disabled) {
+[data-ui-style="classic-minimalist"]:not([data-tv="true"]) :is(.spotlight-play-cta, .player-skip-btn, .player-next-ep-btn):active:not(:disabled) {
   background: var(--minimal-primary-bg-pressed) !important;
 }
 
-[data-ui-style="classic-minimalist"]:not([data-tv="true"]) :is(.era-opening-player, .detail-round-action, .ep-action-btn:not(.solid)):active:not(:disabled) {
+[data-ui-style="classic-minimalist"]:not([data-tv="true"]) :is(.era-opening-player, .detail-round-action):active:not(:disabled) {
   background: var(--minimal-secondary-bg-pressed) !important;
 }
 
@@ -237,7 +247,7 @@
 }
 
 /* Carga mantiene contraste; deshabilitado baja prioridad y no responde al toque. */
-[data-ui-style="classic-minimalist"]:not([data-tv="true"]) :is(.UI-Button_root, .ep-action-btn, .player-icon-button):disabled {
+[data-ui-style="classic-minimalist"]:not([data-tv="true"]) :is(.UI-Button_root, .player-icon-button):disabled {
   opacity: var(--minimal-disabled-opacity) !important;
   transform: none !important;
   cursor: not-allowed;
@@ -249,8 +259,12 @@
 }
 
 @media (any-pointer: coarse), (hover: none) {
-  [data-ui-style="classic-minimalist"]:not([data-tv="true"]) :is(.UI-Button_root, .ep-action-btn, .UI-SegmentedControl_option) {
+  [data-ui-style="classic-minimalist"]:not([data-tv="true"]) :is(.UI-Button_root, .UI-SegmentedControl_option) {
     min-height: var(--minimal-hit) !important;
+  }
+
+  [data-ui-style="classic-minimalist"]:not([data-tv="true"]) .UI-SegmentedControl_root[data-compact="true"] .UI-SegmentedControl_option {
+    min-width: var(--minimal-hit) !important;
   }
 
   [data-ui-style="classic-minimalist"]:not([data-tv="true"]) :is(.UI-IconButton_root, .UI-Button_root[data-size^="icon"]) {
@@ -258,22 +272,8 @@
   }
 }
 
-[data-ui-style="classic-minimalist"]:not([data-tv="true"]) .UI-Button_root:is([data-size="xs"], [data-size="sm"]),
-[data-ui-style="classic-minimalist"]:not([data-tv="true"]) .ep-action-btn.solid,
-[data-ui-style="classic-minimalist"]:not([data-tv="true"]) .ep-action-btn:not(.solid) {
+[data-ui-style="classic-minimalist"]:not([data-tv="true"]) .UI-Button_root:is([data-size="xs"], [data-size="sm"]) {
   border-radius: var(--minimal-radius-sm) !important;
-}
-
-[data-ui-style="classic-minimalist"]:not([data-tv="true"]) .ep-action-btn {
-  height: var(--minimal-control-sm);
-  padding: 0 16px;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  font-size: var(--minimal-font-sm);
-  white-space: nowrap;
-  user-select: none;
-  cursor: pointer;
 }
 
 /* G. SegmentedControl: riel transparente, opción de 8 px, selección tenue */
@@ -284,6 +284,13 @@
   max-inline-size: 100%;
   overflow-x: auto;
   overscroll-behavior-inline: contain;
+}
+
+[data-ui-style="classic-minimalist"]:not([data-tv="true"]) .UI-SegmentedControl_root[data-compact="true"] {
+  background: var(--minimal-surface) !important;
+  border: 1px solid var(--minimal-line-2) !important;
+  border-radius: var(--minimal-radius-md) !important;
+  overflow: visible;
 }
 
 [data-ui-style="classic-minimalist"]:not([data-tv="true"]) .UI-SegmentedControl_option {
@@ -300,9 +307,14 @@
   flex-shrink: 0;
 }
 
+[data-ui-style="classic-minimalist"]:not([data-tv="true"]) .UI-SegmentedControl_root[data-compact="true"] .UI-SegmentedControl_option {
+  width: var(--minimal-control-sm) !important;
+  padding: 0 !important;
+}
+
 @media (hover: hover) and (pointer: fine) {
 
-[data-ui-style="classic-minimalist"]:not([data-tv="true"]) .UI-SegmentedControl_option:hover:not(:disabled) {
+[data-ui-style="classic-minimalist"]:not([data-tv="true"]) .UI-SegmentedControl_option:not([aria-selected="true"]):not([aria-checked="true"]):hover:not(:disabled) {
   color: var(--minimal-text-hi) !important;
   background-color: var(--minimal-fill-1) !important;
 }
@@ -320,6 +332,7 @@
 
 [data-ui-style="classic-minimalist"]:not([data-tv="true"]) .UI-SegmentedControl_indicator {
   background: var(--minimal-fill-4) !important;
+  border: 1px solid var(--minimal-line-4) !important;
   border-radius: var(--minimal-radius-sm) !important;
   box-shadow: none !important;
 }

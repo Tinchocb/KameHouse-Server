@@ -27,11 +27,13 @@ export function QualitySettings({
         <div className="flex flex-col">
             {sources.map((source, idx) => {
                 const isActive = idx === activeIdx
-                const sourceSubtext = source.type === 'direct'
-                    ? "Original, sin conversión"
-                    : source.type === 'transcode'
-                        ? "Convertido, con calidad adaptativa"
-                        : (source.type === 'local' ? "Archivo local" : "Proveedor")
+                const sourceSubtext = source.description ?? (
+                    source.type === 'direct'
+                        ? "Original, sin conversión"
+                        : source.type === 'transcode'
+                            ? "Convertido, con calidad adaptativa"
+                            : (source.type === 'local' ? "Archivo local" : "Proveedor")
+                )
 
                 return (
                     <button

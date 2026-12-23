@@ -9,7 +9,6 @@ import { usePrefetchAnimeEntry } from '@/hooks/use-prefetch-anime-entry';
 import { DRAGON_BALL_SERIES_INFO, getSeriesEraAccent } from '@/lib/helpers/series';
 import { DRAGON_BALL_SAGAS } from '@/lib/config/dragonball_sagas';
 import { usePerformanceStore, selectEffectiveTier } from '@/lib/hardware/performance-store';
-import { useIsMinimalistMode } from '@/lib/theme/use-classic-mode';
 import { isDataSavingEnabled } from '@/lib/network-preferences';
 import type { SeriesItem } from './-series-model';
 import './-series-shelf.css';
@@ -92,7 +91,6 @@ export const SeriesCard = memo(function SeriesCard({
     const handlePrefetch = usePrefetchAnimeEntry(item.id);
     const effectiveTier = usePerformanceStore(selectEffectiveTier);
     const reduceMotion = useReducedMotion();
-    const isMinimalist = useIsMinimalistMode();
     const spineCfg = getSpineConfig(item.seriesId || '', item.id, item.title);
     const canonicalInfo = item.seriesId ? DRAGON_BALL_SERIES_INFO[item.seriesId] : undefined;
     const characterSrc = spineCfg.rawImg;
@@ -111,11 +109,10 @@ export const SeriesCard = memo(function SeriesCard({
     const watchedCount = item.watched ?? Math.round((progress / 100) * (item.eps || 0));
     const unwatchedCount = showUnwatchedCount && item.eps > 0 ? Math.max(0, item.eps - watchedCount) : null;
     const isComplete = progress >= 100;
-    const progressLabel = isComplete ? 'Completa' : progress > 0 ? `${watchedCount} de ${item.eps}` : 'Sin comenzar';
+    const progressLabel = isComplete ? 'Completa' : progress > 0 ? `${watchedCount} de ${item.eps}` : null;
     const nextEp = Math.min(item.eps || 1, watchedCount + 1);
     const saga = progress > 0 && !isComplete ? getSagaForEpisode(item.id, nextEp) : null;
     const eraAccent = spineCfg.accent || getSeriesEraAccent(item.seriesId, getVhsColor(item.id));
-    const chromeAccent = isMinimalist ? 'var(--label-1)' : eraAccent;
 
     const handleActivate = useCallback(() => {
         setRequestedAttackSrc(attackSrc);
@@ -176,7 +173,7 @@ export const SeriesCard = memo(function SeriesCard({
                     ? `${SPINE_EXPANDED_GROW} 0 var(--spine-exp-basis, ${SPINE_EXPANDED_BASIS}px)`
                     : `1 0 var(--spine-col-basis, ${SPINE_COLLAPSED_BASIS}px)`,
                 animationDelay: `${entryDelayMs}ms`,
-                '--shelf-accent': chromeAccent,
+                '--shelf-accent': eraAccent,
                 '--shelf-progress': progress / 100,
             } as CSSProperties}
         >
@@ -247,22 +244,24 @@ export const SeriesCard = memo(function SeriesCard({
             )}
 
             <div aria-hidden={isSelected} className="series-shelf-closed pointer-events-none">
-                <div className="absolute inset-x-0 top-0 p-4 space-y-2">
+                <div className="absolute inset-x-0 top-0 p-4 space-y-2 text-center">
                     <p className="text-xs font-medium tabular-nums text-label-2">{item.year}</p>
-                    <span className="series-shelf-era block h-1 w-7 rounded-full" />
+                    <span className="series-shelf-era mx-auto block h-1 w-7 rounded-full" />
                     <h2 className="font-display text-lg xl:text-xl font-bold leading-tight text-label-1 line-clamp-2 text-balance">
                         {item.title}
                     </h2>
                 </div>
-                <div className="series-shelf-footer absolute bottom-0 inset-x-0 px-4 py-4 space-y-2.5">
-                    <p className="flex items-center gap-1.5 text-xs font-medium tabular-nums text-label-1">
-                        {isComplete && <IconUiCheckCircle2 className="size-3.5 shrink-0" />}
-                        <span className="truncate">{progressLabel}</span>
-                    </p>
-                    <div className="series-shelf-progress h-1 w-full overflow-hidden rounded-full">
-                        <span className="block h-full w-full origin-left rounded-full" />
+                {progressLabel && (
+                    <div className="series-shelf-footer absolute bottom-0 inset-x-0 px-4 py-4 space-y-2.5">
+                        <p className="flex items-center justify-center gap-1.5 text-xs font-medium tabular-nums text-label-1">
+                            {isComplete && <IconUiCheckCircle2 className="size-3.5 shrink-0" />}
+                            <span className="truncate">{progressLabel}</span>
+                        </p>
+                        <div className="series-shelf-progress h-1 w-full overflow-hidden rounded-full">
+                            <span className="block h-full w-full origin-left rounded-full" />
+                        </div>
                     </div>
-                </div>
+                )}
             </div>
 
             {/* Ancho fijo: título y CTA no refluyen durante la apertura del lomo. */}
@@ -283,18 +282,20 @@ export const SeriesCard = memo(function SeriesCard({
                             {saga}
                         </p>
                     )}
-                    <div className="mt-6 sm:mt-8 space-y-2">
-                        <div className="flex items-center justify-between gap-2 text-xs font-medium tabular-nums text-label-2">
-                            <span>{progressLabel}</span>
-                            {progress > 0 && <span>{Math.round(progress)}%</span>}
+                    {progressLabel && (
+                        <div className="mt-6 sm:mt-8 space-y-2">
+                            <div className="flex items-center justify-between gap-2 text-xs font-medium tabular-nums text-label-2">
+                                <span>{progressLabel}</span>
+                                {progress > 0 && <span>{Math.round(progress)}%</span>}
+                            </div>
+                            <div className="series-shelf-progress h-1.5 w-full overflow-hidden rounded-full">
+                                <span className="block h-full w-full origin-left rounded-full" />
+                            </div>
+                            {!!unwatchedCount && progress > 0 && (
+                                <p className="text-xs tabular-nums text-label-2">{unwatchedCount} sin ver</p>
+                            )}
                         </div>
-                        <div className="series-shelf-progress h-1.5 w-full overflow-hidden rounded-full">
-                            <span className="block h-full w-full origin-left rounded-full" />
-                        </div>
-                        {!!unwatchedCount && progress > 0 && (
-                            <p className="text-xs tabular-nums text-label-2">{unwatchedCount} sin ver</p>
-                        )}
-                    </div>
+                    )}
                     {/* La option es el único control enfocable. Esta acción abre la ficha. */}
                     <span
                         aria-hidden

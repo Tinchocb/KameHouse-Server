@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -224,5 +225,32 @@ func TestPipeline_Heads_SlotReuse(t *testing.T) {
 
 	if len(p.heads) != 2 {
 		t.Errorf("expected heads array length to remain 2, got %d", len(p.heads))
+	}
+}
+
+func TestComputeHeadEnd_MatchesVariantPlaylist(t *testing.T) {
+	ki := &KeyframeIndex{Keyframes: []float64{0, 4, 8}, IsDone: false}
+	playlist := GenerateVariantPlaylist(ki, 12, "")
+
+	if !strings.Contains(playlist, "segment-0.ts") || !strings.Contains(playlist, "segment-1.ts") {
+		t.Fatalf("playlist debería anunciar segment-0.ts y segment-1.ts, got:\n%s", playlist)
+	}
+	if strings.Contains(playlist, "segment-2.ts") {
+		t.Fatalf("playlist no debería anunciar segment-2.ts mientras !IsDone, got:\n%s", playlist)
+	}
+
+	// Cada segmento anunciado en la playlist debe poder lanzar un head (start < end).
+	for _, seg := range []int32{0, 1} {
+		end := computeHeadEnd(seg, 3, false)
+		if seg >= end {
+			t.Fatalf("start=%d con length=3 (!isDone): computeHeadEnd devolvió %d (start >= end bloquearía GetSegment)", seg, end)
+		}
+		if end != 2 {
+			t.Fatalf("start=%d con length=3 (!isDone): got end=%d, want 2", seg, end)
+		}
+	}
+
+	if got := computeHeadEnd(2, 3, true); got != 3 {
+		t.Fatalf("start=2 con length=3 (isDone): got end=%d, want 3", got)
 	}
 }

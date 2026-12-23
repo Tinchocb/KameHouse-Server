@@ -1,5 +1,4 @@
 import { defineConfig, loadEnv, RsbuildConfig } from "@rsbuild/core"
-import { pluginBabel } from "@rsbuild/plugin-babel"
 import { pluginReact } from "@rsbuild/plugin-react"
 import { RsdoctorRspackPlugin } from "@rsdoctor/rspack-plugin"
 import { TanStackRouterRspack } from "@tanstack/router-plugin/rspack"
@@ -22,30 +21,20 @@ const devBackendPort =
     "43212"
 const devBackendTarget = `http://127.0.0.1:${devBackendPort}`
 
-/** `true` solo en `rsbuild build` (prod). En dev se recorta todo lo costoso
- *  que no aporta al iterar: compresión de imágenes, React Compiler y
- *  transpilación con minify — el boot del dev server es lo que bloquea a `tauri dev`. */
+/** `true` solo en `rsbuild build` (prod). En dev se recorta lo costoso
+ *  que no aporta al iterar (compresión de imágenes): el boot del dev server es lo que bloquea a `tauri dev`. */
 const isProd = process.env.NODE_ENV === "production"
 
 const config: RsbuildConfig = {
     plugins: [
-        pluginReact(),
+        pluginReact({
+            // React Compiler nativo vía builtin:swc-loader en Rsbuild 2 (target React 19).
+            // Los archivos con 'use no memo' se omiten automáticamente.
+            reactCompiler: { target: "19" },
+        }),
         pluginJassubTranspile(),
         // Solo prod: en dev la compresión de imágenes suma segundos a cada arranque.
         isProd && pluginImageCompress(),
-        // Solo prod: React Compiler es una optimización; en dev el transform
-        // extra ralentiza el boot sin cambiar el comportamiento.
-        isProd && pluginBabel({
-            include: /\.(?:jsx|tsx|m?js|m?jsx)$/,
-            exclude: [/[\\/]node_modules[\\/]/],
-            babelLoaderOptions(opts) {
-                opts.presets ??= []
-                opts.plugins ??= []
-                // React Compiler — must be first plugin so it runs on untransformed source.
-                // Files with 'use no memo' are automatically skipped (e.g. usePlayerHls, debug).
-                opts.plugins.unshift(["babel-plugin-react-compiler", { target: "19" }])
-            },
-        }),
     ].filter(Boolean),
     source: {
         entry: {
@@ -86,32 +75,34 @@ const config: RsbuildConfig = {
                 target: devBackendTarget,
                 changeOrigin: true,
                 ws: true,
-                logLevel: 'silent',
-                onError: (err, req, res) => {
-                    const code = (err as any).code || '';
-                    // Silently drop broken-pipe / aborted connections (browser closed tab, etc.)
-                    if (code === 'ECONNRESET' || code === 'ECONNABORTED' || code === 'EPIPE') {
-                        return;
-                    }
-                    // Backend not ready yet (sidecar still starting) — return 503 so the
-                    // frontend can distinguish a transient startup delay from a real error.
-                    if (code === 'ECONNREFUSED' || code === 'ETIMEDOUT') {
-                        if (res && 'writeHead' in res && !(res as any).headersSent) {
-                            (res as any).writeHead(503, {
-                                'Content-Type': 'application/json',
-                                'Retry-After': '2',
-                            });
-                            (res as any).end(JSON.stringify({
-                                error: 'Backend server is starting up, please wait...',
-                            }));
+                logger: { info: () => {}, warn: () => {}, error: () => {} },
+                on: {
+                    error: (err, _req, res) => {
+                        const code = (err as any).code || '';
+                        // Silently drop broken-pipe / aborted connections (browser closed tab, etc.)
+                        if (code === 'ECONNRESET' || code === 'ECONNABORTED' || code === 'EPIPE') {
+                            return;
                         }
-                        return;
-                    }
-                    if (res && 'writeHead' in res && !(res as any).headersSent) {
-                        (res as any).writeHead(500, { 'Content-Type': 'text/plain' });
-                        (res as any).end('Proxy error: ' + err.message);
-                    }
-                }
+                        // Backend not ready yet (sidecar still starting) — return 503 so the
+                        // frontend can distinguish a transient startup delay from a real error.
+                        if (code === 'ECONNREFUSED' || code === 'ETIMEDOUT') {
+                            if (res && 'writeHead' in res && !(res as any).headersSent) {
+                                (res as any).writeHead(503, {
+                                    'Content-Type': 'application/json',
+                                    'Retry-After': '2',
+                                });
+                                (res as any).end(JSON.stringify({
+                                    error: 'Backend server is starting up, please wait...',
+                                }));
+                            }
+                            return;
+                        }
+                        if (res && 'writeHead' in res && !(res as any).headersSent) {
+                            (res as any).writeHead(500, { 'Content-Type': 'text/plain' });
+                            (res as any).end('Proxy error: ' + err.message);
+                        }
+                    },
+                },
             },
         },
     },
@@ -172,7 +163,9 @@ const config: RsbuildConfig = {
                 // framer-motion NO se fuerza a un chunk inicial: sus funciones
                 // (domMax) se cargan aparte vía import() (lib/motion-features.ts).
                 // cmdk se carga dinámicamente con CommandPalette (Ctrl+K); no se fuerza en el inicial.
-                "ui-primitives": /[\\/]node_modules[\\/]@radix-ui[\\/](?!react-select[\\/]|react-scroll-area[\\/]|react-popover[\\/]|react-popper[\\/]|number[\\/])/, // select, scroll-area, popover, popper y number se usan solo en rutas o modales lazy: fuera del inicial (A/B: −29 KB min)
+                // dialog, visually-hidden, select, scroll-area, number, popover y popper solo se usan
+                // en rutas, modales o menús lazy: quedan fuera del inicial.
+                "ui-primitives": /[\\/]node_modules[\\/]@radix-ui[\\/](?!react-dialog[\\/]|react-visually-hidden[\\/]|react-select[\\/]|react-scroll-area[\\/]|number[\\/]|react-popover[\\/]|react-popper[\\/])/,
                 "fontsource": /[\\/]node_modules[\\/]@fontsource/,
                 "zod": /[\\/]node_modules[\\/]zod[\\/]/,
             },

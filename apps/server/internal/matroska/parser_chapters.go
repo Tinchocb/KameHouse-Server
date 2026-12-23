@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"io"
+	"sort"
 )
 
 // parseChapters parses chapter information from the Matroska file.
@@ -43,11 +44,50 @@ func (mp *MatroskaParser) parseChapters(size uint64) error {
 			if errParseEditionEntry != nil {
 				return errParseEditionEntry
 			}
+			var fallbackEnd uint64
+			if mp.fileInfo != nil {
+				fallbackEnd = mp.fileInfo.Duration
+			}
+			normalizeChapterTree(chapters, fallbackEnd)
 			mp.chapters = append(mp.chapters, chapters...)
 		}
 	}
 
 	return nil
+}
+
+func normalizeChapterTree(chapters []*Chapter, fallbackEnd uint64) {
+	if len(chapters) == 0 {
+		return
+	}
+	sort.SliceStable(chapters, func(i, j int) bool {
+		return chapters[i].Start < chapters[j].Start
+	})
+	for i, ch := range chapters {
+		if ch == nil {
+			continue
+		}
+		var inferredEnd uint64
+		if i+1 < len(chapters) && chapters[i+1] != nil && chapters[i+1].Start > ch.Start {
+			inferredEnd = chapters[i+1].Start
+		} else if fallbackEnd > ch.Start {
+			inferredEnd = fallbackEnd
+		}
+		if ch.End == 0 || ch.End < ch.Start {
+			if inferredEnd > ch.Start {
+				ch.End = inferredEnd
+			} else if ch.End < ch.Start {
+				ch.End = ch.Start
+			}
+		}
+		if len(ch.Children) > 0 {
+			childFallback := ch.End
+			if childFallback == 0 {
+				childFallback = inferredEnd
+			}
+			normalizeChapterTree(ch.Children, childFallback)
+		}
+	}
 }
 
 func (mp *MatroskaParser) parseEditionEntry(data []byte) ([]*Chapter, error) {

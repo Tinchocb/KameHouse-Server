@@ -72,15 +72,6 @@
   border-radius: var(--minimal-radius-sm) !important;
 }
 
-/* Tooltips accesibles */
-[data-ui-style="classic-minimalist"]:not([data-tv="true"]) [role="tooltip"] {
-  background: var(--minimal-surface-raised) !important;
-  border: 1px solid var(--minimal-line-3) !important;
-  border-radius: var(--minimal-radius-sm) !important;
-  box-shadow: var(--minimal-shadow-control) !important;
-  color: var(--minimal-text-1) !important;
-}
-
 /* Búsqueda (CommandPalette): limpieza de degradados, sombras y monocromía en orbe */
 [data-ui-style="classic-minimalist"]:not([data-tv="true"]) [role="dialog"] div[class*="bg-gradient-to-tr"] {
   display: none !important;
@@ -197,7 +188,7 @@
   border-radius: var(--minimal-radius-md) !important;
 }
 
-[data-ui-style="classic-minimalist"]:not([data-tv="true"]) :is(.player-settings-surface, .glass-frosted) {
+[data-ui-style="classic-minimalist"]:not([data-tv="true"]) .glass-frosted {
   background: var(--minimal-surface) !important;
   border: 1px solid var(--minimal-line-2) !important;
   border-radius: var(--minimal-radius-lg) !important;
@@ -205,29 +196,16 @@
 }
 
 /* Buscador expandible y paleta de comandos */
-[data-ui-style="classic-minimalist"]:not([data-tv="true"]) [role="search"] > div.rounded-full {
-  border-radius: var(--minimal-radius-md) !important;
-  background: var(--minimal-fill-3) !important;
-  border: 1px solid var(--minimal-line-2) !important;
-  box-shadow: none !important;
-}
-
-[data-ui-style="classic-minimalist"]:not([data-tv="true"]) :is(#global-search-listbox, [data-search-results="listbox"]) button.rounded-full {
+[data-ui-style="classic-minimalist"]:not([data-tv="true"]) [data-search-results="listbox"] button.rounded-full {
   border-radius: var(--minimal-radius-sm) !important;
 }
 
-[data-ui-style="classic-minimalist"]:not([data-tv="true"]) :is(#global-search-listbox, [data-search-results="listbox"], [cmdk-root]) :is([role="option"][aria-selected="true"], [cmdk-item][aria-selected="true"], [cmdk-item][data-selected="true"]) {
+[data-ui-style="classic-minimalist"]:not([data-tv="true"]) :is([data-search-results="listbox"], [cmdk-root]) :is([role="option"][aria-selected="true"], [cmdk-item][aria-selected="true"], [cmdk-item][data-selected="true"]) {
   background: var(--minimal-fill-3) !important;
   border-color: var(--minimal-line-4) !important;
 }
 
-[data-ui-style="classic-minimalist"]:not([data-tv="true"]) :is(#global-search-listbox, [data-search-results="listbox"], [aria-label="Búsqueda rápida"]) [class*="text-brand-"] {
-  color: var(--minimal-text-1) !important;
-}
-
-[data-ui-style="classic-minimalist"]:not([data-tv="true"]) [aria-label="Búsqueda rápida"] [class*="bg-brand-"] {
-  background: var(--minimal-fill-3) !important;
-  border-color: var(--minimal-line-3) !important;
+[data-ui-style="classic-minimalist"]:not([data-tv="true"]) [data-search-results="listbox"] [class*="text-brand-"] {
   color: var(--minimal-text-1) !important;
 }
 
@@ -335,7 +313,7 @@
 [data-ui-style="classic-minimalist"]:not([data-tv="true"]) [data-switch-thumb] {
   background: var(--switch-thumb-off);
   box-shadow: none !important;
-  transition: background-color var(--minimal-duration) ease !important;
+  transition: background-color var(--minimal-duration) var(--minimal-ease) !important;
 }
 
 [data-ui-style="classic-minimalist"]:not([data-tv="true"]) [data-switch][data-checked="true"] [data-switch-thumb] {
@@ -350,15 +328,6 @@
   opacity: var(--minimal-disabled-opacity);
 }
 
-/* La fila ya atenúa todo el control: el pulgar no se atenúa una segunda vez. */
-[data-ui-style="classic-minimalist"]:not([data-tv="true"]) [data-settings-control="toggle"][aria-disabled="true"] {
-  opacity: var(--minimal-disabled-opacity);
-}
-
-[data-ui-style="classic-minimalist"]:not([data-tv="true"]) [data-settings-control="toggle"][aria-disabled="true"] [data-switch] {
-  opacity: 1;
-}
-
 /* El anillo universal pertenece a la fila; su fondo de foco sigue visible. */
 [data-ui-style="classic-minimalist"]:not([data-tv="true"]) [data-settings-control="toggle"]:focus-visible::before {
   box-shadow: none;
@@ -371,18 +340,18 @@
 }
 
 /* Cronología: Pacificación completa de tarjetas, lomos, conectores y avances */
-[data-ui-style="classic-minimalist"]:not([data-tv="true"]) :is([id^="timeline-card-"], [id^="volume-card-"], .contralateral-details-card, [id^="era-"], [id^="timeline-node-"], [id^="era-group-"], [data-interlude-slot], .group\/interlude) {
+[data-ui-style="classic-minimalist"]:not([data-tv="true"]) :is([id^="timeline-card-"], .contralateral-details-card, [id^="era-"], [id^="timeline-node-"], [data-interlude-slot], .group\/interlude) {
   --era: var(--minimal-accent-rgb) !important;
   --era-text: var(--minimal-accent-rgb) !important;
   --tick: var(--minimal-accent-rgb) !important;
 }
 
-[data-ui-style="classic-minimalist"]:not([data-tv="true"]) :is([id^="timeline-card-"], [id^="volume-card-"]) {
+[data-ui-style="classic-minimalist"]:not([data-tv="true"]) [id^="timeline-card-"] {
   border-color: var(--minimal-line-2) !important;
   box-shadow: var(--minimal-card-edge) !important;
 }
 
-[data-ui-style="classic-minimalist"]:not([data-tv="true"]) :is([id^="timeline-card-"], [id^="volume-card-"]) > span[aria-hidden="true"]:first-of-type {
+[data-ui-style="classic-minimalist"]:not([data-tv="true"]) [id^="timeline-card-"] > span[aria-hidden="true"]:first-of-type {
   background: var(--minimal-line-3) !important;
 }
 
@@ -390,9 +359,7 @@
    sin regla densa de años, sin watermark gigante y sin contador de 70 marcas en la columna opuesta */
 [data-ui-style="classic-minimalist"]:not([data-tv="true"]) :is(
   [id^="timeline-card-"] aside,
-  [id^="volume-card-"] aside,
   [id^="timeline-card-"] div.rounded-lg.bg-gradient-to-r,
-  [id^="volume-card-"] div.rounded-lg.bg-gradient-to-r,
   [id^="era-"] > div.font-kanji,
   .font-kanji.text-7xl,
   .font-kanji.sm\:text-9xl,
@@ -416,24 +383,24 @@
   background: var(--minimal-line-3) !important;
 }
 
-[data-ui-style="classic-minimalist"]:not([data-tv="true"]) [id^="era-"] {
+[data-ui-style="classic-minimalist"]:not([data-tv="true"]) [id^="era-"]:not(section) {
   background: var(--minimal-surface) !important;
   border-color: var(--minimal-line-2) !important;
   border-radius: var(--minimal-radius-lg) !important;
   box-shadow: var(--minimal-card-edge) !important;
 }
 
-[data-ui-style="classic-minimalist"]:not([data-tv="true"]) [id^="era-"] > span[aria-hidden="true"] {
+[data-ui-style="classic-minimalist"]:not([data-tv="true"]) [id^="era-"]:not(section) > span[aria-hidden="true"] {
   background: var(--minimal-line-3) !important;
 }
 
-[data-ui-style="classic-minimalist"]:not([data-tv="true"]) [id^="era-"] div.w-12.font-kanji {
+[data-ui-style="classic-minimalist"]:not([data-tv="true"]) [id^="era-"]:not(section) div.w-12.font-kanji {
   background-color: var(--minimal-fill-3) !important;
   border-color: var(--minimal-line-3) !important;
   color: var(--minimal-text-1) !important;
 }
 
-[data-ui-style="classic-minimalist"]:not([data-tv="true"]) [id^="era-"] div[role="progressbar"] > div {
+[data-ui-style="classic-minimalist"]:not([data-tv="true"]) [id^="era-"]:not(section) div[role="progressbar"] > div {
   background-color: var(--minimal-accent) !important;
 }
 
@@ -463,28 +430,13 @@
   border-radius: var(--minimal-radius-md) !important;
 }
 
-[data-ui-style="classic-minimalist"]:not([data-tv="true"]) .chrono-spine-node {
-  border-color: var(--minimal-line-3) !important;
-}
-
-[data-ui-style="classic-minimalist"]:not([data-tv="true"]) .chrono-spine-node[data-state="active"] {
-  background: var(--minimal-fill-4) !important;
-  border-color: var(--minimal-line-4) !important;
-  color: var(--minimal-text-hi) !important;
-}
-
-[data-ui-style="classic-minimalist"]:not([data-tv="true"]) .chrono-spine-node[data-state="idle"] {
-  background: var(--minimal-surface) !important;
-  color: var(--minimal-text-1) !important;
-}
-
 [data-ui-style="classic-minimalist"]:not([data-tv="true"]) div[style*="linear-gradient"][class*="w-0.5"],
 [data-ui-style="classic-minimalist"]:not([data-tv="true"]) div[style*="linear-gradient"][class*="h-px"] {
   background: var(--minimal-line-2) !important;
   box-shadow: none !important;
 }
 
-[data-ui-style="classic-minimalist"]:not([data-tv="true"]) span.font-display[style*="linear-gradient"] {
+[data-ui-style="classic-minimalist"]:not([data-tv="true"]) :is(span.font-display[style*="linear-gradient"], span.font-display.text-transparent) {
   background-image: none !important;
   color: var(--minimal-text-1) !important;
   -webkit-text-fill-color: var(--minimal-text-1) !important;
@@ -501,29 +453,7 @@
   background: var(--minimal-line-3) !important;
 }
 
-[data-ui-style="classic-minimalist"]:not([data-tv="true"]) [role="slider"][aria-label*="temporal"] [data-era-band] {
-  background: var(--minimal-fill-5) !important;
-}
-
-[data-ui-style="classic-minimalist"]:not([data-tv="true"]) [role="slider"][aria-label*="temporal"] span[style*="background"] {
-  background: var(--minimal-text-2) !important;
-}
-
-/* Cronología (emblema kanji y clímax) */
-[data-ui-style="classic-minimalist"]:not([data-tv="true"]) .chrono-era-kanji-frame {
-  background: var(--minimal-fill-3) !important;
-}
-
-[data-ui-style="classic-minimalist"]:not([data-tv="true"]) .chrono-era-kanji-badge {
-  background-color: var(--minimal-surface) !important;
-  border-color: var(--minimal-line-3) !important;
-  box-shadow: none !important;
-}
-
-[data-ui-style="classic-minimalist"]:not([data-tv="true"]) .chrono-era-kanji-glyph {
-  color: var(--minimal-text-1) !important;
-}
-
+/* Cronología (clímax) */
 [data-ui-style="classic-minimalist"]:not([data-tv="true"]) .chrono-climax-box {
   background-color: var(--minimal-surface) !important;
   border-color: var(--minimal-line-2) !important;
@@ -531,6 +461,7 @@
 
 /* Nodos y ramas de la espina central de Cronología */
 [data-ui-style="classic-minimalist"]:not([data-tv="true"]) .chrono-spine-node {
+  border-color: var(--minimal-line-3) !important;
   box-shadow: none !important;
 }
 
@@ -538,6 +469,11 @@
   background: var(--minimal-fill-4) !important;
   border-color: var(--minimal-line-4) !important;
   color: var(--minimal-text-hi) !important;
+}
+
+[data-ui-style="classic-minimalist"]:not([data-tv="true"]) .chrono-spine-node[data-state="idle"] {
+  background: var(--minimal-surface) !important;
+  color: var(--minimal-text-1) !important;
 }
 
 [data-ui-style="classic-minimalist"]:not([data-tv="true"]) .chrono-spine-node[data-state="read"] {
@@ -588,8 +524,8 @@
   color: var(--minimal-text-2) !important;
 }
 
-/* Foco de teclado universal (también interruptores) */
-[data-ui-style="classic-minimalist"]:not([data-tv="true"]) :is(button, a, input, select, textarea, [tabindex], [role="switch"]):focus-visible {
+/* Foco de teclado universal (también interruptores y disclosures) */
+[data-ui-style="classic-minimalist"]:not([data-tv="true"]) :is(button, a, input, select, textarea, summary, [tabindex], [role="switch"]):focus-visible {
   outline: none !important;
   box-shadow: var(--minimal-focus-ring) !important;
 }
@@ -645,7 +581,7 @@
 }
 
 [data-ui-style="classic-minimalist"]:not([data-tv="true"]) :is(.UI-Input__root:disabled, [data-field-surface][data-disabled="true"]) {
-  opacity: 0.5;
+  opacity: var(--minimal-disabled-opacity);
   cursor: not-allowed;
 }
 
@@ -685,6 +621,10 @@
     border-color: var(--minimal-line-4) !important;
     box-shadow: none !important;
   }
+}
+
+[data-ui-style="classic-minimalist"]:not([data-tv="true"]) [aria-labelledby="random-play-dialog-title"] button.rounded-2xl:focus-visible {
+  box-shadow: var(--minimal-focus-ring) !important;
 }
 
 [data-ui-style="classic-minimalist"]:not([data-tv="true"]) [aria-labelledby="random-play-dialog-title"] button.rounded-2xl .rounded-2xl {
@@ -743,10 +683,6 @@
 /* ─────────────────────────────────────────────────────────────────────────────
    Biblioteca Vacía y Sugerencias
    ────────────────────────────────────────────────────────────────────────── */
-[data-ui-style="classic-minimalist"]:not([data-tv="true"]) .blur-3xl:has(+ img[alt*="Bulma"]) {
-  display: none !important;
-}
-
 [data-ui-style="classic-minimalist"]:not([data-tv="true"]) span.rounded-full.bg-brand-accent\/15 {
   border-radius: var(--minimal-radius-xs) !important;
   background: var(--minimal-fill-2) !important;
@@ -823,20 +759,42 @@
   box-shadow: var(--minimal-shadow-modal) !important;
 }
 
-[data-ui-style="classic-minimalist"]:not([data-tv="true"]) [aria-labelledby="server-access-title"] :is(p, [role="status"]) {
+[data-ui-style="classic-minimalist"]:not([data-tv="true"]) [aria-labelledby="server-access-title"] :is(p:not([role="alert"]), [role="status"]) {
   color: var(--minimal-text-2) !important;
 }
 
 /* Los estados positivos de Ajustes no introducen un segundo acento: la jerarquía
    queda en el texto y el filete. El error conserva su rojo funcional. */
-[data-ui-style="classic-minimalist"]:not([data-tv="true"]) [data-settings-page] :is([class*="bg-status-success"], [class*="border-status-success"]) {
+[data-ui-style="classic-minimalist"]:not([data-tv="true"]) [data-settings-page] :is([class*="bg-status-success"], [class*="border-status-success"]):not([role="progressbar"] *):not(.h-full):not(.w-2):not(.w-1\.5):not(.size-2) {
   background-color: var(--minimal-fill-2) !important;
   border-color: var(--minimal-line-3) !important;
   box-shadow: none !important;
 }
 
+[data-ui-style="classic-minimalist"]:not([data-tv="true"]) [data-settings-page] :is([role="progressbar"] .bg-status-success, .h-full.bg-status-success, .w-2.bg-status-success, .w-1\.5.bg-status-success, .size-2.bg-status-success) {
+  background-color: var(--minimal-accent) !important;
+  box-shadow: none !important;
+}
+
 [data-ui-style="classic-minimalist"]:not([data-tv="true"]) [data-settings-page] .text-status-success {
   color: var(--minimal-text-1) !important;
+}
+
+/* Barra flotante de guardado en Ajustes: superficie flotante con radio concéntrico y sombra de flotación */
+[data-ui-style="classic-minimalist"]:not([data-tv="true"]) [data-settings-page] .sectionbar-pill {
+  background: var(--minimal-surface) !important;
+  border: 1px solid var(--minimal-line-3) !important;
+  border-radius: var(--minimal-radius-lg) !important;
+  box-shadow: var(--minimal-shadow-float) !important;
+}
+
+[data-ui-style="classic-minimalist"]:not([data-tv="true"]) [data-settings-page] .sectionbar-pill .animate-ping {
+  display: none !important;
+}
+
+[data-ui-style="classic-minimalist"]:not([data-tv="true"]) [data-settings-page] .sectionbar-pill button[type="submit"] {
+  background: var(--minimal-primary-bg) !important;
+  color: var(--minimal-primary-fg) !important;
 }
 
 /* Las esferas son decorativas y solo aparecen en Por era. Si el DOM conserva una

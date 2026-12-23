@@ -46,7 +46,7 @@
 
 @media (hover: hover) and (pointer: fine) {
 
-[data-ui-style="classic-minimalist"]:not([data-tv="true"]) .spotlight-play-cta:hover:where(:not(:disabled, [aria-disabled="true"], :active)) {
+[data-ui-style="classic-minimalist"]:not([data-tv="true"]) .spotlight-play-cta:hover:where(:not(:disabled, [aria-disabled="true"], :active, :focus-visible)) {
   box-shadow: var(--minimal-shadow-cta-hover) !important;
   transform: var(--minimal-lift) !important;
 }
@@ -65,11 +65,6 @@
 [data-ui-style="classic-minimalist"]:not([data-tv="true"]) .detail-round-action:hover:where(:not(:disabled, [aria-disabled="true"], :active)) {
   transform: var(--minimal-lift) !important;
 }
-}
-
-/* Chips "Sagas:" dentro del Hero */
-[data-ui-style="classic-minimalist"]:not([data-tv="true"]) .spotlight-hero-card div:has(> .spotlight-saga-chip) {
-  display: flex !important;
 }
 
 /* Cabecera del hub inferior */
@@ -126,6 +121,11 @@
 [data-ui-style="classic-minimalist"]:not([data-tv="true"]) .detail-round-action {
   width: var(--minimal-control-lg) !important;
   height: var(--minimal-control-lg) !important;
+}
+
+/* Favorito en la ficha: monocromo (el rojo queda reservado a errores y destructivas) */
+[data-ui-style="classic-minimalist"]:not([data-tv="true"]) .detail-round-action svg.text-status-error {
+  color: var(--minimal-text-hi) !important;
 }
 
 /* Indicadores de puntos del carrusel: barra de avance monocroma perla sin degradados de era */

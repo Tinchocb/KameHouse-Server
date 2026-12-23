@@ -1,7 +1,9 @@
 import * as React from "react"
+import { AnimatePresence, m } from "framer-motion"
 import { cn } from "@/components/ui/core/styling"
 import { MagneticIndicator } from "@/components/ui/kinetics/magnetic-indicator"
-import { useMotionTier } from "@/components/ui/kinetics/hooks"
+import { useMotionTier, useReducedMotion } from "@/components/ui/kinetics/hooks"
+import { MOTION_DURATION, MOTION_EASE } from "@/components/ui/kinetics/tokens"
 
 export interface SegmentedOption<T extends string> {
     value: T
@@ -80,8 +82,32 @@ export function SegmentedControl<T extends string>({
 }: SegmentedControlProps<T>) {
     // Tier "full": hardware capaz y con movimiento permitido. Con cualquier otro tier la pill no anima.
     const allowFx = useMotionTier() === "full"
+    const prefersReducedMotion = useReducedMotion()
     const buttonRefs = React.useRef<Array<HTMLButtonElement | null>>([])
+    const [tooltipValue, setTooltipValue] = React.useState<T | null>(null)
+    const tooltipTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null)
     const isTabs = semantics === "tablist"
+
+    const clearTooltip = React.useCallback(() => {
+        if (tooltipTimerRef.current !== null) {
+            clearTimeout(tooltipTimerRef.current)
+            tooltipTimerRef.current = null
+        }
+        setTooltipValue(null)
+    }, [])
+
+    React.useEffect(() => clearTooltip, [clearTooltip])
+
+    const scheduleTooltip = (optValue: T, e: React.PointerEvent<HTMLButtonElement>) => {
+        if (!iconOnly || e.pointerType === "touch") return
+        if (tooltipTimerRef.current !== null) {
+            clearTimeout(tooltipTimerRef.current)
+        }
+        tooltipTimerRef.current = setTimeout(() => {
+            tooltipTimerRef.current = null
+            setTooltipValue(optValue)
+        }, 180)
+    }
 
     const enabledIndexes = options.flatMap((o, i) => (o.disabled ? [] : [i]))
     const selectedIndex = options.findIndex(o => o.value === value)
@@ -118,13 +144,15 @@ export function SegmentedControl<T extends string>({
     return (
         <div
             data-compact={iconOnly ? "true" : undefined}
+            data-surface={surface}
+            data-tone={tone}
             role={semantics}
             aria-label={ariaLabel}
             className={cn(
-                "UI-SegmentedControl_root liquid-control flex items-center gap-1 p-1 rounded-full",
+                "UI-SegmentedControl_root liquid-control flex items-center gap-0.5 p-[3px] rounded-full",
                 surface === "glass"
                     ? "glass-frosted-pill"
-                    : "bg-[var(--neutral-elev-2)] border border-[var(--neutral-separator)]",
+                    : "bg-[var(--neutral-elev-0)] border border-[var(--neutral-separator)]",
                 fullWidth ? "w-full" : "w-fit",
                 className,
             )}
@@ -145,27 +173,37 @@ export function SegmentedControl<T extends string>({
                         aria-label={accessibleLabel}
                         disabled={option.disabled}
                         tabIndex={i === focusableIndex ? 0 : -1}
-                        onClick={() => onChange(option.value)}
+                        onClick={() => {
+                            clearTooltip()
+                            onChange(option.value)
+                        }}
+                        onPointerEnter={e => {
+                            if (!option.disabled) scheduleTooltip(option.value, e)
+                        }}
+                        onPointerLeave={clearTooltip}
+                        onPointerDown={clearTooltip}
+                        onBlur={clearTooltip}
                         onKeyDown={e => {
                             if (["ArrowRight", "ArrowLeft", "ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) {
                                 e.preventDefault()
+                                clearTooltip()
                                 move(i, e.key)
                             }
                         }}
                         onMouseEnter={onOptionHover ? () => onOptionHover(option.value) : undefined}
                         className={cn(
-                            "UI-SegmentedControl_option relative min-h-11 rounded-full",
-                            iconOnly ? "min-w-11 px-3" : "px-4",
+                            "UI-SegmentedControl_option group/seg relative h-9 rounded-full",
+                            iconOnly ? "w-10 px-0" : "px-3.5",
                             labelStyle === "caps" ? "text-xs font-mono font-bold uppercase tracking-wider" : "type-label font-semibold",
                             "flex items-center justify-center gap-2 select-none cursor-pointer",
-                            // background-color: el hover de las opciones no elegidas se funde en vez de saltar.
-                            "transition-[color,background-color,transform] duration-quick ease-out-strong active:scale-[0.97] motion-reduce:active:scale-100",
+                            // active:scale-100 evita que globals.css escale el botón y deforme la medición de layoutId.
+                            "transition-[color,background-color] duration-quick ease-out-strong active:scale-100",
                             "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent",
-                            "disabled:opacity-40 disabled:cursor-not-allowed motion-safe:disabled:active:scale-100",
+                            "disabled:opacity-40 disabled:cursor-not-allowed",
                             fullWidth && "flex-1",
                             selected
-                                ? "text-[var(--selected-fg)] font-black"
-                                : "text-label-2 [@media(hover:hover)_and_(pointer:fine)]:hover:text-label-1 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--neutral-elev-3)]",
+                                ? "text-[var(--selected-fg)] font-semibold"
+                                : "text-label-3 [@media(hover:hover)_and_(pointer:fine)]:hover:text-label-1",
                         )}
                     >
                         <MagneticIndicator
@@ -174,10 +212,10 @@ export function SegmentedControl<T extends string>({
                             disableAnimation={!allowFx}
                             className={cn(
                                 "UI-SegmentedControl_indicator shadow-elevation-1",
-                                tone === "accent" ? "bg-brand-accent text-on-primary font-black" : "bg-[var(--selected-bg)]"
+                                tone === "accent" ? "bg-brand-accent text-on-primary font-semibold" : "bg-[var(--selected-bg)]"
                             )}
                         />
-                        <span className="relative z-10 flex items-center gap-2">
+                        <span className="relative z-10 flex items-center justify-center gap-2 transition-transform [transition-duration:var(--duration-micro)] ease-out group-active/seg:scale-[0.94] motion-reduce:group-active/seg:scale-100 group-disabled/seg:scale-100">
                             {option.icon}
                             {!iconOnly && <span>{option.label}</span>}
                             {!iconOnly && option.count !== undefined && (
@@ -186,6 +224,27 @@ export function SegmentedControl<T extends string>({
                                 </span>
                             )}
                         </span>
+                        {iconOnly && accessibleLabel && (
+                            <span
+                                aria-hidden="true"
+                                className="pointer-events-none absolute top-[calc(100%+8px)] left-1/2 z-tooltip -translate-x-1/2"
+                            >
+                                <AnimatePresence>
+                                    {tooltipValue === option.value && (
+                                        <m.span
+                                            key={option.value}
+                                            initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -4, scale: 0.96 }}
+                                            animate={prefersReducedMotion ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
+                                            exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -2, scale: 0.96 }}
+                                            transition={{ duration: MOTION_DURATION.quick, ease: MOTION_EASE.out }}
+                                            className="block sectionbar rounded-lg px-2.5 py-1 text-xs font-medium text-on-surface whitespace-nowrap"
+                                        >
+                                            {accessibleLabel}
+                                        </m.span>
+                                    )}
+                                </AnimatePresence>
+                            </span>
+                        )}
                     </button>
                 )
             })}

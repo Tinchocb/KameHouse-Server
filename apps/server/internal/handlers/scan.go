@@ -9,7 +9,6 @@ import (
 
 	"kamehouse/internal/database/db"
 	"kamehouse/internal/library/scanner"
-	"kamehouse/internal/library/summary"
 	"kamehouse/internal/util/ffmpegutil"
 
 	"github.com/labstack/echo/v4"
@@ -103,17 +102,12 @@ func (h *Handler) HandleScanLocalFiles(c echo.Context) error {
 	// |       Scanner       |
 	// +---------------------+
 
-	// Create scan summary logger
-	scanSummaryLogger := summary.NewScanSummaryLogger()
-
 	// Create a new scan logger
 	scanLogger, err := scanner.NewScanLogger(h.App.Config.Logs.Dir)
 	if err != nil {
 		globalScanActive.Store(false)
 		return h.RespondWithError(c, err)
 	}
-
-	ac, _ := h.App.GetAnimeCollection(false)
 
 	// Create a new scanner
 	sc := scanner.NewScanner(&scanner.ScannerOptions{
@@ -123,14 +117,12 @@ func (h *Handler) HandleScanLocalFiles(c echo.Context) error {
 		MoviePaths:           settings.GetLibrary().MoviePaths,
 		Enhanced:             true,
 		ScanMode:             b.Mode, // Pass the mode
-		PlatformRef:          h.App.Metadata.Platform,
 		Logger:               h.App.Logger,
 		WSEventManager:       h.App.WSEventManager,
 		EventDispatcher:      h.App.WSEventManager.Dispatcher(),
 		ExistingLocalFiles:   existingLfs,
 		SkipLockedFiles:      b.SkipLockedFiles,
 		SkipIgnoredFiles:     b.SkipIgnoredFiles,
-		ScanSummaryLogger:    scanSummaryLogger,
 		ScanLogger:           scanLogger,
 		Database:             h.App.Database,
 		MetadataProviderRef:  h.App.Metadata.Provider,
@@ -138,7 +130,6 @@ func (h *Handler) HandleScanLocalFiles(c echo.Context) error {
 		StrictStructure:      settings.GetLibrary().ScannerStrictStructure,
 		WithShelving:         true,
 		ExistingShelvedFiles: existingShelvedLfs,
-		AnimeCollection:      ac,
 		UseTMDB:              settings.GetLibrary().ScannerProvider == "tmdb",
 		TMDBClient:           h.App.Metadata.GetTMDBClient(),
 		FFprobePath:          ffprobePath,
@@ -209,20 +200,15 @@ func (h *Handler) HandleScanLocalFiles(c echo.Context) error {
 			})
 		}
 
-		// Save the scan summary
-		_ = db.InsertScanSummary(h.App.Database, scanSummaryLogger.GenerateSummary())
-
 		// Force WAL checkpoint to consolidate WAL changes to main DB
 		h.App.Database.Gorm().Exec("PRAGMA wal_checkpoint(PASSIVE);")
 
 		// Post-scan maintenance tasks executed under scanCtx before clearing scan lock
 		ClearLibraryCollectionCache()
+		h.App.NotifyAnimeCollectionRefresh()
 		h.prewarmShelfImages(0) // series nuevas: sus fondos al disco local
 		// Frames que faltan, en segundo plano y de a uno.
 		h.warmThumbnailsAfterScan(2 * time.Second)
-		if h.App.Metadata.Platform != nil {
-			_, _ = h.App.Metadata.Platform.RefreshAnimeCollection(scanCtx)
-		}
 	}()
 
 	// Respond immediately (202 Accepted logic).

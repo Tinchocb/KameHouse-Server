@@ -26,6 +26,7 @@ const mediaContainerSchema = z.object({
     streamType: z.enum(["transcode", "optimized", "direct"]),
     streamUrl: z.string().min(1),
     mediaInfo: z.unknown(),
+    videoCopy: z.boolean().optional(),
 }).passthrough()
 
 /**

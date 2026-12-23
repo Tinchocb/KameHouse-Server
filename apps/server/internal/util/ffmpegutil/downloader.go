@@ -80,14 +80,17 @@ func NewManager(cacheDir string, logger *zerolog.Logger) *Manager {
 
 // GetStatus returns the current installation and download status.
 func (m *Manager) GetStatus(customFfmpeg, customFfprobe string) FFmpegStatus {
+	// El lock solo cubre el estado de la descarga. Sondear los binarios (`-version`, cerca de
+	// 0,3 s cada uno) no debe bloquear a las otras consultas de estado ni al progreso de descarga.
 	m.mu.Lock()
-	defer m.mu.Unlock()
+	downloading, progress, statusText, lastError := m.isDownloading, m.progress, m.status, m.lastError
+	m.mu.Unlock()
 
 	status := GetStatus(m.cacheDir, customFfmpeg, customFfprobe)
-	status.IsDownloading = m.isDownloading
-	status.DownloadProgress = m.progress
-	status.DownloadStatus = m.status
-	status.LastError = m.lastError
+	status.IsDownloading = downloading
+	status.DownloadProgress = progress
+	status.DownloadStatus = statusText
+	status.LastError = lastError
 	return status
 }
 

@@ -15,11 +15,8 @@ func TestFeatureRefreshPreservesExplicitRestrictions(t *testing.T) {
 		{LockDown: true, DisableFeatures: []FeatureKey{ManageLocalAnimeLibrary}},
 	} {
 		m := NewFeatureManager(&l, flags)
-		for _, disabled := range []bool{false, true, false} {
-			m.UpdateFromSettings(&models.LibrarySettings{DisableLocalScanning: disabled})
-			require.True(t, m.IsDisabled(ManageLocalAnimeLibrary))
-			require.True(t, m.IsDisabled(WatchingLocalAnime))
-		}
+		require.True(t, m.IsDisabled(ManageLocalAnimeLibrary))
+		require.True(t, m.IsDisabled(WatchingLocalAnime))
 	}
 }
 

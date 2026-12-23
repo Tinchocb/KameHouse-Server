@@ -7,7 +7,6 @@ import (
 	"kamehouse/internal/api/metadata_provider"
 	"kamehouse/internal/database/db"
 	"kamehouse/internal/database/models"
-	"kamehouse/internal/platforms/platform"
 	"kamehouse/internal/util"
 	"slices"
 	"strings"
@@ -82,7 +81,6 @@ type (
 	NewLibraryCollectionOptions struct {
 		Database            *db.Database
 		LocalFiles          []*LocalFile
-		PlatformRef         platform.Platform
 		MetadataProviderRef metadata_provider.Provider
 	}
 )
@@ -102,7 +100,6 @@ func NewLibraryCollection(ctx context.Context, opts *NewLibraryCollectionOptions
 		ctx,
 		opts.LocalFiles,
 		opts.Database,
-		opts.PlatformRef,
 		opts.MetadataProviderRef,
 	)
 

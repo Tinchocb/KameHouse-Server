@@ -4,7 +4,7 @@ Descripción del tema y de las decisiones acordadas al 27 de octubre de 2026.
 
 Este documento complementa la sección 12 de [DESIGN-GUIDE.md](DESIGN-GUIDE.md). Sirve como contexto para revisar y mejorar la interfaz; los estilos efectivos se definen en [classic-minimalist.css](../apps/web/src/styles/themes/classic-minimalist.css).
 
-El [UI Kit interactivo](ui-kit/minimalista.html) permite probar componentes, estados y recetas de código. Su [documentación](ui-kit/README.md) distingue los componentes actuales de las composiciones de prueba y las variantes propuestas.
+El [UI Kit interactivo](ui-kit/minimalista.html) se conserva como **snapshot histórico congelado** (octubre de 2026; sus scripts generadores ya no existen). Su [documentación](ui-kit/README.md) detalla ese alcance histórico; la referencia vigente vive en este documento y en [classic-minimalist.css](../apps/web/src/styles/themes/classic-minimalist.css).
 
 ## Identidad
 
@@ -43,13 +43,13 @@ Qué significa «minimalista» en KameHouse, en reglas que se pueden medir. Lo a
 | 1 | **Plano.** Cero superficies con desenfoque en toda la app. | Minimalista es un motivo del modo plano (`resolveFlatReason` → `"theme"`): `<html data-flat="true">` anula todo `backdrop-filter` y cada componente usa su fondo sólido. El tema no declara `backdrop-filter`. | *Guarda* y `flat-reason.test.ts` |
 | 2 | **Monocromo.** El cromo usa solo la rampa de grises y el blanco perla. | Blanco pleno reservado para la acción principal de cada bloque. Navegación, filtros y selección persistente usan rellenos tenues (`--minimal-fill-3`, hover `--minimal-fill-4`, borde `--minimal-line-4`) conservando texto claro (`--minimal-text-1`). Calificaciones, vistos y progreso van en blanco o gris. | *Guarda* (los `--minimal-*` no tienen saturación propia) y colores literales solo en `tokens.css` |
 | 3 | **Excepciones de color**, y solo estas. | El selector de eras (su color lo pinta el componente), la estantería de Series (arte por era) y el rojo de error o acción destructiva, que es funcional. | Revisión |
-| 4 | **Dos recetas de botón.** | Primaria: perla plano, texto oscuro, peso 600. Secundaria: blanco al 8 % (`--minimal-fill-3`), filete de 1 px al 12 %, canto superior y peso 500. Valen para Button, CTAs, `.btn-ui` y `.ep-action-btn`. Tallas de 46, 40 y 36 px. Ghost y outline derivan de la secundaria. | Tokens `--minimal-primary-*` y `--minimal-secondary-*` |
+| 4 | **Dos recetas de botón.** | Primaria: perla plano, texto oscuro, peso 600. Secundaria: blanco al 8 % (`--minimal-fill-3`), filete de 1 px al 12 %, canto superior y peso 500. Valen para `Button`, CTAs (hero y ficha) y acciones del reproductor. Tallas de 46, 40 y 36 px. `ghost` y `outline` derivan de la secundaria. | Tokens `--minimal-primary-*` y `--minimal-secondary-*` |
 | 5 | **Cuatro tamaños de texto y dos pesos.** | 12 (piso), 13, 14 y 16 px; pesos 500 y 600; sin mayúsculas forzadas. | *Guarda* |
 | 6 | **Radios concéntricos.** | 16 → 12 → 8 → 6 px; píldora solo para navegación e indicadores que ya tengan esa función. | *Guarda* |
 | 7 | **Sombra solo en lo que flota.** | Navegación flotante, menús, diálogos, tooltips y avisos; además, el cursor de la línea de tiempo. Tarjetas y hero van sin sombras exteriores ni elevación. El único halo es el de «Reproducir» del hero. | Tokens `--minimal-shadow-float`, `-menu`, `-modal`, `-control` y `-cta` |
 | 8 | **Movimiento breve y sin rebote.** | 160 ms para feedback y 180 ms para entradas o cambios, sin rebote. Pulsación `scale(0.98)` y elevación de 1 px reservada exclusivamente a las acciones del hero y la ficha; retirada la elevación de tarjetas. Con movimiento reducido: transiciones inmediatas (duración 0), sin desplazamientos ni escalas. | Tokens `--minimal-transition`, `--minimal-press` y capa de kinetics |
 
-En Ajustes → Apariencia, se mantienen los controles de vidrio y refracción visibles y deshabilitados, con ayudas legibles que explican que Minimalista es plano por diseño (0 px de desenfoque), sin sobrescribir ni perder los valores guardados que utilizará el tema Por era.
+En Ajustes → Apariencia, los controles de vidrio, desenfoque y fondos ambientales se muestran desactivados y deshabilitados con descripciones explícitas que explican que Minimalista es plano por diseño (0 px de desenfoque, superficies sólidas), sin sobrescribir ni perder los valores guardados que utiliza el tema Por era.
 
 ### Controles
 
@@ -87,7 +87,7 @@ La escala se aplica por función, no por cantidad de texto:
 
 | Función | Tamaño / peso | Uso |
 |---|---|---|
-| Título de página o hero | Escala propia de la composición / 600 | Outfit, caja natural, líneas equilibradas; no se reduce a 16 px |
+| Título de página o hero | Escala propia de la composición / 600 | Google Sans Flex, caja natural, líneas equilibradas; no se reduce a 16 px |
 | Título de sección | Escala existente (habitualmente 24 px) / 600 | Separa bloques; sin sombra de texto |
 | Título de fila | 16 px / 600 | `type-headline` |
 | Cuerpo y botón estándar | 14 px / 500; primario 600 | `type-body`; cuerpo con interlineado 1,6 |
@@ -98,8 +98,7 @@ Los colores funcionales de error se conservan. Los tamaños de título son excep
 
 En dispositivos táctiles, los campos de entrada usan al menos 16 px, aunque su talla de escritorio sea compacta. Esta excepción evita que la escala de etiquetas se aplique al texto editable.
 
-- Outfit para títulos; el hero usa peso 600 y caja natural.
-- Texto de cuerpo con la familia sans del sistema de diseño.
+- Google Sans Flex para títulos y cuerpo; el hero usa peso 600 y caja natural.
 - Monoespaciada y cifras tabulares para contadores, tiempos y metadatos técnicos.
 - Títulos equilibrados y sin palabras aisladas cuando el ancho lo permita.
 - Tamaños del tema: `--minimal-font-xs` 12 px (piso), `-sm` 13, `-md` 14 y `-lg` 16. Pesos: `--minimal-weight-medium` 500 y `-semibold` 600.
@@ -138,7 +137,7 @@ La separación visible entre bloques también incluye el padding de sus componen
 
 La selección persistente (`aria-pressed`) usa relleno al 16 % y texto claro en secundarios, discretos y contornos. El foco de teclado conserva el anillo del tema. Deshabilitado usa opacidad del 45 %; durante la carga (`aria-busy`) el botón mantiene su contraste y permanece bloqueado por el componente. Los alias cromáticos antiguos se resuelven a las recetas monocromas; las acciones destructivas conservan su semántica.
 
-Los alias de secundarios, discretos y contornos comparten también la pulsación y la selección persistente con su receta actual, incluido `glass` en las acciones de ficha. Las acciones de episodio deshabilitadas usan la misma opacidad que `Button`. Los popovers compartidos y los selectores usan la misma superficie, filete, radio y sombra de menú del tema.
+Los alias de secundarios, discretos y contornos comparten también la pulsación y la selección persistente con su receta actual, incluido `glass` en las acciones de ficha y reproductor. Todos los botones y controles de acción deshabilitados usan la misma opacidad (`--minimal-disabled-opacity`, 45 %). Los popovers compartidos y los selectores usan la misma superficie, filete, radio y sombra de menú del tema.
 
 El canto de hover de los secundarios no reemplaza el anillo de teclado. Los selectores segmentados usan la misma pulsación y reducción de movimiento; sus opciones deshabilitadas no responden al hover. Si las etiquetas no caben, se desplaza el interior del selector. Las opciones de menú mantienen al menos 44 px en táctil, y las ayudas largas se parten dentro del ancho de la ventana.
 
@@ -184,7 +183,7 @@ Los interruptores de Ajustes conservan el fondo de su fila al activarse. El esta
 
 Las tarjetas de elección de Ajustes usan selección tenue y un filete, sin marco luminoso duplicado ni elevación. `RadioCardGroup` ofrece una sola entrada por Tab, flechas con retorno por los extremos y Home/End; selección y foco se desplazan juntos. Las descripciones de `RangeSlider` se asocian mediante `aria-describedby`.
 
-En Minimalista, Apariencia oculta la comparación interactiva entre vidrio y plano y muestra «Reducir transparencia» activado y deshabilitado, con una explicación del tema. Las preferencias de transparencia de Neutro y Por era se conservan: no se reescriben al mostrar este estado.
+En Minimalista, Apariencia muestra los interruptores de vidrio, desenfoque y fondos ambientales («Efectos de vidrio y desenfoque», «Desenfoque superior al desplazar», «Fondo ambiental en la ficha», «Fondo dinámico» y su movimiento) desactivados y deshabilitados con textos explicativos. Las preferencias guardadas de transparencia y ambientación para Por era se conservan intactas y no se sobrescriben al mostrar este estado.
 
 `TextArea` forma parte de la librería compartida, con etiqueta, ayuda, error asociado y contador opcional en Space Mono (`showCount`, con `maxLength` nativo). Está disponible para las vistas que necesiten texto multilínea; no añade formularios nuevos al producto.
 
@@ -205,13 +204,15 @@ Los cambios visuales se aplican mediante clases semánticas en componentes compa
 
 El reproductor conserva sus controles principales, audio, subtítulos, calidad, imagen y opciones de reproducción.
 
+La barra inferior muestra reproducción, Maratón, Más opciones y pantalla completa. El volumen no ocupa la barra: se ajusta con `↑` y `↓`, y `M` silencia o reactiva el sonido. El siguiente episodio se ofrece con su aviso (tecla `N`); cualquier episodio sigue disponible desde Episodios.
+
 Las acciones secundarias se encuentran en **Más opciones**:
 
-- Retroceder y adelantar 10 segundos.
+- Episodios, cuando la serie dispone de lista de episodios.
 - Mi lista, cuando contiene elementos.
 - Abrir en mpv, cuando la aplicación ofrece esa función.
 
-Abrir Mi lista o entregar la reproducción a mpv cierra primero el menú. Durante la apertura de mpv se impide repetir la acción. Los atajos de teclado se conservan.
+Los saltos de ±10 segundos siguen disponibles por atajos de teclado (`J`/`L`, `←`/`→`) y desde la línea de tiempo. Abrir Episodios, Mi lista o entregar la reproducción a mpv cierra primero el menú. Durante la apertura de mpv se impide repetir la acción. Los atajos de teclado se conservan.
 
 Maratón mantiene su acceso directo en la barra inferior del reproductor. Cambia la continuidad de reproducción y los saltos automáticos; la experiencia para televisores corresponde a KameHouseTV.
 
@@ -363,4 +364,4 @@ Se consolidó el acabado **plano y discreto**, coherente en toda la aplicación:
 
 ## Evidencia del cierre del 11 de noviembre de 2026
 
-El [informe de cierre](auditoria/minimalista-2026-11-11-cierre.md) registra la implementación, matriz de navegador, reproducción real, comprobación de WebView2 y límites de validación. La regresión de geometría se puede repetir con `node scripts/check-minimalist-browser.cjs`; no guarda preferencias reales. Los resultados visuales complementan las pruebas de código.
+El [informe de cierre](auditoria/minimalista-2026-11-11-cierre.md) registra la implementación, matriz de navegador, reproducción real, comprobación de WebView2 y límites de validación. Las regresiones automatizadas del contrato y del modo plano se verifican con las suites de Vitest (`classic-minimalist.guard.test.ts`, `classic-minimalist-regression.test.tsx` y `flat-reason.test.ts`). Los resultados visuales complementan las pruebas de código.

@@ -8,10 +8,24 @@
  * If not available, we fall back to undefined (no skip times).
  */
 
+import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { z } from "zod"
 import { buildApiQuery } from "@/api/client/requests"
 import { API_ENDPOINTS } from "@/api/generated/endpoints"
+import {
+    findIntroChapter,
+    findOutroChapter,
+    isValidEndingWindow,
+    isValidOpeningWindow,
+    normalizeInterval,
+    type Chapter,
+} from "@/components/video/skip-windows"
+
+export { normalizeInterval }
+
+/** Confianza mínima para tratar una fila `source="subtitle"` como confiable (descarta `dialogue_gap` 0.55). */
+export const SUBTITLE_MIN_TRUSTED_CONFIDENCE = 0.75
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -57,18 +71,27 @@ export const aniSkipResponseSchema = z.object({
 
 // ─── Fetcher ──────────────────────────────────────────────────────────────────
 
+/**
+ * Traduce MAL ID + número de episodio cuando AniSkip/MAL divide una serie continua.
+ * Dragon Ball Z Kai (TMDB 167 eps) corresponde en MAL a 6033 (eps 1–98) y 22777
+ * (The Final Chapters, eps 1–69 = ep 99–167).
+ */
+export function resolveAniSkipLookup(malId: number, episodeNumber: number): { malId: number; episodeNumber: number } {
+    if (malId === 6033 && episodeNumber > 98) {
+        return { malId: 22777, episodeNumber: episodeNumber - 98 }
+    }
+    return { malId, episodeNumber }
+}
+
 async function fetchAniSkipTimes(
     malId: number,
     episodeNumber: number,
-    episodeDuration?: number,
 ): Promise<AniSkipResponse> {
+    const { malId: lookupMalId, episodeNumber: lookupEpisode } = resolveAniSkipLookup(malId, episodeNumber)
     const types = ["op", "ed", "recap"].join("&types[]=")
-    let url = `https://api.aniskip.com/v2/skip-times/${malId}/${episodeNumber}?types[]=${types}`
-
-    // If we have a known episode duration, pass it for better matching
-    if (episodeDuration && episodeDuration > 0) {
-        url += `&episodeLength=${Math.round(episodeDuration)}`
-    }
+    // episodeLength=0 desactiva el filtro estricto de duración en AniSkip (que devuelve
+    // HTTP 400 si se omite o HTTP 404 si la duración difiere >~10s); luego normalizamos en local.
+    const url = `https://api.aniskip.com/v2/skip-times/${lookupMalId}/${lookupEpisode}?types[]=${types}&episodeLength=0`
 
     const res = await fetch(url, { signal: AbortSignal.timeout(10000) })
 
@@ -111,6 +134,8 @@ interface UseAniSkipTimesOptions {
     enabled?: boolean
     /** Local Media ID */
     mediaId?: number | null
+    /** Capítulos embebidos del archivo; si ya cubren OP+ED, evita persistir AniSkip comunitario en DB. */
+    chapters?: readonly Chapter[]
 }
 
 interface AniSkipTimes {
@@ -119,8 +144,13 @@ interface AniSkipTimes {
     /** Outro / Ending timestamps */
     ed?: AniSkipInterval
     recap?: AniSkipInterval
+    preview?: AniSkipInterval
     opSource?: string
     edSource?: string
+    recapSource?: string
+    previewSource?: string
+    /** Duración fuente de AniSkip cuando aún no conocemos la duración local */
+    edEpisodeLength?: number
     /** Whether any skip times were found */
     hasSkipTimes: boolean
 }
@@ -131,6 +161,9 @@ interface CacheAniSkipTimesParams {
     episodeNumber: number
     op?: AniSkipInterval
     ed?: AniSkipInterval
+    recap?: AniSkipInterval
+    preview?: AniSkipInterval
+    source?: string
     episodeDuration?: number
     confidence: number
 }
@@ -141,10 +174,13 @@ function fireAndForgetCacheAniSkipTimes({
     episodeNumber,
     op,
     ed,
+    recap,
+    preview,
+    source = "aniskip",
     episodeDuration,
     confidence,
 }: CacheAniSkipTimesParams): void {
-    if (!op && !ed) return
+    if (!op && !ed && !recap) return
 
     let resolvedEdOffset = 0
     let resolvedEdEnd = 0
@@ -161,6 +197,10 @@ function fireAndForgetCacheAniSkipTimes({
         opEnd: number
         edOffset: number
         edEnd: number
+        recapStart?: number
+        recapEnd?: number
+        previewStart?: number
+        previewEnd?: number
         applyToSeason: boolean
         source: string
         confidence: number
@@ -175,8 +215,10 @@ function fireAndForgetCacheAniSkipTimes({
             opEnd: op?.endTime ?? 0,
             edOffset: resolvedEdOffset,
             edEnd: resolvedEdEnd,
+            ...(recap && recap.endTime > recap.startTime ? { recapStart: recap.startTime, recapEnd: recap.endTime } : {}),
+            ...(preview && preview.endTime > preview.startTime ? { previewStart: preview.startTime, previewEnd: preview.endTime } : {}),
             applyToSeason: false,
-            source: "aniskip",
+            source,
             confidence,
         },
     }).catch(err => console.warn("Failed to cache AniSkip times in KameHouse:", err))
@@ -190,46 +232,30 @@ interface LocalSkipTimeResponse {
     opEnd: number
     edOffset: number
     edEnd: number
+    recapStart?: number
+    recapEnd?: number
+    previewStart?: number
+    previewEnd?: number
     source: string
     confidence: number
 }
 
-export function normalizeInterval(
-    interval: AniSkipInterval,
-    sourceLen: number,
-    localLen: number,
-    anchor: "start" | "end"
-): AniSkipInterval {
-    // Cannot normalize without valid durations
-    if (!sourceLen || !localLen || sourceLen <= 0 || localLen <= 0) return interval
-
-    // Ignore sub-second discrepancies (metadata jitter). Anything above that is a
-    // real cut difference: an end-anchored ED off by 1-2s leaves the tail of the
-    // outro visible after a skip, so re-anchor instead of tolerating it.
-    if (Math.abs(sourceLen - localLen) < 0.5) return interval
-
-    if (anchor === "end") {
-        // Anchor to the END of the episode:
-        // The distance from the event to the end of the video should remain constant.
-        const offsetStartFromEnd = sourceLen - interval.startTime
-        const offsetEndFromEnd = sourceLen - interval.endTime
-        
-        let newStart = localLen - offsetStartFromEnd
-        let newEnd = localLen - offsetEndFromEnd
-        
-        // Clamp to valid range
-        newStart = Math.max(0, newStart)
-        newEnd = Math.min(localLen, newEnd)
-        
-        // Sanity check: if clamping corrupted the interval, revert
-        if (newStart >= newEnd) return interval
-        
-        return { startTime: newStart, endTime: newEnd }
-    } else {
-        // Anchor to START (typically OP):
-        // OP offsets from the beginning are absolute (recap length is fixed).
-        return interval
+function chaptersCoverOpAndEd(chapters: readonly Chapter[] | undefined, episodeDuration?: number): boolean {
+    if (!chapters || chapters.length === 0) return false
+    const list = [...chapters]
+    const introChap = findIntroChapter(list)
+    const outroChap = findOutroChapter(list)
+    if (!introChap || !outroChap) return false
+    const hasKnownDuration = Boolean(episodeDuration && Number.isFinite(episodeDuration) && episodeDuration > 0)
+    if (hasKnownDuration && episodeDuration) {
+        if (!isValidOpeningWindow({ startTime: introChap.startTime, endTime: introChap.endTime, source: "chapters" }, episodeDuration)) {
+            return false
+        }
+        if (!isValidEndingWindow({ startTime: outroChap.startTime, endTime: outroChap.endTime, source: "chapters" }, episodeDuration)) {
+            return false
+        }
     }
+    return true
 }
 
 export async function getAniSkipTimes({
@@ -237,11 +263,15 @@ export async function getAniSkipTimes({
     mediaId,
     episodeNumber,
     episodeDuration,
+    chapters,
+    onLocalData,
 }: {
     malId?: number | null
     mediaId?: number | null
     episodeNumber: number
     episodeDuration?: number
+    chapters?: readonly Chapter[]
+    onLocalData?: (local: AniSkipTimes) => void
 }): Promise<AniSkipTimes> {
     if ((!malId && !mediaId) || !episodeNumber) {
         return { hasSkipTimes: false }
@@ -277,23 +307,54 @@ export async function getAniSkipTimes({
                 }
             }
 
-            if (op || ed) {
-                const times = {
+            const localRecap = (localData.recapEnd ?? 0) > (localData.recapStart ?? 0) && (localData.recapEnd ?? 0) > 0
+                ? { startTime: localData.recapStart ?? 0, endTime: localData.recapEnd ?? 0 }
+                : undefined
+
+            const localPreview = (localData.previewEnd ?? 0) > (localData.previewStart ?? 0) && (localData.previewEnd ?? 0) > 0
+                ? { startTime: localData.previewStart ?? 0, endTime: localData.previewEnd ?? 0 }
+                : undefined
+
+            if (op || ed || localRecap || localPreview) {
+                // Un `dialogue_gap` de subtítulos con baja confianza (ej. 0.55) no se considera
+                // medición fiable: degradarlo a "heuristic" impide auto-skip y evita envenenar
+                // `seriesSkipTimes`, permitiendo que AniSkip o capítulos reales lo reemplacen.
+                const isLowConfidenceSubtitle =
+                    localData.source === "subtitle" &&
+                    (localData.confidence ?? 0) < SUBTITLE_MIN_TRUSTED_CONFIDENCE
+                const effectiveSource = isLowConfidenceSubtitle ? "heuristic" : localData.source
+
+                const times: AniSkipTimes = {
                     op,
                     ed,
-                    opSource: localData.source,
-                    edSource: localData.source,
+                    ...(localRecap ? { recap: localRecap, recapSource: effectiveSource } : {}),
+                    ...(localPreview ? { preview: localPreview, previewSource: effectiveSource } : {}),
+                    opSource: effectiveSource,
+                    edSource: effectiveSource,
                     hasSkipTimes: true,
                 }
                 
-                // La base local guarda OP/ED, pero todavía no resúmenes.
-                // Consultar AniSkip también con tiempos locales, conservando los fiables.
+                // Consultar AniSkip también con tiempos locales para completar mitades o resumen.
+                // No tratar "heuristic", "propagated" ni copias previas de "aniskip" como fuente
+                // medida sobre el archivo: así una consulta con duración real puede re-normalizar.
                 localFallback = times
-                trustedLocal = localData.source !== "heuristic" && (localData.confidence ?? 0) > 0
+                trustedLocal =
+                    !isLowConfidenceSubtitle &&
+                    effectiveSource !== "heuristic" &&
+                    effectiveSource !== "propagated" &&
+                    effectiveSource !== "aniskip" &&
+                    (localData.confidence ?? 0) > 0
             }
         }
     } catch (e) {
         console.warn("Failed to check local skip times:", e)
+    }
+
+    if (localFallback) {
+        onLocalData?.(localFallback)
+        if (trustedLocal && localFallback.op && localFallback.ed && localFallback.recap) {
+            return localFallback
+        }
     }
 
     // 2. Fallback to AniSkip API
@@ -321,7 +382,7 @@ export async function getAniSkipTimes({
 
     let data: AniSkipResponse
     try {
-        data = await fetchAniSkipTimes(activeMalId, episodeNumber, episodeDuration)
+        data = await fetchAniSkipTimes(activeMalId, episodeNumber)
     } catch (error) {
         if (localFallback) return localFallback
         throw error
@@ -347,38 +408,78 @@ export async function getAniSkipTimes({
 
     let op = bestOp?.interval
     let ed = bestEd?.interval
+    const hasKnownDuration = Boolean(episodeDuration && episodeDuration > 0)
 
     // D1: Normalización de OP y ED (usando episodeDuration local vs episodeLength de AniSkip)
-    if (episodeDuration && episodeDuration > 0) {
+    if (hasKnownDuration && episodeDuration) {
         if (op && bestOp?.episodeLength) {
             op = normalizeInterval(op, bestOp.episodeLength, episodeDuration, "start")
         }
         if (ed && bestEd?.episodeLength) {
             ed = normalizeInterval(ed, bestEd.episodeLength, episodeDuration, "end")
         }
+        if (ed) {
+            const validationEnd = ed.endTime > ed.startTime && ed.endTime <= ed.startTime + 10
+                ? episodeDuration
+                : ed.endTime
+            if (!isValidEndingWindow({ startTime: ed.startTime, endTime: validationEnd, source: "aniskip" }, episodeDuration)) {
+                ed = undefined
+            }
+        }
     }
 
+    const finalOp = (trustedLocal && localFallback?.op) ? localFallback.op : (op ?? localFallback?.op)
+    const finalEd = (trustedLocal && localFallback?.ed) ? localFallback.ed : (ed ?? localFallback?.ed)
+    const finalRecap = (trustedLocal && localFallback?.recap) ? localFallback.recap : (localFallback?.recap ?? recap)
+    const finalPreview = localFallback?.preview
+    const finalOpSource = (trustedLocal && localFallback?.op) ? localFallback.opSource : (op ? "aniskip" : localFallback?.opSource)
+    const finalEdSource = (trustedLocal && localFallback?.ed) ? localFallback.edSource : (ed ? "aniskip" : localFallback?.edSource)
+    const finalRecapSource = (trustedLocal && localFallback?.recap) ? localFallback.recapSource : (localFallback?.recap ? localFallback.recapSource : (recap ? "aniskip" : undefined))
+    const finalPreviewSource = localFallback?.previewSource
+    const finalEdEpisodeLength = (trustedLocal && localFallback?.ed)
+        ? undefined
+        : (ed && !hasKnownDuration ? bestEd?.episodeLength : undefined)
+
     // 3. Cache AniSkip times on our local server as an isolated side-effect
-    if (!trustedLocal && (op || ed)) {
+    // Incluye registros locales parciales no protegidos (ej. subtitle/fpcross con solo OP o solo ED)
+    // para completar la mitad faltante. No sobreescribe fuentes protegidas ("manual", "animethemes")
+    // y persiste con source="aniskip" para no etiquetar como "subtitle"/"fpcross" marcas comunitarias
+    // y permitir que AnimeThemes reemplace la fila en el backend.
+    const localSource = localFallback?.opSource ?? localFallback?.edSource
+    const isProtectedLocal = localSource === "manual" || localSource === "animethemes"
+    const canFillMissingHalf =
+        trustedLocal &&
+        !isProtectedLocal &&
+        ((!!op && !localFallback?.op) || (!!ed && !localFallback?.ed))
+
+    const hasEmbeddedOpEdChapters = chaptersCoverOpAndEd(chapters, episodeDuration)
+
+    if (hasKnownDuration && !hasEmbeddedOpEdChapters && ((!trustedLocal && (op || ed || recap)) || canFillMissingHalf)) {
         const confidence = Math.max(bestOp?.votes || 0, bestEd?.votes || 0, 1)
         fireAndForgetCacheAniSkipTimes({
             mediaId,
             malId: activeMalId,
             episodeNumber,
-            op,
-            ed,
+            op: finalOp,
+            ed: finalEd,
+            recap: finalRecap,
+            preview: finalPreview,
+            source: "aniskip",
             episodeDuration,
             confidence,
         })
     }
 
     return {
-        op: trustedLocal ? localFallback?.op : op ?? localFallback?.op,
-        ed: trustedLocal ? localFallback?.ed : ed ?? localFallback?.ed,
-        recap,
-        opSource: trustedLocal || !op ? localFallback?.opSource : "aniskip",
-        edSource: trustedLocal || !ed ? localFallback?.edSource : "aniskip",
-        hasSkipTimes: !!(op || ed || recap || localFallback?.hasSkipTimes),
+        op: finalOp,
+        ed: finalEd,
+        recap: finalRecap,
+        ...(finalPreview ? { preview: finalPreview, previewSource: finalPreviewSource } : {}),
+        ...(finalRecapSource ? { recapSource: finalRecapSource } : {}),
+        opSource: finalOpSource,
+        edSource: finalEdSource,
+        edEpisodeLength: finalEdEpisodeLength,
+        hasSkipTimes: !!(finalOp || finalEd || finalRecap || finalPreview),
     }
 }
 
@@ -388,14 +489,19 @@ export function useAniSkipTimes({
     episodeDuration,
     enabled = true,
     mediaId,
+    chapters,
 }: UseAniSkipTimesOptions) {
-    return useQuery<AniSkipTimes>({
+    const queryKey = aniskipQueryKeys.times(malId, mediaId, episodeNumber)
+    const queryKeyStr = JSON.stringify(queryKey)
+    const [localPreview, setLocalPreview] = useState<{ key: string; data: AniSkipTimes } | null>(null)
+
+    const query = useQuery<AniSkipTimes>({
         // NOTE: episodeDuration is intentionally NOT part of the query key.
         // Including it causes the key to change as the video metadata loads
         // (duration goes 0 → real value), which discards the previous result
         // and re-triggers loading. The duration is passed to the fetcher as a
         // hint but the API response is independent of it.
-        queryKey: aniskipQueryKeys.times(malId, mediaId, episodeNumber),
+        queryKey,
         queryFn: () => {
             if (episodeNumber == null) throw new Error("episodeNumber requerido para AniSkip")
             return getAniSkipTimes({
@@ -403,6 +509,10 @@ export function useAniSkipTimes({
                 mediaId,
                 episodeNumber,
                 episodeDuration,
+                chapters,
+                onLocalData: (local) => {
+                    setLocalPreview({ key: queryKeyStr, data: local })
+                },
             })
         },
         enabled: enabled && !!(malId || mediaId) && !!episodeNumber,
@@ -410,4 +520,9 @@ export function useAniSkipTimes({
         retry: 1,
         refetchOnWindowFocus: false,
     })
+
+    return {
+        ...query,
+        data: query.data ?? (localPreview?.key === queryKeyStr ? localPreview.data : undefined),
+    }
 }

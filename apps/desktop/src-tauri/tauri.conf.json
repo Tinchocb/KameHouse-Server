@@ -17,6 +17,15 @@
     "active": true,
     "targets": "all",
     "category": "Entertainment",
+    "fileAssociations": [
+      {
+        "ext": ["kamehouse"],
+        "name": "KameHouse",
+        "description": "Archivo de acceso o metadatos de KameHouse",
+        "mimeType": "application/vnd.kamehouse+json",
+        "role": "Viewer"
+      }
+    ],
     "icon": [
       "icons/icon.ico",
       "icons/icon.icns",

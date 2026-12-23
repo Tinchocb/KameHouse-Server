@@ -1,5 +1,6 @@
 import type { AudioTrack, SubtitleTrack } from "@/components/ui/track-types"
 import type { PlayerPreviewManager } from "./player-preview"
+import type { EpisodeTransitionState } from "./useEpisodeTransition"
 
 export interface PlayerStats {
     currentTime: string
@@ -22,8 +23,13 @@ export interface PlayerCoreProps {
     }
     /** Segundo desde el que arranca la reproducción (p. ej. "Continuar viendo" de la ficha). */
     initialProgressSeconds?: number
+    isInitialProgressPending?: boolean
     onNextEpisode?: () => void
     hasNextEpisode?: boolean
+    onPreviousEpisode?: () => void
+    hasPreviousEpisode?: boolean
+    replayNonce?: number
+    externalPlaybackActive?: boolean
     mediaId?: number
     episodeNumber?: number
     malId?: number | null
@@ -33,6 +39,13 @@ export interface PlayerCoreProps {
     /** e.g. "TV", "TV_SHORT", "MOVIE", "OVA", "SPECIAL" — used to decide fallback skip window */
     mediaFormat?: string | null
     nextStreamUrl?: string
+    nextEpisodeTitle?: string
+    nextEpisodeNumber?: number
+    nextEpisodeImage?: string
+    nextMediaId?: number
+    nextMalId?: number | null
+    nextMediaFormat?: string | null
+    isQueuePlayback?: boolean
     streamType?: "local" | "online" | "direct" | "transcode" | "optimized"
     /** Permite al core pedir un cambio de tipo de stream (ej. direct → transcode
      *  cuando el usuario elige una pista de audio y el navegador no soporta
@@ -72,6 +85,7 @@ export interface PlayerCore {
         isMuted: boolean
         isFullscreen: boolean
         controlsVisible: boolean
+        controlsHideDelayMs: number
         status: "loading" | "ready" | "error"
         /** true cuando el loading corresponde a un cambio de stream mid-playback (ej. audio track switch),
          *  en oposición al loading inicial del player. El overlay usa esto para mostrar un fondo semitransparente
@@ -90,6 +104,8 @@ export interface PlayerCore {
         segmentProgress: number
         showNextEpisode: boolean
         hasNextEpisode: boolean
+        hasPreviousEpisode?: boolean
+        skipIncludesMergedOpRecap?: boolean
         countdownSeconds: number
         showCountdown: boolean
         remainingProgress: number
@@ -114,12 +130,18 @@ export interface PlayerCore {
         previewManager: PlayerPreviewManager | null
         autoDisableSubtitlesWhenDubbed: boolean
         marathonMode: boolean
+        isQueuePlayback?: boolean
         /** AniSkip intervals exposed to child components for rendering timeline markers */
-        skipTimesOp?: { startTime: number; endTime: number }
-        skipTimesEd?: { startTime: number; endTime: number }
-        showAutoSkipToast: "intro" | "outro" | "recap" | "segment" | null
+        skipTimesOp?: { startTime: number; endTime: number; source?: string }
+        skipTimesEd?: { startTime: number; endTime: number; source?: string }
+        skipTimesRecap?: { startTime: number; endTime: number; source?: string }
+        skipTimesPreview?: { startTime: number; endTime: number; source?: string }
+        showAutoSkipToast: "intro" | "outro" | "recap" | "intro-recap" | "segment" | null
         chapters: { startTime: number; endTime: number; name: string; type?: string }[]
         activeChapter: string | null
+        episodeTransition: EpisodeTransitionState
+        shouldPrestageNext: boolean
+        autoStartOffset?: number
     }
     actions: {
         setIsPlaying: (playing: boolean) => void
@@ -127,6 +149,7 @@ export interface PlayerCore {
         setIsBuffering: (buffering: boolean) => void
         setIsSeeking: (seeking: boolean) => void
         setControlsVisible: (visible: boolean) => void
+        setControlsHideDelayMs: (ms: number) => void
         setIsSettingsOpen: (open: boolean) => void
         triggerControlsVisibility: () => void
         togglePlay: () => void
@@ -155,6 +178,10 @@ export interface PlayerCore {
         retryStream: () => void
         /** Cambia Direct Play ↔ Transcodificado sin perder la posición. */
         switchSource: (type: string) => void
-        flushProgressSync: () => void
+        flushProgressSync: (options?: { completed?: boolean }) => void
+        cancelEpisodeTransition: () => void
+        advanceToNextEpisode: () => void
+        previousEpisode?: () => void
+        tryEagerStartSkip?: () => boolean
     }
 }

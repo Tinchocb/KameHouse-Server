@@ -3,6 +3,7 @@ import { cn } from '@/components/ui/core/styling';
 import { IconStatusImageOff } from "@/components/ui/icons";
 import { usePerformanceStore, selectIsHeavyEffectsAllowed } from '@/lib/hardware/performance-store';
 import { isImageLoaded, markImageLoaded, isTmdbImageUrl, withTmdbSize, localImage, supportsAnonymousCors } from '@/lib/helpers/images';
+import { getLocalPosterSrcSet } from '@/lib/config/series-posters';
 
 interface DeferredImageProps extends Omit<React.ImgHTMLAttributes<HTMLImageElement>, "onDrag"> {
     src: string;
@@ -140,7 +141,7 @@ export function DeferredImage(props: DeferredImageProps) {
     // Solo se ofrecen otros anchos si llega la URL directa de TMDB. Una que ya viene del proxy
     // la dimensionó quien llama (p. ej. el póster w342 de una tarjeta): reabrirla hasta w1280
     // bajaba y decodificaba imágenes 5 veces más pesadas que lo que se dibuja.
-    const computedSrcSet = srcSet ?? (isDirectTmdbUrl(rawSrc) ? getTmdbSrcSet(rawSrc) : undefined);
+    const computedSrcSet = srcSet ?? (isDirectTmdbUrl(rawSrc) ? getTmdbSrcSet(rawSrc) : getLocalPosterSrcSet(rawSrc));
     const computedSizes = sizes ?? (computedSrcSet ? '(max-width: 640px) 185px, (max-width: 1024px) 342px, 500px' : undefined);
 
     const [prevProps, setPrevProps] = useState({ src, priority, lqipSrc });
@@ -281,7 +282,7 @@ export function DeferredImage(props: DeferredImageProps) {
                     crossOrigin={resolvedCrossOrigin}
                     alt={alt}
                     loading={loading ?? (priority ? "eager" : "lazy")}
-                    decoding={decoding ?? (priority ? "sync" : "async")}
+                    decoding={decoding ?? "async"}
                     // Sin prioridad explícita, "auto": Chrome sube a alta las que ya están en pantalla y deja
                     // en baja las que apenas se precargan; un "low" fijo retrasaba incluso a las visibles.
                     fetchPriority={fetchPriority ?? (priority ? "high" : "auto")}

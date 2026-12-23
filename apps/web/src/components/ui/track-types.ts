@@ -82,6 +82,11 @@ export interface AudioTrack {
 export interface SubtitleTrack {
     /** Zero-based index in the MKV container. */
     index: number
+    /**
+     * Sequential position in hls.js `subtitleTracks` manifest list (0, 1, 2…).
+     * Distinct from `index` (container/external index, e.g. 3 or 1000).
+     */
+    hlsId?: number
     /** BCP-47 / ISO 639-2 language code. */
     language: string
     /** Human-readable label from the container metadata. */
@@ -144,6 +149,7 @@ export interface PlayerSettingsMenuProps {
     variant?: "all" | "media" | "more"
     /** Nombre del menú completo cuando también concentra acciones secundarias. */
     title?: string
+    onOpenEpisodes?: () => void
     onOpenQueue?: () => void
     onOpenInMpv?: () => void
     mpvPending?: boolean
@@ -188,6 +194,9 @@ export interface PlayerSettingsMenuProps {
 
     marathonMode?: boolean
     onMarathonModeChange?: (enabled: boolean) => void
+
+    controlsHideDelayMs?: number
+    onControlsHideDelayMsChange?: (ms: number) => void
 
     open?: boolean
     onOpenChange?: (open: boolean) => void

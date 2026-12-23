@@ -282,3 +282,39 @@ func TestBlockCacheConProxyPorBloques(t *testing.T) {
 		t.Fatalf("lectura por el proxy incorrecta: %d bytes, total %d, err %v", len(got), cr.Total, err)
 	}
 }
+
+func TestOpenCachedRangeStreamsDirectlyWithoutSpeculativeChunk(t *testing.T) {
+	f := &cacheUpstream{data: testData(10_000)}
+	c := newTestCache(t, 1000, 1<<30)
+
+	// Short preview/header range with noReadAhead must fetch ONLY the demanded block (0).
+	cr, err := OpenCachedRange(context.Background(), c, "fileG", f.fetch, 0, 500, true)
+	if err != nil {
+		t.Fatalf("OpenCachedRange preview: %v", err)
+	}
+	got, err := io.ReadAll(cr.Body)
+	_ = cr.Body.Close()
+	if err != nil || !bytes.Equal(got, f.data[:501]) || cr.Start != 0 || cr.End != 500 || cr.Total != 10_000 {
+		t.Fatalf("preview range mismatch: len=%d start=%d end=%d total=%d err=%v", len(got), cr.Start, cr.End, cr.Total, err)
+	}
+	waitIdle(t, c)
+	if reqs := f.requests.Load(); reqs != 1 {
+		t.Fatalf("noReadAhead OpenCachedRange fetched %d blocks, want 1", reqs)
+	}
+
+	// Open-ended playback range reads cleanly through EOF from the block cache.
+	cr2, err := OpenCachedRange(context.Background(), c, "fileG", f.fetch, 250, -1, false)
+	if err != nil {
+		t.Fatalf("OpenCachedRange full: %v", err)
+	}
+	got2, err := io.ReadAll(cr2.Body)
+	_ = cr2.Body.Close()
+	if err != nil || !bytes.Equal(got2, f.data[250:]) || cr2.Start != 250 || cr2.End != 9999 || cr2.Total != 10_000 {
+		t.Fatalf("full range mismatch: len=%d start=%d end=%d total=%d err=%v", len(got2), cr2.Start, cr2.End, cr2.Total, err)
+	}
+
+	// Out-of-bounds range maps 416 to ErrRangeNotSatisfiable.
+	if _, err := OpenCachedRange(context.Background(), c, "fileG", f.fetch, 20_000, -1, true); !errors.Is(err, ErrRangeNotSatisfiable) {
+		t.Fatalf("out-of-bounds error = %v, want ErrRangeNotSatisfiable", err)
+	}
+}

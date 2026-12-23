@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"kamehouse/internal/core"
 	"kamehouse/internal/database/models"
@@ -124,4 +125,59 @@ func TestAddDriveEmbeddedSubtitlesMarksProgressive(t *testing.T) {
 	require.False(t, pgs.Progressive)
 	require.Equal(t, []string{mkvtest.FontName}, out.MediaInfo.Fonts, "las fuentes ya están disponibles")
 	require.False(t, src.Subtitles[0].Progressive, "el origen no se muta")
+}
+
+// Abrir un MKV de Drive con muchas fuentes tardó hasta 17 s con el video ya listo. La petición
+// de reproducción no espera más de driveSubtitleOpenWait: las pistas de texto salen como
+// progresivas y la apertura sigue sola, así que al terminar el archivo queda abierto.
+func TestAddDriveEmbeddedSubtitlesDoesNotWaitForSlowOpen(t *testing.T) {
+	prev := driveSubtitleOpenWait
+	driveSubtitleOpenWait = 50 * time.Millisecond
+	t.Cleanup(func() { driveSubtitleOpenWait = prev })
+
+	tm := mkvtest.Get(t, 90)
+	logger := zerolog.Nop()
+	repo := mediastream.NewRepository(&mediastream.NewRepositoryOptions{Logger: &logger})
+	repo.InitializeModules(&models.MediastreamSettings{FfmpegPath: "ffmpeg", FfprobePath: "ffprobe"}, t.TempDir(), t.TempDir())
+	release := make(chan struct{})
+	repo.SetDriveSourceFactory(func(ctx context.Context, _ string) (mkvsubs.Source, error) {
+		select {
+		case <-release:
+			return mkvsubs.BytesSource(tm.Bytes), nil
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+	})
+	h := &Handler{App: &core.App{StreamingServices: core.StreamingServices{MediastreamRepository: repo}}}
+
+	ass, srt, sup := "ass", "srt", "sup"
+	src := &videofile.MediaInfo{
+		Fonts: []string{mkvtest.FontName},
+		Subtitles: []videofile.Subtitle{
+			{Index: 0, Codec: "ass", Extension: &ass},
+			{Index: 1, Codec: "subrip", Extension: &srt},
+			{Index: 2, Codec: "hdmv_pgs_subtitle", Extension: &sup, IsImageBased: true},
+		},
+	}
+	out := &mediastream.MediaContainer{MediaInfo: &videofile.MediaInfo{}}
+	start := time.Now()
+	h.addDriveEmbeddedSubtitles(context.Background(), out, src, "gdrive://id/ep.mkv")
+	require.Less(t, time.Since(start), 2*time.Second, "no espera a que termine la apertura")
+
+	require.Len(t, out.MediaInfo.Subtitles, 3)
+	for _, s := range out.MediaInfo.Subtitles[:2] {
+		require.True(t, s.Progressive, "pista %d", s.Index)
+		require.False(t, s.NeedsExtraction)
+	}
+	require.True(t, out.MediaInfo.Subtitles[2].NeedsExtraction, "el PGS sigue pendiente de la extracción")
+	require.Equal(t, []string{mkvtest.FontName}, out.MediaInfo.Fonts)
+
+	// La apertura siguió en segundo plano: al liberarla, el archivo queda abierto.
+	close(release)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	info := repo.DriveWindowSupportInfo(ctx, "gdrive://id/ep.mkv", extractableSubtitles(src.Subtitles))
+	require.False(t, info.ReadFailed)
+	require.True(t, info.Tracks[0], "ass por ventanas")
+	require.True(t, info.Tracks[1], "srt por ventanas")
 }

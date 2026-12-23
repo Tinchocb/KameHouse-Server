@@ -1,13 +1,13 @@
 import { PresenceSurface } from "@/components/ui/kinetics/presence-surface"
 import React, { useState, useRef, useEffect } from 'react';
 import { AnimatePresence } from 'framer-motion';
-import type { VolumeData, ChapterMilestone } from './types';
+import type { VolumeData, ChapterMilestone, MomentPlayInfo } from './types';
 import { EpisodeThumbnailImg } from './EpisodeThumbnailImg';
-import { eraTextColor } from './utils/eraColor';
 import { formatSecondsToTime } from './data/spansToVolumes';
 import { Modal } from '@/components/ui/modal';
 import { Button, IconButton } from '@/components/ui/button';
 import { useReducedMotion } from '@/components/ui/kinetics/hooks';
+import { MOTION_DURATION, MOTION_EASE } from '@/components/ui/kinetics/tokens';
 import { useIsClassicMode } from '@/lib/theme/use-classic-mode';
 import {
   IconUiClose,
@@ -26,7 +26,7 @@ interface VolumeInspectorModalProps {
   onNextVolume?: () => void;
   hasPrev?: boolean;
   hasNext?: boolean;
-  onPlayVolume?: (volume: VolumeData, episodeNum?: number) => void;
+  onPlayVolume?: (volume: VolumeData, episodeNum?: number, momentInfo?: MomentPlayInfo) => void;
 }
 
 export const VolumeInspectorModal: React.FC<VolumeInspectorModalProps> = ({
@@ -128,7 +128,7 @@ export const VolumeInspectorModal: React.FC<VolumeInspectorModalProps> = ({
     >
       <div
         className="volume-inspector-modal flex flex-col contents"
-        style={{ '--poster-accent': eraColor, '--poster-text': eraTextColor(eraColor) } as React.CSSProperties}
+        style={{ '--poster-accent': eraColor } as React.CSSProperties}
       >
         {/* Modal Top Bar */}
         <div className="sticky top-0 z-20 -mx-4 sm:-mx-6 px-4 sm:px-6 pt-1 bg-[var(--neutral-elev-1)] flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-4 shrink-0 border-b border-[var(--neutral-separator)]">
@@ -228,8 +228,8 @@ export const VolumeInspectorModal: React.FC<VolumeInspectorModalProps> = ({
                   key={`${volume.id}-${selectedEpIdx}`}
                   initial={{ opacity: 0, y: reduceMotion ? 0 : 6 }}
                   animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: reduceMotion ? 0 : -4, transition: { duration: 0.1 } }}
-                  transition={{ duration: reduceMotion ? 0.15 : 0.22, ease: [0.22, 1, 0.36, 1] }}
+                  exit={{ opacity: 0, y: reduceMotion ? 0 : -4, transition: { duration: MOTION_DURATION.quick, ease: MOTION_EASE.smoothOut } }}
+                  transition={{ duration: reduceMotion ? MOTION_DURATION.quick : MOTION_DURATION.base, ease: MOTION_EASE.smoothOut }}
                   className="space-y-3"
                 >
                   <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -288,7 +288,11 @@ export const VolumeInspectorModal: React.FC<VolumeInspectorModalProps> = ({
                           Number(currentEp.episode.match(/\d+/)?.[0]) ||
                           volume.recommendedStartEpisode ||
                           volume.startEpisode;
-                        onPlayVolume(volume, epNum);
+                        onPlayVolume(volume, epNum, epNum != null ? {
+                          key: `${volume.id}:${epNum}:${selectedEpIdx}`,
+                          title: currentEp.title,
+                          seconds: currentEp.startSec ?? 0,
+                        } : undefined);
                       }}
                       leftIcon={<IconMediaPlay className="w-3.5 h-3.5 fill-current" />}
                     >

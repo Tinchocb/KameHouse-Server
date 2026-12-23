@@ -43,6 +43,8 @@ describe("parseMediaContainer", () => {
 
     it("deja pasar contenedores válidos", () => {
         expect(parseMediaContainer(container)).toBe(container)
+        const copyContainer: Mediastream_MediaContainer = { ...container, streamType: "transcode", videoCopy: true }
+        expect(parseMediaContainer(copyContainer)).toBe(copyContainer)
         expect(parseMediaContainer(undefined)).toBeUndefined()
     })
 

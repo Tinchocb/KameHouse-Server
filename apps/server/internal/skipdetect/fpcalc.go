@@ -314,9 +314,16 @@ func FingerprintFile(ctx context.Context, fpcalcBin, path string, lengthSec int)
 // episodios de la misma serie, y el track equivocado (un dub que re-graba la
 // OP/ED en otro idioma) no matchea nunca contra la referencia japonesa de
 // AnimeThemes. Ver Detector.loadEpisodes.
+const fpcalcRangeTimeout = 4 * time.Minute
+
 func FingerprintRange(ctx context.Context, fpcalcBin, ffmpegPath, path string, startSec, lengthSec float64, audioIdx int) ([]int, float64, error) {
 	if startSec < 0 {
 		startSec = 0
+	}
+	if _, hasDeadline := ctx.Deadline(); !hasDeadline {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, fpcalcRangeTimeout)
+		defer cancel()
 	}
 
 	ffmpegArgs := []string{"-threads", "1", "-ss", fmt.Sprintf("%f", startSec)}
